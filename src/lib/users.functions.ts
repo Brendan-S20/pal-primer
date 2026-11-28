@@ -360,6 +360,8 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       .object({
         email: z.string().trim().email().max(255),
         role: inviteRoleEnum,
+        // Optional (#1030): offered as the starting name on the join screen.
+        name: z.string().trim().max(80).optional(),
         // Set only after the person answered yes to "Replace it with ...?".
         replace: z.boolean().optional(),
       })
@@ -373,6 +375,8 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       "manage_users",
     );
     const email = data.email.toLowerCase();
+    const { cleanInviteeName, isMissingInviteeName } = await import("@/lib/invite-copy");
+    const inviteeName = cleanInviteeName(data.name);
 
     // R2-32: refuse the inviter's own address and anyone already on the team,
     // and never replace a pending invite under another role without asking.
@@ -411,6 +415,16 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       // Same address, same role: the invite they already have, sent again
       // with 14 more days, rather than a new link that kills the first.
       const invite = decision.invite as any;
+      // A name typed this time is kept; none typed leaves the old one.
+      if (inviteeName) {
+        const { error: nameError } = await (context.supabase as any)
+          .from("org_invites")
+          .update({ invitee_name: inviteeName })
+          .eq("id", invite.id)
+          .eq("organization_id", orgId)
+          .eq("status", "pending");
+        if (nameError && !isMissingInviteeName(nameError)) throw new Error(nameError.message);
+      }
       const r = await renewAndResend(context.supabase, orgId, invite);
       return { id: invite.id as string, resent: true, ...r };
     }
@@ -434,11 +448,23 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       if (revokeError) throw new Error(revokeError.message);
     }
 
-    const { data: row, error } = await (context.supabase as any)
-      .from("org_invites")
-      .insert({ organization_id: orgId, email, role: data.role, token, invited_by: context.userId })
-      .select("id, token")
-      .single();
+    const invite = {
+      organization_id: orgId,
+      email,
+      role: data.role,
+      token,
+      invited_by: context.userId,
+    };
+    const insertInvite = (values: object) =>
+      (context.supabase as any).from("org_invites").insert(values).select("id, token").single();
+    let { data: row, error } = await insertInvite(
+      inviteeName ? { ...invite, invitee_name: inviteeName } : invite,
+    );
+    // The name is optional: where its column does not exist yet, the invite
+    // is still made, without it.
+    if (error && inviteeName && isMissingInviteeName(error)) {
+      ({ data: row, error } = await insertInvite(invite));
+    }
     if (error) throw new Error(error.message);
 
     const { data: org } = await context.supabase
@@ -495,7 +521,9 @@ export const listOrgInvites = createServerFn({ method: "GET" })
     const { orgId } = await requirePermission(context.supabase, context.userId, "manage_users");
     const { data, error } = await (context.supabase as any)
       .from("org_invites")
-      .select("id, email, role, status, created_at, expires_at, accepted_at, token")
+      // Every column: naming invitee_name would fail until its migration has
+      // run. Only the fields picked below leave the server.
+      .select("*")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -503,9 +531,16 @@ export const listOrgInvites = createServerFn({ method: "GET" })
     // The token leaves the server only as a link, and only while it can still
     // be used.
     const invites = await Promise.all(
-      (data ?? []).map(async ({ token, ...inv }: any) => ({
-        ...inv,
-        link: inv.status === "pending" && token ? await inviteLink(token) : null,
+      (data ?? []).map(async (inv: any) => ({
+        id: inv.id,
+        email: inv.email,
+        role: inv.role,
+        status: inv.status,
+        created_at: inv.created_at,
+        expires_at: inv.expires_at,
+        accepted_at: inv.accepted_at,
+        invitee_name: (inv.invitee_name ?? null) as string | null,
+        link: inv.status === "pending" && inv.token ? await inviteLink(inv.token) : null,
       })),
     );
     return { invites };

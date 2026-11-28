@@ -53,7 +53,8 @@ function context(lines: string[], counts: Counts, stdBasePriceCents: number | nu
         }
         // #860: the standard price is the default pet-waste service's own
         // price (Settings → Services), read through loadPetWasteStandard.
-        if (table === "services" && cols.includes("base_price_cents")) {
+        // Every column since #1030: the starter flag may not exist yet.
+        if (table === "services" && cols === "*") {
           return {
             data: [
               {

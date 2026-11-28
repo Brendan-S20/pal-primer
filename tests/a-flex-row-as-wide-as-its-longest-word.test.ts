@@ -420,7 +420,8 @@ describe("values with nothing to break at, measured at 360px", () => {
 
   it("keeps Resend and Revoke on the pending-invite row", () => {
     const src = codeOnly(read("src/routes/_authenticated/settings.users.tsx"));
-    expect(src).toMatch(/<span className="min-w-0 break-words">\{i\.email\}/);
+    // The invitee's name, when there is one, leads the same span (#1030).
+    expect(src).toMatch(/<span className="min-w-0 break-words">[\s\S]{0,200}?\{i\.email\}/);
     expect(src).toMatch(/<span className="flex shrink-0 items-center gap-3">/);
   });
 

@@ -776,6 +776,10 @@ function JoinTeamPage({ token }: { token: string }) {
   useEffect(() => {
     if (invite?.email) setEmail((typed) => typed || invite.email!);
   }, [invite?.email]);
+  // The name the inviter typed, to keep or change; theirs wins (#1030).
+  useEffect(() => {
+    if (invite?.invitee_name) setDisplayName((typed) => typed || invite.invitee_name!);
+  }, [invite?.invitee_name]);
 
   const emailMatches = !!invite?.email && email.trim().toLowerCase() === invite.email.toLowerCase();
   const valid =

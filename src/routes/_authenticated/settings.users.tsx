@@ -38,7 +38,13 @@ import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useRoleLabel } from "@/components/CommercialOnly";
 import { MapPin, ChevronDown, ChevronRight } from "lucide-react";
 import { titleHead } from "@/lib/page-title";
-import { inviteFormHelp, inviteSendToast, replaceInviteQuestion, staffActiveCopy } from "@/lib/invite-copy";
+import {
+  INVITEE_NAME_MAX,
+  inviteFormHelp,
+  inviteSendToast,
+  replaceInviteQuestion,
+  staffActiveCopy,
+} from "@/lib/invite-copy";
 import { InviteLinkCard, type SentInvite } from "@/components/settings/InviteLinkCard";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { toastServerError } from "@/lib/server-outcome";
@@ -490,6 +496,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
   const revokeFn = useServerFn(revokeOrgInvite);
   const resendFn = useServerFn(resendOrgInvite);
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [role, setRole] = useState<"office_manager" | "dispatcher" | "tech">("tech");
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   // The invite just sent, with its link, kept on the form (#775).
@@ -499,6 +506,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
   useEffect(() => {
     if (!prefill) return;
     setEmail(prefill.email);
+    setName("");
     if ((INVITE_ROLES as readonly string[]).includes(prefill.role ?? "")) {
       setRole(prefill.role as (typeof INVITE_ROLES)[number]);
     }
@@ -540,7 +548,8 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
   const createMut = useMutation({
     mutationFn: async () => {
       const to = email.trim();
-      const first = await createFn({ data: { email: to, role } });
+      const invitee = { email: to, role, name: name.trim() || undefined };
+      const first = await createFn({ data: invitee });
       if (!("replaceQuestion" in first) || !first.replaceQuestion) return first;
       const q = first.replaceQuestion;
       const ask = replaceInviteQuestion(q.email, q.currentRole, q.role);
@@ -551,12 +560,13 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
         cancelLabel: ask.cancelLabel,
       });
       if (!yes) return null;
-      return createFn({ data: { email: to, role, replace: true } });
+      return createFn({ data: { ...invitee, replace: true } });
     },
     onSuccess: (r) => {
       if (!r || "replaceQuestion" in r) return;
       reportSend(email.trim(), r, r.resent ? "resent" : "created", r.id);
       setEmail("");
+      setName("");
       void invalidateOnboardingStatus(qc);
       qc.invalidateQueries({ queryKey: ["org-invites"] });
     },
@@ -600,6 +610,18 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => { e.preventDefault(); if (email.trim()) createMut.mutate(); }}
         >
+          <div className="min-w-40 flex-1">
+            <Label htmlFor="invite-name" className="text-xs">
+              Name (optional)
+            </Label>
+            <Input
+              id="invite-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={INVITEE_NAME_MAX}
+              autoComplete="off"
+            />
+          </div>
           <div className="min-w-56 flex-1">
             <Label className="text-xs">Email</Label>
             <Input
@@ -651,7 +673,13 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
             <ul className="divide-y">
               {invites.filter((i) => i.status === "pending").map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
-                  <span className="min-w-0 break-words">{i.email} <span className="text-muted-foreground">· {roleLabel(i.role)}</span>
+                  <span className="min-w-0 break-words">
+                    {i.invitee_name && (
+                      <>
+                        <bdi>{i.invitee_name}</bdi> ·{" "}
+                      </>
+                    )}
+                    {i.email} <span className="text-muted-foreground">· {roleLabel(i.role)}</span>
                     {inviteTimingLine(i.created_at, i.expires_at) && (
                       <span className="block text-xs text-muted-foreground">
                         {inviteTimingLine(i.created_at, i.expires_at)}
@@ -659,7 +687,9 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
                     )}
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
-                    {i.link && (
+                    {/* The invite just sent has its Copy link on the card
+                        above; this one returns when the card goes (#1030). */}
+                    {i.link && sent?.id !== i.id && (
                       <button className="text-xs underline touch:min-h-11" onClick={() => copyLink(i.link)}>Copy link</button>
                     )}
                     <button className="text-xs underline disabled:opacity-50 touch:min-h-11" onClick={() => resendMut.mutate(i.id)} disabled={resendMut.isPending}>Resend</button>

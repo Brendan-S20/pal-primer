@@ -177,18 +177,22 @@ type CatalogRow = StandardPriceService & {
   service_line: string;
   active: boolean;
   created_at?: string | null;
+  /** Absent until 20261128120000 has run. */
+  is_starter?: boolean | null;
 };
 
 /**
  * The pet-waste service a plan with no service named is priced from: the
- * active one the seed named "Pet waste removal", else the first active
- * pet-waste service by name. public_quote picks the same one in SQL.
+ * active starting service (is_starter, whatever it is now named), else the
+ * one the seed named "Pet waste removal", else the first active pet-waste
+ * service by name. public_quote picks the same one in SQL.
  */
 export function defaultPetWasteService<S extends CatalogRow>(services: readonly S[]): S | null {
   const pw = services
     .filter((s) => s.active && s.service_line === "pet_waste")
     .sort(
       (a, b) =>
+        Number(!!b.is_starter) - Number(!!a.is_starter) ||
         Number(b.name === PET_WASTE_SERVICE_NAME) - Number(a.name === PET_WASTE_SERVICE_NAME) ||
         a.name.toLowerCase().localeCompare(b.name.toLowerCase()) ||
         a.id.localeCompare(b.id),
@@ -208,7 +212,8 @@ export async function loadPetWasteStandard(
 ): Promise<(StandardPriceService & { id: string; name: string }) | null> {
   const { data, error } = await db
     .from("services")
-    .select("id, name, service_line, active, base_price_cents, extra_pet_cents")
+    // Every column: naming is_starter would fail until its migration has run.
+    .select("*")
     .eq("organization_id", orgId)
     .eq("service_line", "pet_waste");
   if (error) throw new Error(error.message);

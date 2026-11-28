@@ -362,7 +362,11 @@ describe("no trigger function is executable by a signed-in user", () => {
     // 117 -> 118 (20261123160000, texting counts segments, #988):
     // tg_sms_usage_rollup keeps the monthly segment total. Revoked from
     // PUBLIC, anon and authenticated there.
-    expect(triggerFunctions().size).toBe(118);
+    //
+    // 118 -> 119 (20261128120000, a renamed starting service stays the
+    // default, #1030): tg_services_starter_flag keeps services.is_starter out
+    // of the API's hands. Revoked from PUBLIC, anon and authenticated there.
+    expect(triggerFunctions().size).toBe(119);
   });
 
   it("revokes all thirty-four row-trigger functions, by return type and not by name", () => {

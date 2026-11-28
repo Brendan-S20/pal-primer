@@ -20,7 +20,77 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PET_WASTE_SERVICE_NAME } from "@/lib/services";
+import { PET_WASTE_SERVICE_NAME, SERVICE_NAME_MAX } from "@/lib/services";
+
+type StarterRow = { id: string; name: string; is_starter?: boolean | null };
+
+/**
+ * The business's starting pet-waste service among its pet-waste rows: the one
+ * flagged is_starter, else (before 20261128120000, or never flagged) the one
+ * still carrying the seed's name. Writes then go to it by id.
+ */
+export function setupStarterService<S extends StarterRow>(rows: readonly S[]): S | null {
+  return (
+    rows.find((r) => r.is_starter) ?? rows.find((r) => r.name === PET_WASTE_SERVICE_NAME) ?? null
+  );
+}
+
+// Every column: naming is_starter would fail until its migration has run.
+async function petWasteRows(db: any, orgId: string): Promise<StarterRow[]> {
+  const { data, error } = await db
+    .from("services")
+    .select("*")
+    .eq("organization_id", orgId)
+    .eq("service_line", "pet_waste");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as StarterRow[];
+}
+
+/**
+ * The starting service setup may rename, or null. Only a FLAGGED row is
+ * offered: without the flag a new name could move which service is the
+ * default price.
+ */
+export const getSetupStarterService = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { resolveCaller } = await import("@/lib/authz.server");
+    const { orgId } = await resolveCaller(context.supabase, context.userId);
+    const row = (await petWasteRows(context.supabase, orgId)).find((r) => r.is_starter);
+    return { starter: row ? { id: row.id, name: row.name } : null };
+  });
+
+export const renameSetupStarterService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        serviceId: z.string().uuid(),
+        name: z.string().trim().min(1).max(SERVICE_NAME_MAX),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { requirePermission } = await import("@/lib/authz.server");
+    const { orgId } = await requirePermission(context.supabase, context.userId, "manage_pricing");
+    const db = context.supabase as any;
+    const { data: rows, error } = await db
+      .from("services")
+      .update({ name: data.name })
+      .eq("id", data.serviceId)
+      .eq("organization_id", orgId)
+      .eq("service_line", "pet_waste")
+      .eq("is_starter", true)
+      .select("id");
+    if (error) {
+      const { serviceWriteError } = await import("@/lib/services.functions");
+      throw serviceWriteError(error);
+    }
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error("The service name was not saved. Name it on Settings › Services.");
+    }
+    return { name: data.name };
+  });
 
 const cents = z.number().int().min(0).max(1_000_000);
 
@@ -55,16 +125,20 @@ export const adoptSetupAreaPrice = createServerFn({ method: "POST" })
       standardSet = true;
     }
 
-    // ── The default pet-waste service, while it still has no price ──
-    const { data: rows, error: svcError } = await db
-      .from("services")
-      .update({ base_price_cents: data.basePriceCents, extra_pet_cents: data.perDogAddlCents })
-      .eq("organization_id", orgId)
-      .eq("service_line", "pet_waste")
-      .eq("name", PET_WASTE_SERVICE_NAME)
-      .is("base_price_cents", null)
-      .select("id");
-    if (svcError) throw new Error(svcError.message);
+    // ── The starting pet-waste service, while it still has no price ──
+    const starter = setupStarterService(await petWasteRows(db, orgId));
+    let servicePriced = false;
+    if (starter) {
+      const { data: rows, error: svcError } = await db
+        .from("services")
+        .update({ base_price_cents: data.basePriceCents, extra_pet_cents: data.perDogAddlCents })
+        .eq("id", starter.id)
+        .eq("organization_id", orgId)
+        .is("base_price_cents", null)
+        .select("id");
+      if (svcError) throw new Error(svcError.message);
+      servicePriced = Array.isArray(rows) && rows.length > 0;
+    }
 
     // The standard price as it now stands (#860): what a zone with no
     // override of its own charges. Setup compares the price it was given
@@ -75,7 +149,7 @@ export const adoptSetupAreaPrice = createServerFn({ method: "POST" })
     const std = await loadPetWasteStandard(db, orgId);
     return {
       standardSet,
-      servicePriced: Array.isArray(rows) && rows.length > 0,
+      servicePriced,
       standardBaseCents: (std?.base_price_cents ?? null) as number | null,
       standardPerDogCents: (std?.base_price_cents == null ? null : (std.extra_pet_cents ?? 0)) as
         number | null,

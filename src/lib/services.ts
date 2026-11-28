@@ -63,6 +63,8 @@ export type Service = {
   /** For a package: the service_packages row the link sells. */
   public_package_id?: string | null;
   active: boolean;
+  /** The starting pet-waste service, whatever it is named (#1030). */
+  is_starter?: boolean;
   created_at: string;
   updated_at: string;
 };
