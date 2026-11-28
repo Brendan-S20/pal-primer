@@ -411,18 +411,6 @@ never_started() {  # $1 xcodebuild log, $2 udid
   node "$ROOT/scripts/ios-launch-never-started.mjs" "$1" "$1.processes.txt" "$1.log-seconds.txt"
 }
 
-# Why the simulator, not the app, failed this run of a class; non-zero when
-# it cannot be shown. A xcodebuild that run_class stopped for starting no test
-# case at all is such proof on its own: no test case started, so no app launch
-# was ever asked for, and nothing of the app's can have failed.
-simulator_failed() {  # $1 xcodebuild log, $2 udid
-  if [ -f "$1.start-hung" ]; then
-    cat "$1.start-hung"
-    return 0
-  fi
-  never_started "$1" "$2"
-}
-
 # The cold link reached the app (#962). ColdLaunch.swift attaches XCTest to
 # the process a link started with activate(), because XCTest does not reliably
 # notice an app SpringBoard launched (iPad (A16), iOS 27.2, df972507: up 4 s
@@ -475,6 +463,9 @@ run_class() {  # $1 class, $2 result name
   local test_pid=$!
   local log="$OUT/$slug-$2.log"
   rm -f "$log.start-hung"
+  # Defaulted here too, so run_class stands alone under set -u: tests cut it
+  # out of this script without the lines above that set these.
+  local start_bound="${START_BOUND:-600}" start_poll="${START_POLL:-1}"
   # No test case started within START_BOUND seconds of xcodebuild starting:
   # stop it, and say why in "$log.start-hung" for attempt_class. Once ANY
   # "Test Case ... started" line exists this never fires, whatever happens
@@ -485,11 +476,11 @@ run_class() {  # $1 class, $2 result name
   # macOS destination, test sleeping 25 s: line in the file at 01:02:57, test
   # began 01:02:56, "passed" in the file at 01:03:21, exit 01:03:22).
   (
-    end=$((SECONDS + START_BOUND))
+    end=$((SECONDS + start_bound))
     while kill -0 "$test_pid" 2>/dev/null; do
       grep -q "^Test Case '.*' started" "$log" 2>/dev/null && exit 0
       if [ "$SECONDS" -ge "$end" ]; then
-        echo "xcodebuild started no test case in ${START_BOUND} s (the simulator never let it begin), so it was stopped" > "$log.start-hung"
+        echo "xcodebuild started no test case in ${start_bound} s (the simulator never let it begin), so it was stopped" > "$log.start-hung"
         kill "$test_pid" 2>/dev/null || exit 0
         for _ in 1 2 3 4 5 6 7 8 9 10; do
           kill -0 "$test_pid" 2>/dev/null || exit 0
@@ -498,7 +489,7 @@ run_class() {  # $1 class, $2 result name
         kill -9 "$test_pid" 2>/dev/null || true
         exit 0
       fi
-      sleep "$START_POLL"
+      sleep "$start_poll"
     done
   ) &
   local bound_pid=$!
@@ -539,7 +530,11 @@ attempt_class() {  # $1 class, $2 result name
   run_class "$1" "$run" && return 0
   tail -60 "$OUT/$slug-$run.log"
   for tries in 1 2; do
-    why=$(simulator_failed "$OUT/$slug-$run.log" "$udid") || return 1
+    # A xcodebuild that run_class stopped for starting no test case at all is
+    # proof on its own: no app launch was ever asked for. Otherwise the log
+    # has to prove it.
+    why=$(cat "$OUT/$slug-$run.log.start-hung" 2>/dev/null) ||
+      why=$(never_started "$OUT/$slug-$run.log" "$udid") || return 1
     echo "::warning::$name: the simulator, not the app, failed $1 ($why). Rebooting it and retrying $1 ($tries of 2)."
     retried="$retried $1"
     say_later "  - $name, $1: the simulator, not the app ($why); rebooted the simulator and retried ($tries of 2)"

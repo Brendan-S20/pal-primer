@@ -9,9 +9,13 @@
 // and treats it as a simulator failure under the same two-retry cap and
 // reboot. Once any "Test Case ... started" line exists it never fires.
 //
-// The script is not run here (it needs simulators). Its run_class,
-// attempt_class and simulator_failed are cut out of it and run in bash
-// against a fake xcodebuild.
+// The script is not run here (it needs simulators). Its run_class and
+// attempt_class are cut out of it and run in bash against a fake xcodebuild.
+//
+// The bound here is BOUND_S, not 1: bash SECONDS counts whole seconds, so an
+// N s bound can fire after little more than N - 1 s, and a 1 s bound fired
+// after 0.2 s, before the fake had printed its first test case. A fake that
+// has to outlive the bound runs PAST_BOUND_S after that line.
 //
 // Second: logStalled sorted its list of logged seconds, so one stray line
 // from another day ("2026-11-25 00:36:15" between two 2026-11-24 19:46:45
@@ -29,9 +33,12 @@ const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const script = read("scripts/ios-launch-smoke.sh");
 const functions = script.slice(
-  script.indexOf("# Why the simulator, not the app, failed this run of a class"),
+  script.indexOf("# The cold link reached the app (#962)"),
   script.indexOf("while IFS=$'\\t' read -r runtime runtime_version type name"),
 );
+
+const BOUND_S = 3;
+const PAST_BOUND_S = BOUND_S + 1.5;
 
 const FAKE = `#!/bin/bash
 # fake xcodebuild: FAKE_MODE decides; FAKE_DIR/count counts invocations.
@@ -44,9 +51,9 @@ trap 'exit 143' TERM
 case "$mode" in
   hang) while :; do sleep 0.1; done ;;
   pass) echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' passed (1.0 seconds)."; exit 0 ;;
-  slow-pass) echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep 3; echo "passed"; exit 0 ;;
-  slow-fail) echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep 3; echo "error: the app hung"; exit 65 ;;
-  late-start) sleep 0.3; echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep 2.5; echo "error: the app hung"; exit 65 ;;
+  slow-pass) echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep ${PAST_BOUND_S}; echo "passed"; exit 0 ;;
+  slow-fail) echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep ${PAST_BOUND_S}; echo "error: the app hung"; exit 65 ;;
+  late-start) sleep 0.3; echo "Test Case '-[HoundStackUITests.ColdLaunch testX]' started."; sleep ${PAST_BOUND_S}; echo "error: the app hung"; exit 65 ;;
 esac
 `;
 
@@ -62,7 +69,7 @@ function run(mode: string) {
 exec > "${dir}/out" 2>&1
 set -euo pipefail
 OUT="${dir}"; DD="${dir}/dd"; ROOT="${root}"; slug=fake; name=Fake; udid=U
-RELEASE_SIGNED_IN=""; START_BOUND=1; START_POLL=0.1; retried=""
+RELEASE_SIGNED_IN=""; START_BOUND=${BOUND_S}; START_POLL=0.1; retried=""
 stop_app() { :; }
 pgrep() { :; }
 sample() { :; }
@@ -84,7 +91,7 @@ echo "RC=$rc"; echo "RETRIED=$retried"; printf 'NOTES<<\\n%s>>\\n' "$notes"
     out: readFileSync(join(dir, "out"), "utf8") + r.stderr,
     count,
     seconds: (Date.now() - t0) / 1000,
-    dir,
+    log: () => readFileSync(join(dir, "fake-launches.log"), "utf8"),
   };
 }
 
@@ -95,11 +102,13 @@ describe("an xcodebuild that starts no test case", () => {
     expect(r.count).toBe(2);
     expect(r.out).toMatch(/RETRIED= ColdLaunch/);
     expect(r.out).toMatch(
-      /xcodebuild started no test case in 1 s .*; rebooted the simulator and retried \(1 of 2\)/,
+      new RegExp(
+        `xcodebuild started no test case in ${BOUND_S} s .*; rebooted the simulator and retried \\(1 of 2\\)`,
+      ),
     );
     expect(r.out).toMatch(/ColdLaunch: the simulator, not the app/);
     expect(r.seconds).toBeLessThan(20);
-  });
+  }, 60_000);
 
   it("still FAILS when every attempt hangs, after exactly the original run and two retries", () => {
     const r = run("hang");
@@ -109,39 +118,46 @@ describe("an xcodebuild that starts no test case", () => {
     expect(r.out).toMatch(/\(2 of 2\)/);
     expect(r.out).not.toMatch(/\(3 of 2\)/);
     expect(r.out).toMatch(/RETRIED= ColdLaunch ColdLaunch/);
-  });
+  }, 60_000);
 
   it("is never stopped once a test case has started, however slow after that", () => {
     const pass = run("slow-pass");
     expect(pass.out).toMatch(/RC=0/);
     expect(pass.count).toBe(1);
+    expect(pass.log()).toMatch(/^passed$/m);
     expect(pass.out).not.toMatch(/no test case/);
     // A failure after the start is the app's: no retry, and no claim.
     const fail = run("slow-fail");
     expect(fail.out).toMatch(/RC=1/);
     expect(fail.count).toBe(1);
+    // It reached its own end: nothing stopped it on the way.
+    expect(fail.log()).toMatch(/error: the app hung/);
     expect(fail.out).toMatch(/RETRIED=\n/);
     expect(fail.out).not.toMatch(/no test case/);
-  });
+  }, 60_000);
 
   it("is not stopped when the first test case starts just inside the bound", () => {
-    // Started at 0.3 s of a 1 s bound, then ran 2.5 s past it: the app's.
+    // Started 0.3 s in, at least 1.7 s before the bound can fire, then ran
+    // past it: the app's.
     const r = run("late-start");
     expect(r.out).toMatch(/RC=1/);
     expect(r.count).toBe(1);
     expect(r.out).not.toMatch(/no test case/);
-  });
+    expect(r.log()).toMatch(/error: the app hung/);
+  }, 60_000);
 
   it("leaves the retry cap, the reboot, the naming and the crash check as they were", () => {
     const attempt = script.slice(script.indexOf("attempt_class() {"), script.indexOf('notes=""'));
     expect(attempt).toMatch(/for tries in 1 2; do/);
-    expect(attempt).toMatch(/simulator_failed "\$OUT\/\$slug-\$run\.log" "\$udid"/);
+    expect(attempt).toMatch(/cat "\$OUT\/\$slug-\$run\.log\.start-hung"/);
+    expect(attempt).toMatch(/never_started "\$OUT\/\$slug-\$run\.log" "\$udid"/);
     expect(attempt).toMatch(/retried="\$retried \$1"/);
     expect(attempt).toMatch(/xcrun simctl shutdown/);
     expect(script).toMatch(
       /crashes=\$\(find "\$HOME\/Library\/Logs\/DiagnosticReports" -newer "\$marker"/,
     );
     expect(script).toMatch(/START_BOUND="\$\{SMOKE_START_BOUND_SECONDS:-600\}"/);
+    expect(script).toMatch(/start_bound="\$\{START_BOUND:-600\}" start_poll="\$\{START_POLL:-1\}"/);
   });
 });
 
@@ -180,9 +196,6 @@ describe("logStalled and a stray line in the list of logged seconds", () => {
 
 describe("the script around the bound", () => {
   it("keeps each comment with its function and names the bound from START_BOUND", () => {
-    expect(script.indexOf("simulator_failed() {")).toBeLessThan(
-      script.indexOf("# The cold link reached the app (#962)"),
-    );
     expect(script.indexOf("# The cold link reached the app (#962)")).toBeLessThan(
       script.indexOf("cold_link_reached_the_app() {"),
     );
