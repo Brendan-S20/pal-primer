@@ -8,6 +8,7 @@ import { useRoleLabel, useServiceLines } from "@/components/CommercialOnly";
 import { orgLocalTime } from "@/lib/org-day";
 import { visitEta } from "@/lib/visit-eta";
 import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
+import { useMapHome } from "@/hooks/useMapHome";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
@@ -2169,6 +2170,7 @@ function MapPanel({
     () => buildTechGroups(visits as any, staff as any, multiDay),
     [visits, staff, multiDay],
   );
+  const homeArea = useMapHome();
   const mappable = visits.filter(
     (v: any) => v.properties?.latitude != null && v.properties?.longitude != null,
   ).length;
@@ -2232,6 +2234,7 @@ function MapPanel({
           baseStyle={baseStyle}
           hoveredVisitId={hoveredVisitId}
           onHoverVisit={onHoverVisit}
+          homeArea={homeArea}
         />
         {visits.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-md bg-background/70 text-sm text-muted-foreground">
