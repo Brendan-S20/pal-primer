@@ -992,10 +992,16 @@ function NewClientWizardForm({
       setPriceOverride(d.priceOverride);
       setSkipPlan(d.skipPlan);
       // A start day that has passed since the draft was kept is not offered.
-      if (d.startedOn >= orgTodayStr) setStartedOn(d.startedOn);
-      setServiceDays(d.serviceDays);
+      // The First visit then moves to the opening day, so the picked days
+      // follow the same rule as any other move (#1014, #1059): kept only if
+      // they still include its weekday.
+      const startKept = d.startedOn >= orgTodayStr;
+      if (startKept) setStartedOn(d.startedOn);
+      const restoredDays = (picked: number[] | null) =>
+        startKept ? picked : daysAfterFirstVisitMoves(picked, weekdayOf(startedOn));
+      setServiceDays(restoredDays(d.serviceDays));
       setServiceId(d.serviceId);
-      setWeekdays(d.weekdays);
+      setWeekdays(restoredDays(d.weekdays));
       setFcChoice(d.fcChoice);
       setFcOverride(d.fcOverride);
     },
