@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { NotificationPrefs } from "@/components/NotificationPrefs";
 import { cacheAgeParts } from "@/lib/offline/read-cache-policy";
 import { pageTitle, titleHead, useDocumentTitle } from "@/lib/page-title";
+import { webTapHref } from "@/lib/pending-deep-link";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
   head: () => titleHead("Alerts"),
@@ -177,7 +178,9 @@ function NotificationsPage() {
               return (
                 <li key={n.id} className="group relative">
                   {n.link ? (
-                    <a href={n.link} onClick={onClick} className="block hover:bg-muted">{inner}</a>
+                    // A full page load, so the session is checked with the
+                    // server; the flag keeps the day through a sign-in (#1011).
+                    <a href={webTapHref(n.link)} onClick={onClick} className="block hover:bg-muted">{inner}</a>
                   ) : (
                     <button type="button" onClick={onClick} className="block w-full text-start hover:bg-muted">{inner}</button>
                   )}

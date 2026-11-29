@@ -18,6 +18,7 @@ import {
   takeDeepLink,
   takeLinkForLanding,
   takeWebTap,
+  webTapHref,
 } from "@/lib/pending-deep-link";
 import { returnHereAfterSignIn } from "@/lib/signed-out";
 
@@ -227,5 +228,39 @@ describe("a web notification tap is a full page load", () => {
     expect(shell).toMatch(
       /takeWebTap\(location\.href\);\s*if \(webTap\) throw redirect\(\{[^}]*replace: true[\s\S]*await resolveIdentity\(\)/,
     );
+  });
+});
+
+describe("a row on the Alerts page is a full page load too", () => {
+  it("flags a My day link the same way the service worker does", async () => {
+    expect(webTapHref(PUSH)).toBe((await tapWebPush(PUSH)).opened[0]);
+  });
+
+  it("the refused tap keeps its day and stop", () => {
+    const query = takeWebTap(webTapHref(PUSH));
+    expect(query).toEqual({ date: "2026-12-02", visit: VISIT });
+    returnHereAfterSignIn(PUSH);
+    expect(takeDeepLink()).toBe(PUSH);
+  });
+
+  it("keeps a hash, and flags a bare My day link", () => {
+    expect(webTapHref("/my-day?date=2026-12-02#stop")).toBe(
+      "/my-day?date=2026-12-02&tapped=1#stop",
+    );
+    expect(webTapHref("/my-day")).toBe("/my-day?tapped=1");
+  });
+
+  it("leaves every other link as it is", () => {
+    for (const link of ["/routes", "/invoices#field-collections", "/platform/tenants/1"]) {
+      expect(webTapHref(link)).toBe(link);
+    }
+  });
+
+  it("the row uses it", () => {
+    const page = readFileSync(
+      join(import.meta.dirname, "..", "src/routes/_authenticated/notifications.tsx"),
+      "utf8",
+    );
+    expect(page).toContain("href={webTapHref(n.link)}");
   });
 });

@@ -100,9 +100,20 @@ export function noteTappedLink(path: string, now = Date.now()): void {
   tapped = { path, at: now };
 }
 
-/** public/push-handlers.js adds this to the My day link a web notification
- *  tap opens. That tap is a full page load, so nothing in the app saw it. */
+/** Added to the My day link a notification tap opens when that tap is a full
+ *  page load, so nothing in the app's memory saw it: by public/push-handlers.js
+ *  for a web push, and by webTapHref for a row on the Alerts page. */
 export const WEB_TAP_PARAM = "tapped";
+
+/** The href for a notification row: a My day link carries the tap flag, any
+ *  other link is left as it is. */
+export function webTapHref(link: string): string {
+  const query = myDayQuery(link);
+  if (!query) return link;
+  query.set(WEB_TAP_PARAM, "1");
+  const [beforeHash, ...hash] = link.split("#");
+  return [`${beforeHash.split("?")[0]}?${query.toString()}`, ...hash].join("#");
+}
 
 /**
  * Called by the guard before anything else. For a flagged address: note it as
