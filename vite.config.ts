@@ -855,6 +855,25 @@ export default defineConfig({
                 cacheName: "app-shell",
                 networkTimeoutSeconds: 3,
                 expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 7 },
+                plugins: [
+                  {
+                    // A notification tap loads My day with `tapped=1`, and the
+                    // app takes it out of the address at once (takeWebTap, in
+                    // src/lib/pending-deep-link.ts). Save and look up the page
+                    // under the address without it, or a reload with no signal
+                    // finds nothing (#1011). The build copies this function
+                    // into sw.js as text, so it can use nothing outside itself.
+                    cacheKeyWillBeUsed: async ({ request }: { request: Request }) => {
+                      const url = new URL(request.url);
+                      if (!/^\/my-day\/?$/.test(url.pathname)) return request;
+                      const parts = url.search.slice(1).split("&");
+                      const kept = parts.filter((part) => part.split("=")[0] !== "tapped");
+                      if (kept.length === parts.length) return request;
+                      url.search = kept.join("&");
+                      return url.href;
+                    },
+                  },
+                ],
               },
             },
             {
