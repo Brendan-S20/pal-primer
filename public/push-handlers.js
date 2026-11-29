@@ -42,12 +42,18 @@ self.addEventListener("notificationclick", (event) => {
       }
       // Same origin only, like initPushDeepLinks in src/lib/native.ts.
       if (target.origin !== self.location.origin) target = new URL("/my-day", self.location.origin);
+      // The address a window shows once it has opened this link.
+      const shown = target.href;
+      // A tap that loads the page tells it so, or after signing in again My day
+      // would drop the day and stop (#1011). The app removes the flag at once:
+      // takeWebTap in src/lib/pending-deep-link.ts.
+      if (target.pathname === "/my-day") target.searchParams.set("tapped", "1");
       const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of clientsList) {
         try {
           if (new URL(c.url).origin !== target.origin) continue;
           const focused = await c.focus();
-          if (c.url !== target.href && "navigate" in (focused || c)) {
+          if (c.url !== shown && "navigate" in (focused || c)) {
             await (focused || c).navigate(target.href);
           }
           return;

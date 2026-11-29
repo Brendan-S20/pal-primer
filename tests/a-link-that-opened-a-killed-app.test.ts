@@ -166,7 +166,7 @@ describe("the wiring", () => {
     expect(src).toMatch(/if \(event === "SIGNED_OUT"\) signedOut\(\);/);
     expect(read("src/lib/pending-deep-link.ts")).toMatch(
       // Held or still waiting, then made a path that is not /auth (#785).
-      /markLanded\(\);\s*const link = takeDeepLink\(now\) \?\? takeWaitingAppUrl\("path"\);\s*return link \? inAppPath\(link\) : null;/,
+      /markLanded\(\);\s*const link = takeDeepLink\(now\) \?\? takeWaitingAppUrl\("path"\);\s*const path = link \? inAppPath\(link\) : null;/,
     );
   });
 });
