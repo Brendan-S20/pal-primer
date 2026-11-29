@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { drawerDogLine } from "@/lib/drawer-dog-line";
 import { humanizeEnum, humanizeRole } from "@/lib/humanize";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
@@ -48,7 +49,7 @@ describe("#1043 item 4: a dog's temperament is capitalised where it is shown", (
     expect(read("src/components/client-detail/PropertiesTab.tsx")).toContain(
       'humanizeEnum(d.temperament ?? "unknown")',
     );
-    expect(read("src/components/VisitDetailDrawer.tsx")).toContain("humanizeEnum(d.temperament)");
+    expect(drawerDogLine({ temperament: "nervous" })).toContain("Nervous");
   });
 });
 

@@ -1,0 +1,52 @@
+// The time on the client page's "Next visit" line (#1011). It used to show
+// the day and the address only.
+
+import { formatClock, formatTime } from "@/lib/format";
+import { visitEta, type VisitEtaSource } from "@/lib/visit-eta";
+
+type Window = { earliest: string | null; latest: string | null };
+
+export type NextVisitSource = VisitEtaSource & {
+  properties?: {
+    earliest_service_time?: string | null;
+    latest_service_time?: string | null;
+  } | null;
+  subscriptions?: { earliest_time?: string | null; latest_time?: string | null } | null;
+};
+
+/** The service's arrival window; the property's is the legacy fallback, as on
+ *  the Visits tab. */
+function arrivalWindow(v: NextVisitSource): Window {
+  const sub = v.subscriptions;
+  if (sub?.earliest_time || sub?.latest_time)
+    return { earliest: sub.earliest_time ?? null, latest: sub.latest_time ?? null };
+  return {
+    earliest: v.properties?.earliest_service_time ?? null,
+    latest: v.properties?.latest_service_time ?? null,
+  };
+}
+
+/** The visit's time in words, or null when it has none. A booked start beats
+ *  the route planner's estimate (#654), and an estimate says it is one. */
+export function nextVisitTime(v: NextVisitSource, tz: string): string | null {
+  const eta = visitEta(v, tz);
+  if (eta.start) {
+    const time = formatTime(eta.start, tz);
+    return eta.booked ? time : `ETA ${time}`;
+  }
+  const { earliest, latest } = arrivalWindow(v);
+  if (earliest && latest) return `arrival ${formatClock(earliest)} – ${formatClock(latest)}`;
+  if (earliest) return `arrival after ${formatClock(earliest)}`;
+  if (latest) return `arrival by ${formatClock(latest)}`;
+  return null;
+}
+
+/** Soonest first: by day, then by time within the day, so the line names the
+ *  earlier of two visits on one day. A visit with no start sorts after them. */
+export function bySoonestVisit(tz: string) {
+  const key = (v: NextVisitSource) => `${v.scheduled_on} ${visitEta(v, tz).start ?? "~"}`;
+  return (a: NextVisitSource, b: NextVisitSource) => {
+    const [x, y] = [key(a), key(b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+}
