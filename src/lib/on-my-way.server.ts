@@ -3,6 +3,8 @@ import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { etaPhrase, onMyWayText, shouldSendOnNavigate, techFirstName, walkOnMyWayText } from "@/lib/on-my-way";
 import { dogNamesPhrase } from "@/lib/walk-report";
 import { trackingUrl } from "@/lib/live-tracking";
+import { orgHasStartPoint } from "@/lib/start-point.server";
+import { statableWindow } from "@/lib/start-point-eta";
 
 /** Tell a customer their tech is on the way: by text when a text can go,
  *  otherwise by email.
@@ -37,7 +39,7 @@ export async function sendOnMyWay(opts: {
   const { data: v, error } = await supabase
     .from("visits")
     .select(
-      "id, organization_id, client_id, status, scheduled_on, eta_start, eta_end, on_my_way_sent_at, tracking_token, clients(display_name, primary_phone, sms_opt_out, comms_paused), properties(street, city, visit_contact_name, visit_contact_phone, visit_contact_email, dogs(name, active)), services(service_line)",
+      "id, organization_id, client_id, status, scheduled_on, start_time, duration_min, eta_start, eta_end, on_my_way_sent_at, tracking_token, clients(display_name, primary_phone, sms_opt_out, comms_paused), properties(street, city, visit_contact_name, visit_contact_phone, visit_contact_email, dogs(name, active)), services(service_line)",
     )
     .eq("id", visitId)
     .single();
@@ -91,7 +93,11 @@ export async function sendOnMyWay(opts: {
     .eq("organization_id", v.organization_id)
     .maybeSingle();
   const techName = techFirstName(staff?.display_name);
-  const eta = etaPhrase(v.eta_start, v.eta_end, tz, now);
+  // With no real start point the planner's ETA is a guess: the booked window
+  // is said instead, else no time (#1011-2).
+  const hasStart = v.eta_start || v.eta_end ? await orgHasStartPoint(v.organization_id) : true;
+  const told = statableWindow(hasStart, v, tz);
+  const eta = etaPhrase(told.eta_start, told.eta_end, tz, now);
   // The live map, only when the business has turned it on. Off, and the
   // text and email are exactly what they were before it existed.
   const trackUrl =

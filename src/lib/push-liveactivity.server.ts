@@ -44,6 +44,8 @@ import {
   type RouteActivityVisit,
 } from "@/lib/live-activity-state";
 import { DEFAULT_ORG_TIMEZONE } from "@/lib/org-day";
+import { orgHasStartPoint } from "@/lib/start-point.server";
+import { withoutUnbookedEtas } from "@/lib/start-point-eta";
 
 export const LIVE_ACTIVITY_TOPIC_SUFFIX = ".push-type.liveactivity";
 
@@ -227,6 +229,10 @@ async function loadRoute(
       .order("sequence", { ascending: true, nullsFirst: false });
     if (vErr) throw new Error(vErr.message);
     visits = (v ?? []) as RouteActivityVisit[];
+    // No estimated times on the lock screen without a start point (#1011-2).
+    if (visits.some((s) => !s.start_time && (s.eta_start || s.eta_end))) {
+      visits = withoutUnbookedEtas(await orgHasStartPoint(orgId, db), visits);
+    }
   }
   return {
     visits,
