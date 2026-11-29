@@ -3,10 +3,11 @@
 // Service role, because a customer, a cron job and a calendar app have no
 // session, and a technician's own session need not see every row counted.
 // Every query is pinned to one organization.
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasStartPoint, type StartPoints } from "@/lib/start-point";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any client's query builder
-export type Db = { from: (table: string) => any };
+/** Any client's query builder, without the generated schema's table names. */
+export type Db = Pick<SupabaseClient, "from">;
 
 async function admin(): Promise<Db> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
