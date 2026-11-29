@@ -100,6 +100,24 @@ export function noteTappedLink(path: string, now = Date.now()): void {
   tapped = { path, at: now };
 }
 
+/** public/push-handlers.js adds this to the My day link a web notification
+ *  tap opens. That tap is a full page load, so nothing in the app saw it. */
+export const WEB_TAP_PARAM = "tapped";
+
+/**
+ * Called by the guard before anything else. For a flagged address: note it as
+ * a tapped link and return its query without the flag, for the guard to
+ * replace the address with. The flag must not stay in the address, or the day
+ * left on screen would pass for a tap at the next sign-in. Null otherwise.
+ */
+export function takeWebTap(path: string, now = Date.now()): Record<string, string> | null {
+  const query = myDayQuery(path);
+  if (!query?.has(WEB_TAP_PARAM)) return null;
+  query.delete(WEB_TAP_PARAM);
+  noteTappedLink(`/my-day?${query.toString()}`, now);
+  return Object.fromEntries(query);
+}
+
 const myDayQuery = (path: string): URLSearchParams | null => {
   const [beforeHash] = path.split("#");
   const [pathname, ...query] = beforeHash.split("?");
@@ -136,6 +154,7 @@ function onToday(path: string): string {
  *  path until somebody signs in. */
 export function beginSignOut(): void {
   forgetDeepLink();
+  tapped = null;
   signingOut = true;
 }
 
@@ -174,7 +193,10 @@ export function markLanded(): void {
 export function takeLinkForLanding(now = Date.now()): string | null {
   markLanded();
   const link = takeDeepLink(now) ?? takeWaitingAppUrl("path");
-  return link ? inAppPath(link) : null;
+  const path = link ? inAppPath(link) : null;
+  // Still the tapped link if the guard bounces it from here (#1011).
+  if (path) noteTappedLink(path, now);
+  return path;
 }
 
 /** Sign-out: a held link belongs to the person who tapped it, not to the
@@ -182,7 +204,6 @@ export function takeLinkForLanding(now = Date.now()): string | null {
  *  one. */
 export function forgetDeepLink(): void {
   held = null;
-  tapped = null;
   landed = false;
   // And one still waiting to be sorted to the root (lib/app-url-open.ts):
   // it is the same tap, and belongs to the same person.
@@ -262,6 +283,10 @@ export async function routeDeepLink(path: string, env: DeepLinkEnv): Promise<voi
  * launch, so the person about to see the sign-in form is the person who
  * tapped the link; forgetting it there sent them to My Day after signing in,
  * the #621 symptom by another road. The TTL still bounds how long it waits.
+ *
+ * Neither case clears the note that a link was just tapped (#1011): when the
+ * server refuses the session a tap runs into, SIGNED_OUT arrives before the
+ * guard holds that very link. Only a deliberate sign-out (beginSignOut) does.
  */
 export function signedOut(): void {
   if (!landed) return;
@@ -271,5 +296,6 @@ export function signedOut(): void {
 /** Tests only. */
 export function __resetDeepLinkForTests(): void {
   forgetDeepLink();
+  tapped = null;
   signingOut = false;
 }

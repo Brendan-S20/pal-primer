@@ -26,7 +26,7 @@ import { AccountLockedShell } from "@/components/AccountLockedShell";
 import { reportClientError, setMonitoringIdentity } from "@/lib/monitoring/client";
 import { needsSecondStep } from "@/lib/mfa";
 import { returnHereAfterSignIn } from "@/lib/signed-out";
-import { noteTappedLink } from "@/lib/pending-deep-link";
+import { noteTappedLink, takeWebTap } from "@/lib/pending-deep-link";
 import { isRecoveryPending, RESET_PASSWORD_PATH } from "@/lib/password-recovery";
 import { getPlatformContext } from "@/lib/platform.functions";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
@@ -91,6 +91,10 @@ export const Route = createFileRoute("/_authenticated")({
       // new password is saved (or the reset is abandoned, which signs out) it
       // may do nothing else (#983).
       if (isRecoveryPending()) throw redirect({ to: RESET_PASSWORD_PATH });
+      // A web notification tap (#1011): note it, and take its flag out of the
+      // address before the session is checked.
+      const webTap = takeWebTap(location.href);
+      if (webTap) throw redirect({ to: "/my-day", search: webTap, replace: true });
       const online = IS_NATIVE_BUNDLE
         ? !isDefinitelyOffline()
         : typeof navigator === "undefined" || navigator.onLine !== false;
