@@ -1,5 +1,5 @@
 import { useStartPoints } from "@/hooks/useStartPoints";
-import { showDriveLine } from "@/lib/start-point";
+import { honestEta, showDriveLine } from "@/lib/start-point";
 import i18n from "@/lib/i18n";
 import { completeFromOffice, useOfficeCompleteOverride } from "@/components/OfficeCompleteOverride";
 import { useCompletionBlockWarning } from "@/components/CompletionBlockWarning";
@@ -632,11 +632,11 @@ export function VisitDetailDrawer({
             )}
             {v?.id && <LessonSessionUse visit={v} />}
 
-            {(visitEta(v, tz).start || showDriveLine(startPoints, v)) && (
+            {(honestEta(startPoints, visitEta(v, tz)).start || showDriveLine(startPoints, v)) && (
               <section className="rounded-md border p-2 text-xs">
-                {visitEta(v, tz).start && (
+                {honestEta(startPoints, visitEta(v, tz)).start && (
                   <div>
-                    ETA {orgLocalTime(visitEta(v, tz).start, tz)}
+                    ETA {orgLocalTime(honestEta(startPoints, visitEta(v, tz)).start, tz)}
                     {visitEta(v, tz).end ? `–${orgLocalTime(visitEta(v, tz).end, tz)}` : ""}
                   </div>
                 )}

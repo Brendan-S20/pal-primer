@@ -7,6 +7,7 @@ vi.mock("react", async (importOriginal) => ({
   useState: (initial: unknown) => [initial, vi.fn()],
 }));
 vi.mock("@/hooks/useOrgToday", () => ({ useOrgTimezone: () => "America/Chicago" }));
+vi.mock("@/hooks/useStartPoints", () => ({ useStartPoints: () => undefined }));
 
 import { ScheduleCalendar, type CalendarVisit } from "@/components/schedule/ScheduleCalendar";
 

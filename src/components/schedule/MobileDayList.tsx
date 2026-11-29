@@ -19,6 +19,8 @@ import { ChevronRight, CloudRain } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { orgLocalTime } from "@/lib/org-day";
 import { visitEta } from "@/lib/visit-eta";
+import { honestEta, type StartPoints } from "@/lib/start-point";
+import { useStartPoints } from "@/hooks/useStartPoints";
 import { useOrgTimezone } from "@/hooks/useOrgToday";
 import { visitStayDates } from "@/lib/stays";
 import { skipReasonText } from "@/lib/skip-reason-text";
@@ -42,8 +44,8 @@ function fmtWindowTime(hhmm: string): string {
  *  same precedence as the board's VisitCardView). ETAs are instants and render
  *  on the ORG's clock; the windows below are `time` columns — wall clock with
  *  no zone — and stay as they are. */
-function timeLabel(v: Visit, tz: string): string | null {
-  const eta = visitEta(v, tz);
+function timeLabel(v: Visit, tz: string, startPoints: StartPoints | undefined): string | null {
+  const eta = honestEta(startPoints, visitEta(v, tz));
   if (eta.start) {
     const start = orgLocalTime(eta.start, tz);
     const end = eta.end ? orgLocalTime(eta.end, tz) : "";
@@ -92,6 +94,7 @@ export function MobileDayList({
   onOpen: (visitId: string) => void;
 }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   const groups = useMemo(() => {
     const byTech = new Map<string | null, Visit[]>();
     for (const v of visits) {
@@ -144,7 +147,7 @@ export function MobileDayList({
           <ol className="divide-y">
             {g.items.map((v, i) => {
               const p = v.properties;
-              const t = timeLabel(v, tz);
+              const t = timeLabel(v, tz, startPoints);
               return (
                 <li key={v.id}>
                   <button

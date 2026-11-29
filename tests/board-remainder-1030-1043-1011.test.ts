@@ -91,7 +91,8 @@ describe("#1011-2 drive line needs a start point", () => {
     expect(showDriveLine({ ...none, orgHasLocation: true }, {})).toBe(false);
   });
   it("is applied on the schedule card and in the visit drawer", () => {
-    expect(src("src/routes/_authenticated/routes.tsx")).toContain("showDriveLine(useStartPoints()");
+    const board = src("src/routes/_authenticated/routes.tsx");
+    expect(board).toContain("showDriveLine(startPoints, visit)");
     expect(src("src/components/VisitDetailDrawer.tsx")).toContain("showDriveLine(startPoints, v)");
   });
 });
