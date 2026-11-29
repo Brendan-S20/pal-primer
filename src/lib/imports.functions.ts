@@ -574,7 +574,13 @@ const SOURCE_SIGNATURES: Partial<Record<ImportSource, string[][]>> = {
  * headers ("Company/Client name", "Mobile phone number") weigh more than
  * generic ones ("Email"). Returns null unless one source clearly wins: a
  * wrong guess is worse than asking, so ties and weak signals fall back to
- * the user's manual selection. */
+ * the user's manual selection.
+ *
+ * Scores are taken twice, with and without the column names a plain file
+ * uses for its client, and a vendor is named only when both name it.
+ * Leaving those names out takes points from some vendors and not others, so
+ * on its own it could hand a plain file to one of them, and a follow-up file
+ * read as another source no longer finds its clients by ID (#1069). */
 export function detectImportSource(headers: string[]): ImportSource | null {
   const hset = new Set(headers.map((h) => h.trim().toLowerCase()));
   const signed = (Object.keys(SOURCE_SIGNATURES) as ImportSource[]).filter((source) =>
@@ -582,6 +588,12 @@ export function detectImportSource(headers: string[]): ImportSource | null {
   );
   if (signed.length === 1) return signed[0];
   if (signed.length > 1) return null;
+  const withShared = leadingSource(hset, false);
+  return withShared === leadingSource(hset, true) ? withShared : null;
+}
+
+/** The source whose synonyms clearly outscore every other's, if one does. */
+function leadingSource(hset: Set<string>, skipShared: boolean): ImportSource | null {
   const scores: Array<{ source: ImportSource; score: number }> = [];
   for (const source of IMPORT_SOURCES) {
     if (source === "generic_csv") continue;
@@ -597,13 +609,11 @@ export function detectImportSource(headers: string[]): ImportSource | null {
           // How a pet file names its client is the same list for every source.
           // Skipped name by name: a preset may list these beside its own.
           if (
+            skipShared &&
             presets === DOG_PRESETS &&
             Object.values(DOG_CLIENT_LINK).some((l) => l!.includes(syn))
           )
             continue;
-          // client_name is the column in HoundStack's own templates, though
-          // Sweep&Go's balance preset reads it too.
-          if (presets === BALANCE_PRESETS && syn === "client_name") continue;
           const key = syn.toLowerCase();
           if (hset.has(key)) {
             if (!counted.has(key)) {

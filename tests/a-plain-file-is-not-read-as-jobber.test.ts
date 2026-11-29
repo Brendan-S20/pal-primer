@@ -42,6 +42,16 @@ describe("a plain file is not read as a vendor's export", () => {
     expect(detectImportSource(headers)).toBeNull();
   });
 
+  // Client IDs match only within one source. After a plain clients import, a
+  // follow-up file read as a vendor's cannot find those clients by their ID.
+  it.each([
+    ["properties", ["Client ID", "Street", "City", "Region", "Postal Code", "Phone"]],
+    ["dogs", ["Client ID", "Dog Name", "Client Email", "Phone"]],
+    ["balances", ["Client ID", "Client Name", "Client Email", "Balance", "Due Date", "Note"]],
+  ])("a follow-up %s file keeps the source its clients came in under", (_label, headers) => {
+    expect(detectImportSource(headers)).toBeNull();
+  });
+
   it("the generic preset maps the client's name", () => {
     const headers = ["client_name", "frequency", "price", "day"];
     expect(autoMap("generic_csv", headers, "services").client_name).toBe("client_name");
