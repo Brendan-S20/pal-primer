@@ -81,10 +81,55 @@ let signingOut = false;
 
 /** The guard's, and a save's, "come back here after sign-in" (#659): an
  *  in-app path, never /auth, and nothing while a sign-out is under way. A
- *  tapped app link goes through holdDeepLink and is still held. */
+ *  tapped app link goes through holdDeepLink and is still held.
+ *
+ *  My Day comes back without the day it was on (#1011): see onToday. */
 export function holdReturnPath(path: string, now = Date.now()): void {
   if (signingOut) return;
-  holdDeepLink(path, now);
+  holdDeepLink(isJustTapped(path, now) ? path : onToday(path), now);
+}
+
+/** How long after a tapped link is pushed the guard may still be bouncing
+ *  that same navigation. */
+const TAP_BOUNCE_MS = 60_000;
+let tapped: { path: string; at: number } | null = null;
+
+/** A tapped link is about to be pushed. If the guard bounces it, the day it
+ *  names is the one the person asked for, not a leftover. */
+export function noteTappedLink(path: string, now = Date.now()): void {
+  tapped = { path, at: now };
+}
+
+const myDayQuery = (path: string): URLSearchParams | null => {
+  const [beforeHash] = path.split("#");
+  const [pathname, ...query] = beforeHash.split("?");
+  return pathname === "/my-day" || pathname === "/my-day/"
+    ? new URLSearchParams(query.join("?"))
+    : null;
+};
+
+/** Compared by day and stop: the router may re-write the rest of the URL. */
+function isJustTapped(path: string, now: number): boolean {
+  if (!tapped || now - tapped.at > TAP_BOUNCE_MS) return false;
+  const asked = myDayQuery(tapped.path);
+  const back = myDayQuery(path);
+  if (!asked || !back) return false;
+  return ["date", "visit"].every((k) => asked.get(k) === back.get(k));
+}
+
+/**
+ * A fresh sign-in opens My Day on the business's today (#1011). The `?date=`
+ * left in the address is whatever day was on screen when the session ended,
+ * and a tech signing back in days later got that old list, with its stops
+ * marked missed. The stop and lock-screen action belong to that day, so they
+ * go with it. Whose day an office role was previewing (`staff`) stays.
+ */
+function onToday(path: string): string {
+  const query = myDayQuery(path);
+  if (!query) return path;
+  for (const key of ["date", "visit", "action"]) query.delete(key);
+  const rest = query.toString();
+  return rest ? `/my-day?${rest}` : "/my-day";
 }
 
 /** An intentional sign-out starts: drop any held link, and hold no return
@@ -137,6 +182,7 @@ export function takeLinkForLanding(now = Date.now()): string | null {
  *  one. */
 export function forgetDeepLink(): void {
   held = null;
+  tapped = null;
   landed = false;
   // And one still waiting to be sorted to the root (lib/app-url-open.ts):
   // it is the same tap, and belongs to the same person.
@@ -201,6 +247,7 @@ export async function routeDeepLink(path: string, env: DeepLinkEnv): Promise<voi
   if (!next) return; // /auth took it while the router settled
   if (!landed && needsSession(next) && LANDING_PATHS.includes(env.pathname())) return;
   takeDeepLink();
+  noteTappedLink(next);
   env.push(next);
 }
 

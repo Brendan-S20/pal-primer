@@ -26,6 +26,7 @@ import { AccountLockedShell } from "@/components/AccountLockedShell";
 import { reportClientError, setMonitoringIdentity } from "@/lib/monitoring/client";
 import { needsSecondStep } from "@/lib/mfa";
 import { returnHereAfterSignIn } from "@/lib/signed-out";
+import { noteTappedLink } from "@/lib/pending-deep-link";
 import { isRecoveryPending, RESET_PASSWORD_PATH } from "@/lib/password-recovery";
 import { getPlatformContext } from "@/lib/platform.functions";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
@@ -417,7 +418,10 @@ function WorkspaceShell() {
       });
       removeDeepLinks = await step("push_deep_links", () =>
         native.initPushDeepLinks((path) => {
-          if (!cancelled) router.history.push(path);
+          if (cancelled) return;
+          // A bounce off this push must keep the day it names (#1011).
+          noteTappedLink(path);
+          router.history.push(path);
         }),
       );
       // The same call the Preferences card's button makes; the token is saved
