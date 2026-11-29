@@ -21,6 +21,27 @@ describe("a plain file is not read as a vendor's export", () => {
     expect(detectImportSource(headers)).toBeNull();
   });
 
+  // Time To Pet's dog preset builds its own client_name and client_phone
+  // lists, so those two names alone once made a plain file look like its
+  // export. A dogs file read as Sweep&Go's loses the dog's name.
+  it.each([
+    ["a file with the client's name and phone", ["client_name", "client_phone", "price"]],
+    [
+      "a balances file with the client's phone",
+      ["client_name", "client_phone", "balance", "due_date", "note"],
+    ],
+    [
+      "a dogs file with the client's phone",
+      ["client_name", "client_phone", "dog_name", "breed", "weight", "notes"],
+    ],
+    [
+      "a dogs file with only the client's name",
+      ["client_name", "dog_name", "breed", "weight", "notes"],
+    ],
+  ])("%s is not read as any vendor's", (_label, headers) => {
+    expect(detectImportSource(headers)).toBeNull();
+  });
+
   it("the generic preset maps the client's name", () => {
     const headers = ["client_name", "frequency", "price", "day"];
     expect(autoMap("generic_csv", headers, "services").client_name).toBe("client_name");

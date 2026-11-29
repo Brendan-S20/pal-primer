@@ -593,9 +593,17 @@ export function detectImportSource(headers: string[]): ImportSource | null {
       const preset = presets[source];
       if (!preset) continue;
       for (const synonyms of Object.values(preset)) {
-        // How a pet file names its client is the same list for every source.
-        if (Object.values(DOG_CLIENT_LINK).includes(synonyms)) continue;
         for (const syn of synonyms) {
+          // How a pet file names its client is the same list for every source.
+          // Skipped name by name: a preset may list these beside its own.
+          if (
+            presets === DOG_PRESETS &&
+            Object.values(DOG_CLIENT_LINK).some((l) => l!.includes(syn))
+          )
+            continue;
+          // client_name is the column in HoundStack's own templates, though
+          // Sweep&Go's balance preset reads it too.
+          if (presets === BALANCE_PRESETS && syn === "client_name") continue;
           const key = syn.toLowerCase();
           if (hset.has(key)) {
             if (!counted.has(key)) {
