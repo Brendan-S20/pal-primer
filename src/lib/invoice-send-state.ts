@@ -30,3 +30,22 @@ export function cannotEmailInvoice(
 }
 
 export const NO_EMAIL_LABEL = "Can't email: no address";
+
+/** A held invoice whose send date has come and that still has not gone out.
+ *  The drawer's meaning, in the width of a list chip (#1011). */
+export const NOT_SENT_LABEL = "Not sent";
+
+/** The body of the "Send this invoice now?" confirm. It opens for any held,
+ *  unsent invoice, so the send date may be ahead, today or already past, and
+ *  only a date still ahead is one the send gets ahead of (#1011). */
+export function sendNowDescription(
+  inv: { status: string; sent_at?: string | null; send_after?: string | null },
+  today: string,
+  who: string,
+  sendDate: string,
+): string {
+  const when = isScheduledToSend(inv, today)
+    ? `right away, ahead of its scheduled send date (${sendDate}).`
+    : `right away. Its send date (${sendDate}) has arrived and it is not marked sent.`;
+  return `This emails the invoice to ${who} ${when} It won't be sent again automatically.`;
+}

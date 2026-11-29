@@ -24,7 +24,12 @@ import { formatDay } from "@/lib/format";
 import { invoiceKindLabel, invoiceNumberLabel } from "@/lib/invoice-labels";
 import { linkUrl } from "@/lib/app-origin";
 import { invoiceStatusChip } from "@/lib/refund-outcome";
-import { cannotEmailInvoice, NO_EMAIL_LABEL } from "@/lib/invoice-send-state";
+import {
+  cannotEmailInvoice,
+  isScheduledToSend,
+  NO_EMAIL_LABEL,
+  NOT_SENT_LABEL,
+} from "@/lib/invoice-send-state";
 
 export type InvoiceRowData = {
   id: string;
@@ -183,7 +188,9 @@ export function InvoiceRow({
     invoice.status === "open" && !invoice.sent_at && invoice.send_after
       ? noEmail
         ? NO_EMAIL_LABEL
-        : `Scheduled to send ${formatDay(invoice.send_after)}`
+        : isScheduledToSend(invoice, today)
+          ? `Scheduled to send ${formatDay(invoice.send_after)}`
+          : NOT_SENT_LABEL
       : null;
 
   const menuActions = useInvoiceMenuActions(invoice, actions);
@@ -250,10 +257,11 @@ export function InvoiceRow({
         {/* Every chip is `whitespace-nowrap` so none wraps inside itself.
             The scheduled / sent chip is the lowest value thing in the row and
             is hidden below `xl` (#497): at 1024 px, with it, the row needed
-            about 940 px of a 930 px column. A scheduled send still matters on
-            an open invoice, so below `xl` it shrinks to a clock icon that
-            names the full "Scheduled to send" date to a screen reader and in
-            its title; the sent chip has no stand-in. The cell stays on one
+            about 940 px of a 930 px column. A held send still matters on an
+            open invoice, so below `xl` it shrinks to a clock icon that gives
+            the chip's full text ("Scheduled to send" with its date, or "Not
+            sent" once that day has come) to a screen reader and in its
+            title; the sent chip has no stand-in. The cell stays on one
             line below `xl` (`max-xl:flex-nowrap`). The kind chip ("Prepaid
             top-up") is hidden below `xl` too, so the Status column stays as
             narrow as the status itself and the client floor has room. The
@@ -413,7 +421,11 @@ export function InvoiceCard({
             {showKind && <MetaChip>{invoiceKindLabel(invoice.kind)}</MetaChip>}
             {invoice.status === "open" && !invoice.sent_at && invoice.send_after && (
               <MetaChip>
-                {noEmail ? NO_EMAIL_LABEL : `Scheduled to send ${formatDay(invoice.send_after)}`}
+                {noEmail
+                  ? NO_EMAIL_LABEL
+                  : isScheduledToSend(invoice, today)
+                    ? `Scheduled to send ${formatDay(invoice.send_after)}`
+                    : NOT_SENT_LABEL}
               </MetaChip>
             )}
             {invoice.sent_at && (
