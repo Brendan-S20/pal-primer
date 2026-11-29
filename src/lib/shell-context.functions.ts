@@ -47,6 +47,12 @@ export type ShellParts = {
   billingBanner?: Answer<typeof loadBillingBannerStatus>;
   announcements?: Answer<typeof loadActiveAnnouncements>;
   franchise?: Answer<typeof loadFranchiseContext>;
+  /** The plan refusal the franchise check gave this caller, word for word.
+   *  Without it a refused part looks like a missing one, and the sidebar asked
+   *  again: a second request that checked who is calling to hear the same
+   *  refusal (#900). It carries no data, and every later call is still
+   *  checked by the server. */
+  franchiseRefusal?: string;
   onboarding?: Answer<typeof loadOnboardingStatus>;
   reviewCount?: Answer<typeof loadReviewQueueCount>;
   platform?: Answer<typeof loadPlatformContext>;
@@ -131,6 +137,7 @@ const loadShellParts = createServerOnlyFn(
       { loadMyRoutingRuns },
       { loadMyClock },
       { loadClientTextingAvailability },
+      { isPlanUpgradeRequiredError },
     ] = await Promise.all([
       import("@/hooks/useMyRole"),
       import("@/lib/permissions"),
@@ -147,6 +154,7 @@ const loadShellParts = createServerOnlyFn(
       import("@/lib/routing-runs.functions"),
       import("@/lib/time-clock.functions"),
       import("@/lib/client-texting.functions"),
+      import("@/lib/entitlements"),
     ]);
     const appRole = role as Parameters<typeof canAccess>[0];
     // SetupGuideBanner only asks while the guide is open, which is decided on
@@ -157,7 +165,8 @@ const loadShellParts = createServerOnlyFn(
       ?.user_metadata;
 
     // Each entry mirrors its component's `enabled`. Null: not asked.
-    const asks: { [K in keyof ShellParts]-?: (() => Promise<ShellParts[K]>) | null } = {
+    type Asked = Omit<ShellParts, "franchiseRefusal">;
+    const asks: { [K in keyof Asked]-?: (() => Promise<Asked[K]>) | null } = {
       profile: () => loadMyProfile(context),
       features: () => loadMyOrgFeatures(context),
       // TrialBanner and SuspensionBanner skip a technician.
@@ -193,8 +202,13 @@ const loadShellParts = createServerOnlyFn(
         if (!ask) return;
         try {
           done[name as keyof ShellParts] = await ask();
-        } catch {
-          // Left out. The component asks for it, and sees the error itself.
+        } catch (e) {
+          // The franchise plan refusal is an answer, and asking again cannot
+          // change it: say so. Anything else is left out, and the component
+          // asks for it and sees the error itself.
+          if (name === "franchise" && isPlanUpgradeRequiredError(e)) {
+            done.franchiseRefusal = (e as Error).message;
+          }
         }
       }),
     );

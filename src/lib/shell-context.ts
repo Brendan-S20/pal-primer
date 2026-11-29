@@ -16,6 +16,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getShellContext, getShellParts } from "@/lib/shell-context.functions";
+import { isPlanUpgradeRequiredError } from "@/lib/entitlements";
 import { ROUTING_RUNS_KEY } from "@/hooks/useRoutingRuns";
 import { MY_CLOCK_QUERY_KEY } from "@/components/TimeClock";
 
@@ -25,7 +26,9 @@ type ShellParts = Awaited<ReturnType<typeof getShellParts>>;
 export type ShellContext = ShellAnswer & { parts?: ShellParts | Promise<ShellParts> };
 
 /** Where each part lives in the cache: the key its component reads. */
-export const SHELL_PART_KEYS: { [K in keyof Required<ShellParts>]: readonly unknown[] } = {
+export const SHELL_PART_KEYS: {
+  [K in keyof Required<Omit<ShellParts, "franchiseRefusal">>]: readonly unknown[];
+} = {
   profile: ["my-profile"],
   features: ["my-org-features"],
   trial: ["trial", "state"],
@@ -151,12 +154,19 @@ function primeShellParts(queryClient: QueryClient, parts: ShellParts | Promise<S
       .prefetchQuery({
         queryKey: key,
         retry: (count, error) =>
-          error instanceof ShellPartMissing ? false : defaultRetry(queryClient, count, error),
+          error instanceof ShellPartMissing || isPlanUpgradeRequiredError(error)
+            ? false
+            : defaultRetry(queryClient, count, error),
         queryFn: async (ctx) => {
           if (first) {
             first = false;
             const got = await answer;
             if (has(got, name)) return got[name];
+            // Refused, which is the answer the component's own call would
+            // get: it fails the same way, without sending one (#900).
+            if (name === "franchise" && typeof got.franchiseRefusal === "string") {
+              throw new Error(got.franchiseRefusal);
+            }
             const own = observerQueryFn(queryClient, key);
             if (own) return own(ctx as never);
             throw new ShellPartMissing(name);
