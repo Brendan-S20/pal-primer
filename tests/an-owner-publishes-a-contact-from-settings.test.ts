@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 vi.setConfig({ testTimeout: 300_000 });
 
@@ -403,7 +403,7 @@ const PREREQ = join(
 
 describe("the proposed set_directory_public_contact migration, as a file", () => {
   const sql = existsSync(MIGRATION) ? readFileSync(MIGRATION, "utf8") : "";
-  it("has migration, rollback, proof and CI wrapper, sorted after every other", () => {
+  it("has migration, rollback, proof and CI wrapper, and runs after the columns it writes", () => {
     for (const f of [
       MIGRATION,
       join(ROOT, `supabase/rollback/${VERSION}_${NAME}.down.sql`),
@@ -414,7 +414,17 @@ describe("the proposed set_directory_public_contact migration, as a file", () =>
     }
     const files = readdirSync(join(ROOT, "supabase/migrations")).filter((f) => f.endsWith(".sql"));
     expect(files.filter((f) => f.startsWith(VERSION))).toEqual([`${VERSION}_${NAME}.sql`]);
-    expect([...files].sort().at(-1)).toBe(`${VERSION}_${NAME}.sql`);
+    // Later, unrelated migrations are fine. What matters: this one replays after
+    // the columns it writes, and no other file redefines its function.
+    expect(existsSync(PREREQ), PREREQ).toBe(true);
+    expect(`${VERSION}_${NAME}.sql` > basename(PREREQ)).toBe(true);
+    expect(
+      files.filter((f) =>
+        readFileSync(join(ROOT, "supabase/migrations", f), "utf8").includes(
+          "set_directory_public_contact",
+        ),
+      ),
+    ).toEqual([`${VERSION}_${NAME}.sql`]);
   });
   it("adds one owner-checked function, closed to anon, and changes nothing else", () => {
     expect(sql).toMatch(/SECURITY DEFINER/);
