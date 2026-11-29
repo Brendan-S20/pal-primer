@@ -1,10 +1,17 @@
 -- Proof for 20261118040000 (#980): staff_end_point ends a day at a dump site only
 -- for a business that runs pet waste. One transaction, ROLLED BACK.
+-- The Vitest wrapper passes :migration, so it proves this checkout's SQL even on a
+-- local database that does not have it. Without :migration (supabase/proofs/,
+-- after an apply) nothing is applied and the database's own function is checked.
 \set ON_ERROR_STOP on
 \set QUIET on
 SET client_min_messages TO notice;
 DO $turn$ BEGIN PERFORM pg_advisory_lock(hashtext('houndstack.proof')); END $turn$;
 BEGIN;
+
+\if :{?migration}
+\i :migration
+\endif
 
 -- W walking-only, M mixed (pet_waste + dog_walking), P pet waste only. Each has
 -- one active dump site and two people: one with no end address, one with an own end.
