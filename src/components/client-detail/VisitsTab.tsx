@@ -41,6 +41,8 @@ import { RowActions } from "@/components/RowActions";
 import { EditDrawer, DrawerFooter } from "@/components/client-detail/EditDrawer";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { visitEta } from "@/lib/visit-eta";
+import { honestEta, type StartPoints } from "@/lib/start-point";
+import { useStartPoints } from "@/hooks/useStartPoints";
 import { earlyCompleteConfirm, isFutureVisit } from "@/lib/booking-dates";
 import { CompletedVisitActions } from "@/components/CompletedVisitActions";
 import {
@@ -63,11 +65,11 @@ function skipReasonText(v: { skip_reason_code?: string | null; skip_reason?: str
   return v.skip_reason_code ? officeSkipReason(v.skip_reason_code) : (v.skip_reason ?? "");
 }
 
-function fmtWindow(v: any, tz: string): string {
+function fmtWindow(v: any, tz: string, startPoints: StartPoints | undefined): string {
   // ETAs are instants and read on the ORG's clock; the service/property
   // windows below are `time` columns (wall clock, no zone) and stay as-is.
   // A booked start (a groom at 09:00) beats the planner's estimate (#654).
-  const eta = visitEta(v, tz);
+  const eta = honestEta(startPoints, visitEta(v, tz));
   if (eta.start && eta.end) return `${formatTime(eta.start, tz)} - ${formatTime(eta.end, tz)}`;
   // The arrival window lives on the service (UX round 4); the property
   // window is a legacy fallback for rows whose service has none.
@@ -671,6 +673,7 @@ function VisitTable({
   selection?: TableSelection;
 }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   return (
     <div className="relative overflow-x-auto rounded-lg border bg-card shadow-sm">
       <table className="w-full text-sm min-w-[990px]">
@@ -739,7 +742,7 @@ function VisitTable({
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                  {fmtWindow(v, tz)}
+                  {fmtWindow(v, tz, startPoints)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5">
                   {v.started_at ? (
@@ -855,6 +858,7 @@ function statusLabel(s: string): string {
 
 function VisitCalendar({ visits, onOpen }: { visits: any[]; onOpen: (v: any) => void }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -967,7 +971,7 @@ function VisitCalendar({ visits, onOpen }: { visits: any[]; onOpen: (v: any) => 
                             key={v.id}
                             type="button"
                             onClick={() => onOpen(v)}
-                            title={`${v.properties?.street ?? "Visit"} - ${fmtWindow(v, tz)}`}
+                            title={`${v.properties?.street ?? "Visit"} - ${fmtWindow(v, tz, startPoints)}`}
                             aria-label={`${statusLabel(shownStatus(v, tz))} visit at ${v.properties?.street ?? "unknown property"} on ${formatDay(v.scheduled_on)}`}
                             className={cn(
                               "block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium",
@@ -975,8 +979,8 @@ function VisitCalendar({ visits, onOpen }: { visits: any[]; onOpen: (v: any) => 
                             )}
                           >
                             {v.properties?.street ??
-                              (visitEta(v, tz).start
-                                ? formatTime(visitEta(v, tz).start, tz)
+                              (honestEta(startPoints, visitEta(v, tz)).start
+                                ? formatTime(honestEta(startPoints, visitEta(v, tz)).start, tz)
                                 : "Visit")}
                           </button>
                         ))}
@@ -1043,6 +1047,7 @@ function VisitDetailDrawer({
   canCorrect: boolean;
 }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   const qc = useQueryClient();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const correctFn = useServerFn(correctVisitTimestamps);
@@ -1231,7 +1236,7 @@ function VisitDetailDrawer({
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">Scheduled window</dt>
-            <dd>{fmtWindow(v, tz)}</dd>
+            <dd>{fmtWindow(v, tz, startPoints)}</dd>
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">Actual start</dt>

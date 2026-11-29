@@ -278,6 +278,9 @@ export function myUpcomingDays(now: Date) {
  * rather than as a wrong-looking page.
  */
 export const BASE_STUBS: Record<string, Stub> = {
+  // A business with a start location, so the sweeps draw ETAs and drive lines
+  // (#1011-2 hides both without one).
+  getStartPoints: { orgHasLocation: true, staffWithStart: 5, disposalSites: 1 },
   // ── The shell. Every authenticated route waits on these. ────────────────
   getMyOrg: { organization: fx.ORGANIZATION },
   getAccountLock: { locked: false, canChoosePlan: true },

@@ -57,6 +57,8 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { TechAvatar } from "@/components/schedule/TechAvatar";
 import { orgLocalMinutes } from "@/lib/org-day";
 import { visitEta } from "@/lib/visit-eta";
+import { honestEta, type StartPoints } from "@/lib/start-point";
+import { useStartPoints } from "@/hooks/useStartPoints";
 import { useOrgTimezone } from "@/hooks/useOrgToday";
 import { servicesVary, type VisitServiceRef } from "@/lib/visit-service";
 import { formatWeekdaySet } from "@/lib/weekday-set";
@@ -209,12 +211,17 @@ function prettyStatus(status: string) {
 /** Minutes past midnight this visit is expected to start, or null if nothing
  *  in the row says.
  *
- *  Precedence matches the board's own: a computed ETA if the route was
- *  optimized, otherwise the subscription's window, otherwise the property's.
+ *  Precedence matches the board's own: a booked time, or a computed ETA if the
+ *  route was optimized from a real start point, otherwise the subscription's
+ *  window, otherwise the property's.
  *  Null is not "midnight" — it is the whole point of the Anytime group below,
  *  and sorting it as 0 would put every un-timed visit at the top of the day. */
-function startMinutes(v: CalendarVisit, tz: string): number | null {
-  const etaStart = visitEta(v, tz).start;
+function startMinutes(
+  v: CalendarVisit,
+  tz: string,
+  startPoints: StartPoints | undefined,
+): number | null {
+  const etaStart = honestEta(startPoints, visitEta(v, tz)).start;
   if (etaStart) {
     // On the ORG's clock, not the device's — this is the sort key and the
     // row bucket for the whole grid, so a device in another timezone used to
@@ -259,12 +266,13 @@ function VisitChip({
   showService?: boolean;
 }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   const locale = useIntlLocale();
   const name = visit.clients?.display_name ?? "Unnamed client";
   const who = visit.staff?.display_name ?? null;
   const street = visit.properties?.street ?? null;
   const city = visit.properties?.city ?? null;
-  const mins = startMinutes(visit, tz);
+  const mins = startMinutes(visit, tz, startPoints);
   // One line under the name, in the order a dispatcher reads it: when, then
   // where. Both are optional and either alone is worth a line; neither leaves
   // the chip a single line tall, which is what a day with no routing looks
@@ -407,6 +415,7 @@ export function ScheduleCalendar({
   onOpenVisit: (visitId: string) => void;
 }) {
   const tz = useOrgTimezone();
+  const startPoints = useStartPoints();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const showService = servicesVary(visits);
   const { days, leadingBlanks } = calendarWindow(day, range);
@@ -422,8 +431,8 @@ export function ScheduleCalendar({
   // a column of chips that is not in time order cannot be read down.
   for (const list of byDay.values()) {
     list.sort((a, b) => {
-      const am = startMinutes(a, tz);
-      const bm = startMinutes(b, tz);
+      const am = startMinutes(a, tz, startPoints);
+      const bm = startMinutes(b, tz, startPoints);
       if (am !== bm) return (am ?? 1e6) - (bm ?? 1e6);
       return (a.sequence ?? 9999) - (b.sequence ?? 9999);
     });
@@ -532,7 +541,7 @@ export function ScheduleCalendar({
             // Where the timed work stops and "sometime today" begins. Only
             // drawn when the day has both, because a heading over all of it or
             // none of it says nothing.
-            const firstUntimed = list.findIndex((v) => startMinutes(v, tz) == null);
+            const firstUntimed = list.findIndex((v) => startMinutes(v, tz, startPoints) == null);
             const showAnytime = !isMonth && firstUntimed > 0;
             const isToday = d === todayIso;
             return (

@@ -1,5 +1,5 @@
 import { useStartPoints } from "@/hooks/useStartPoints";
-import { showDriveLine } from "@/lib/start-point";
+import { hasStartPoint, honestEta, showDriveLine } from "@/lib/start-point";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { completeFromOffice, useOfficeCompleteOverride } from "@/components/OfficeCompleteOverride";
 import { useCompletionBlockWarning } from "@/components/CompletionBlockWarning";
@@ -635,6 +635,7 @@ function RoutesPage() {
     queryFn: () => dispatchFn(),
     staleTime: 5 * 60_000,
   });
+  const etaTrusted = hasStartPoint(useStartPoints());
   const routeWarnings = useMemo(() => {
     const s = dispatchQ.data?.settings as
       | {
@@ -656,7 +657,8 @@ function RoutesPage() {
         clientName: v.clients?.display_name ?? null,
         travel_km: v.travel_km,
         travel_min: v.travel_min,
-        eta_start: v.eta_start,
+        // No start point, no ETA on screen: nothing to call too early.
+        eta_start: etaTrusted ? v.eta_start : null,
         scheduled_on: v.scheduled_on,
       })),
       {
@@ -675,7 +677,7 @@ function RoutesPage() {
         petWaste,
       },
     );
-  }, [visits, dispatchQ.data, distanceUnit, petWaste]);
+  }, [visits, dispatchQ.data, distanceUnit, petWaste, etaTrusted]);
 
   // One colour per tech, shared with the map. Built from the map's own grouping
   // so a calendar chip and that visit's pin can never end up different colours.
@@ -2594,7 +2596,9 @@ function VisitCardView({
 }) {
   const tz = useOrgTimezone();
   const distanceUnit = useDistanceUnit();
-  const driveShown = showDriveLine(useStartPoints(), visit);
+  const startPoints = useStartPoints();
+  const driveShown = showDriveLine(startPoints, visit);
+  const etaStart = honestEta(startPoints, visitEta(visit, tz)).start;
   const overCapWalk = useContext(OverCapContext).get(visit.id);
   const p = visit.properties;
   const dirUrl = directionsUrl(p);
@@ -2685,11 +2689,9 @@ function VisitCardView({
               </div>
             );
           })()}
-          {(visitEta(visit, tz).start || driveShown) && (
+          {(etaStart || driveShown) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
-              {visitEta(visit, tz).start && (
-                <span>ETA {orgLocalTime(visitEta(visit, tz).start, tz)}</span>
-              )}
+              {etaStart && <span>ETA {orgLocalTime(etaStart, tz)}</span>}
               {driveShown && visit.travel_km != null && (
                 <span>· {formatDistance(visit.travel_km, distanceUnit)}</span>
               )}
@@ -2806,6 +2808,8 @@ function VisitCardView({
 
 function HeatmapPanel({ visits, staff }: { visits: any[]; staff: any[] }) {
   const tz = useOrgTimezone();
+  // The projected finish is the planner's last ETA, so it needs a start point too.
+  const etaTrusted = hasStartPoint(useStartPoints());
   const perTech = staff.map((s: any) => {
     const mine = visits.filter((v) => v.assigned_staff_id === s.id);
     const done = mine.filter((v) => v.status === "completed").length;
@@ -2819,7 +2823,7 @@ function HeatmapPanel({ visits, staff }: { visits: any[]; staff: any[] }) {
     // can't be mistaken for a financial one; the same formula on /analytics is
     // labelled the same way.
     const bookedValue = bookedCentsOf(mine);
-    const withEta = mine
+    const withEta = (etaTrusted ? mine : [])
       .map((v) => v.eta_end)
       .filter(Boolean)
       .map((s) => new Date(s as string).getTime());

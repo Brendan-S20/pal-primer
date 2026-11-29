@@ -1,5 +1,8 @@
+import type { VisitEta } from "@/lib/visit-eta";
+
 /**
- * Does the drive line on a visit mean anything yet (#1011-2)?
+ * Do the drive line and the planner's ETA on a visit mean anything yet
+ * (#1011-2)?
  *
  * Drive distance and ETA are measured from where the technician's day starts:
  * their own start address, else the business address, else the nearest dump
@@ -9,6 +12,7 @@
  * point is set. `known` is undefined while it is still loading or failed to
  * load: hidden too, so the line never flashes and then vanishes.
  */
+
 export type StartPoints = {
   orgHasLocation: boolean;
   staffWithStart: number;
@@ -26,4 +30,16 @@ export function showDriveLine(
   visit: { travel_km?: number | null; travel_min?: number | null },
 ): boolean {
   return hasStartPoint(p) && (visit.travel_km != null || visit.travel_min != null);
+}
+
+/**
+ * The ETA a screen may show. A booked time is the appointment and is always
+ * shown. An unbooked ETA is the planner's clock, which starts with the drive
+ * from the start point and carries it into every later stop. With no real start
+ * point that drive is from a guess, and the saved figures cannot be corrected
+ * on screen, so there is no ETA. Unknown (loading, failed) is the same.
+ */
+export function honestEta(p: StartPoints | null | undefined, eta: VisitEta): VisitEta {
+  if (eta.booked || hasStartPoint(p)) return eta;
+  return { start: null, end: null, booked: false };
 }
