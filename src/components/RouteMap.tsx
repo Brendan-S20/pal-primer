@@ -3,6 +3,7 @@ import { isNative, getPositionNative, openAppSettings, platform } from "@/lib/na
 import { AlertTriangle, Loader2, LocateFixed, MapPinned } from "lucide-react";
 import type { TileVariant } from "@/lib/map-tiles";
 import { useMapRenderer } from "@/lib/maps/use-map-renderer";
+import { homeView } from "@/lib/maps/home-area";
 import {
   OverlayGroup,
   US_VIEW,
@@ -303,8 +304,13 @@ export function RouteMap({
   baseStyle,
   hoveredVisitId,
   onHoverVisit,
+  homeArea,
 }: {
   groups: TechGroup[];
+  /** The business's own area (src/lib/maps/home-area.ts). Framed only when
+   *  there are no pins, so an empty day opens on the business at about city
+   *  zoom instead of on the whole United States (#1076). */
+  homeArea?: LatLng[];
   height?: number;
   onVisitClick?: (visitId: string) => void;
   /** Base map style. Changing it swaps the imagery in place rather than
@@ -394,6 +400,15 @@ export function RouteMap({
   /** Identity of the plotted set, not of the array holding it. A refetch that
    *  returns the same visits produces a new array every time. */
   const pointsKey = useMemo(() => points.map(({ v }) => v.id).join(","), [points]);
+
+  /** Identity of the home area by value, for the same reason: a refetch makes
+   *  a new array of the same places. */
+  const homeKey = useMemo(
+    () => (homeArea ?? []).map((p) => `${p.lat},${p.lng}`).join(";"),
+    [homeArea],
+  );
+  const homeAreaRef = useRef<LatLng[]>([]);
+  homeAreaRef.current = homeArea ?? [];
 
   const showHint = useCallback((text: string) => {
     setHint(text);
@@ -637,6 +652,21 @@ export function RouteMap({
     groupOfVisit.current.clear();
     if (points.length === 0) {
       fitTargetsRef.current = [];
+      // No pins: look at the business's own area rather than US_VIEW (#1076).
+      // Same memory as a fit, so locating yourself on an empty day is not
+      // undone by a refetch, and a new home area (it just loaded) frames.
+      const home = homeAreaRef.current;
+      const decision = nextFit(fitMemoryRef.current, `home:${homeKey}`, home.length);
+      fitMemoryRef.current = decision.memory;
+      const view = decision.fit ? homeView(home) : null;
+      // fitBounds even for one point, never setView: a Google map adopted
+      // from the pool has to replay a fit once it knows its box, and setView
+      // is the location button's path, which drops that replay (#773).
+      if (view?.kind === "center") {
+        map.fitBounds([view.center], { padding: 30, maxZoom: view.zoom });
+      } else if (view?.kind === "bounds") {
+        map.fitBounds(view.points, { padding: 30, maxZoom: view.maxZoom });
+      }
       return;
     }
 
@@ -807,7 +837,17 @@ export function RouteMap({
       map.fitBounds(all, { padding: 30, maxZoom: 14 });
     }
     // Rebuilt above, so anything the previous pass registered is stale.
-  }, [renderer, points, pointsKey, groups, onVisitClick, drawRoutes, multiDay, onHoverVisit]);
+  }, [
+    renderer,
+    points,
+    pointsKey,
+    homeKey,
+    groups,
+    onVisitClick,
+    drawRoutes,
+    multiDay,
+    onHoverVisit,
+  ]);
 
   // Point at whichever visit another pane is hovering.
   //

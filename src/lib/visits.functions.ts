@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { resolveCaller } from "@/lib/authz.server";
 import { canOfficeComplete, officeCompleteOverrideAsk } from "@/lib/visit-lifecycle";
+import { toLatLng } from "@/lib/maps/home-area";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -1474,6 +1475,51 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
 // were deleted for. `preview_optimize` the SQL FUNCTION stays: since 2026-10
 // the app reads its numbers off apply_route_plan instead, and the routing
 // trials call the old planner as the benchmark the new one is held to.
+
+/**
+ * The business's own area, for a schedule map with no pins on it (#1076):
+ * its geocoded address, its enabled zones' centres, and its active techs'
+ * route starts. Read-only, from columns that already exist. Which one the map
+ * uses is decided in src/lib/maps/home-area.ts.
+ */
+export const getMapHome = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const orgId = await resolveOrgId(supabase, userId);
+    const db = supabase as any;
+    const [org, zones, staff] = await Promise.all([
+      db.from("organizations").select("latitude, longitude").eq("id", orgId).maybeSingle(),
+      db
+        .from("zones")
+        .select("center_latitude, center_longitude, latitude, longitude")
+        .eq("organization_id", orgId)
+        .eq("enabled", true)
+        .limit(200),
+      db
+        .from("staff")
+        .select("start_latitude, start_longitude")
+        .eq("organization_id", orgId)
+        .eq("active", true)
+        .not("start_latitude", "is", null)
+        .not("start_longitude", "is", null)
+        .limit(200),
+    ]);
+    for (const r of [org, zones, staff]) if (r.error) throw new Error(r.error.message);
+    const zonePoints = ((zones.data ?? []) as any[])
+      .map(
+        (z) => toLatLng(z.center_latitude, z.center_longitude) ?? toLatLng(z.latitude, z.longitude),
+      )
+      .filter((p): p is { lat: number; lng: number } => p != null);
+    const startPoints = ((staff.data ?? []) as any[])
+      .map((s) => toLatLng(s.start_latitude, s.start_longitude))
+      .filter((p): p is { lat: number; lng: number } => p != null);
+    return {
+      business: toLatLng(org.data?.latitude, org.data?.longitude),
+      zones: zonePoints,
+      starts: startPoints,
+    };
+  });
 
 /**
  * Whether this business has anywhere for a day to start from: a geocoded
