@@ -12,7 +12,8 @@ import { formatFrequency, isServiceEnded } from "@/lib/subscription-form";
 import { planTitle } from "@/lib/visit-service";
 import { computeZoneVisitPrice } from "@/lib/pricing";
 import { formatDay, formatDateTime, formatPhone } from "@/lib/format";
-import { useOrgToday } from "@/hooks/useOrgToday";
+import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
+import { bySoonestVisit, nextVisitTime } from "@/lib/next-visit-time";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { listClientMessages } from "@/lib/messages.functions";
 import { NotesPanel } from "@/components/client-detail/NotesPanel";
@@ -52,6 +53,7 @@ export function SummaryTab({
   onGoToTab: (tab: string) => void;
 }) {
   const today = useOrgToday();
+  const tz = useOrgTimezone();
   const texting = useClientTexting();
   const activeProps = properties.filter((p: any) => !p.archived_at);
   // A stay's plans (#411) belong to the stay, which the Services tab lists.
@@ -60,7 +62,8 @@ export function SummaryTab({
   );
   const upcoming = [...visits]
     .filter((v: any) => v.status === "scheduled" && v.scheduled_on >= today)
-    .sort((a: any, b: any) => (a.scheduled_on < b.scheduled_on ? -1 : 1))[0];
+    .sort(bySoonestVisit(tz))[0];
+  const upcomingTime = upcoming ? nextVisitTime(upcoming, tz) : null;
   const recent = [...visits]
     .filter((v: any) => v.scheduled_on <= today && v.status !== "scheduled")
     .slice(0, 6);
@@ -258,12 +261,14 @@ export function SummaryTab({
             ) : upcoming ? (
               <div className="mt-1">
                 {formatDay(upcoming.scheduled_on)}
+                {upcomingTime && `, ${upcomingTime}`}
                 {upcoming.properties?.street && (
                   <span className="text-muted-foreground"> at {upcoming.properties.street}</span>
                 )}
                 {upcoming.staff?.display_name && (
                   <span className="text-muted-foreground"> · {upcoming.staff.display_name}</span>
                 )}
+                {!upcomingTime && <span className="text-muted-foreground"> · No time set</span>}
               </div>
             ) : (
               <div className="mt-1 text-muted-foreground">Nothing scheduled.</div>

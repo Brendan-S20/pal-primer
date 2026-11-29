@@ -14,7 +14,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: {} },
   isImpersonationTab: () => false,
 }));
-vi.mock("@/hooks/useOrgToday", () => ({ useOrgToday: () => "2026-11-24" }));
+vi.mock("@/hooks/useOrgToday", () => ({
+  useOrgToday: () => "2026-11-24",
+  useOrgTimezone: () => "America/Detroit",
+}));
 vi.mock("@/hooks/useClientTexting", () => ({ useClientTexting: () => true }));
 vi.mock("@/lib/messages.functions", () => ({ listClientMessages: vi.fn() }));
 
