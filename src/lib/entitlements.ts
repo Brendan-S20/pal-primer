@@ -298,3 +298,9 @@ export function isPlanUpgradeRequiredError(e: unknown): boolean {
   const message = (e as { message?: unknown } | null | undefined)?.message;
   return typeof message === "string" && message.includes(PLAN_UPGRADE_REQUIRED);
 }
+
+/** `retryOnMount` for a query the plan can refuse (#900): the refusal is not
+ *  asked again just because another component appeared. Anything else is. */
+export function askAgainOnMount(query: { state: { error: Error | null } }): boolean {
+  return !isPlanUpgradeRequiredError(query.state.error);
+}
