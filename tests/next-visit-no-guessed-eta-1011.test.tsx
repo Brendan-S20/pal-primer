@@ -68,11 +68,7 @@ beforeEach(() => {
 });
 
 describe("Next visit with no start point", () => {
-  it.each([
-    ["none is set", none],
-    ["they are not known yet", undefined],
-  ])("shows an unbooked visit's date and address, and no ETA, when %s", (_, points) => {
-    startPoints = points;
+  it("shows an unbooked visit's date and address, and no ETA", () => {
     const line = nextVisitLine(unbooked);
     expect(line).toContain("Tue, Nov 24 at 200 Test Ave · No time set");
     expect(line).not.toContain("ETA");
@@ -110,5 +106,35 @@ describe("Next visit with a start point", () => {
     expect(nextVisitLine(windowed)).toContain("Tue, Nov 24, ETA 11:15 AM at 200 Test Ave");
     const noon = { ...unbooked, id: "b-1", start_time: "12:00:00", eta_start: null };
     expect(nextVisitLine(noon, windowed)).toContain("ETA 11:15 AM");
+  });
+});
+
+// Until the start points arrive (or if they fail to), a visit with no window
+// may still turn out to have an ETA, so "No time set" is not yet known.
+describe("Next visit while the start points are not loaded", () => {
+  beforeEach(() => {
+    startPoints = undefined;
+  });
+
+  it("shows the date and address, with no ETA and no 'No time set'", () => {
+    const line = nextVisitLine(unbooked);
+    expect(line).toContain("Tue, Nov 24 at 200 Test Ave");
+    expect(line).not.toContain("No time set");
+    expect(line).not.toContain("ETA");
+    expect(line).not.toContain("11:15");
+  });
+
+  it("holds 'No time set' back for a visit with no ETA either", () => {
+    expect(nextVisitLine({ ...unbooked, eta_start: null })).not.toContain("No time set");
+  });
+
+  it("says 'No time set' once they have loaded and there is no time", () => {
+    startPoints = { ...none, orgHasLocation: true };
+    expect(nextVisitLine({ ...unbooked, eta_start: null })).toContain("No time set");
+  });
+
+  it("still shows a window or a booked time", () => {
+    expect(nextVisitLine(windowed)).toContain("arrival 1:00 PM – 3:00 PM at");
+    expect(nextVisitLine({ ...windowed, start_time: "09:00:00" })).toContain("9:00 AM at");
   });
 });
