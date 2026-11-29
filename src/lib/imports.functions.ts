@@ -593,6 +593,8 @@ export function detectImportSource(headers: string[]): ImportSource | null {
       const preset = presets[source];
       if (!preset) continue;
       for (const synonyms of Object.values(preset)) {
+        // How a pet file names its client is the same list for every source.
+        if (Object.values(DOG_CLIENT_LINK).includes(synonyms)) continue;
         for (const syn of synonyms) {
           const key = syn.toLowerCase();
           if (hset.has(key)) {
