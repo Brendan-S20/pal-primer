@@ -270,7 +270,11 @@ export function SummaryTab({
                 {upcoming.staff?.display_name && (
                   <span className="text-muted-foreground"> · {upcoming.staff.display_name}</span>
                 )}
-                {!upcomingTime && <span className="text-muted-foreground"> · No time set</span>}
+                {/* With the start points still out, the missing time may only
+                    be a hidden ETA, so the line says nothing about it yet. */}
+                {!upcomingTime && startPoints && (
+                  <span className="text-muted-foreground"> · No time set</span>
+                )}
               </div>
             ) : (
               <div className="mt-1 text-muted-foreground">Nothing scheduled.</div>
