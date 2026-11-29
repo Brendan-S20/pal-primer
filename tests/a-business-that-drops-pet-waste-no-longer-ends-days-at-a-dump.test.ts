@@ -74,7 +74,10 @@ if (!reachable) {
 
 describe.skipIf(!reachable)("the end-point migration, in a real database", () => {
   it("ends days at a dump only for a business that runs pet waste", () => {
-    const r = spawnSync(psql!, [DB_URL, "-X", "-f", PROOF], { encoding: "utf8", timeout: 300_000 });
+    const r = spawnSync(psql!, [DB_URL, "-X", "-v", `migration=${MIGRATION}`, "-f", PROOF], {
+      encoding: "utf8",
+      timeout: 300_000,
+    });
     const out = `${r.stdout}\n${r.stderr}`;
     expect(r.status, out).toBe(0);
     expect(out).not.toMatch(/PROOF FAILED|PROOF INCONCLUSIVE/);
