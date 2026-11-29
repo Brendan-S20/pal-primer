@@ -2,6 +2,7 @@
 // the day and the address only.
 
 import { formatClock, formatTime } from "@/lib/format";
+import { honestEta, type StartPoints } from "@/lib/start-point";
 import { bookedStartInstant, visitEta, type VisitEtaSource } from "@/lib/visit-eta";
 
 type Window = { earliest: string | null; latest: string | null };
@@ -27,9 +28,14 @@ function arrivalWindow(v: NextVisitSource): Window {
 }
 
 /** The visit's time in words, or null when it has none. A booked start beats
- *  the route planner's estimate (#654), and an estimate says it is one. */
-export function nextVisitTime(v: NextVisitSource, tz: string): string | null {
-  const eta = visitEta(v, tz);
+ *  the route planner's estimate (#654), and an estimate says it is one. With no
+ *  real start point there is no estimate (#1011-2), only the arrival window. */
+export function nextVisitTime(
+  v: NextVisitSource,
+  tz: string,
+  startPoints: StartPoints | null | undefined,
+): string | null {
+  const eta = honestEta(startPoints, visitEta(v, tz));
   if (eta.start) {
     const time = formatTime(eta.start, tz);
     return eta.booked ? time : `ETA ${time}`;
@@ -41,10 +47,14 @@ export function nextVisitTime(v: NextVisitSource, tz: string): string | null {
   return null;
 }
 
-/** Where a visit falls within its day: the booked start or ETA, else the
- *  arrival window's earliest (or latest) on the business's clock. */
-function sortInstant(v: NextVisitSource, tz: string): string | null {
-  const { start } = visitEta(v, tz);
+/** Where a visit falls within its day: the booked start or a shown ETA, else
+ *  the arrival window's earliest (or latest) on the business's clock. */
+function sortInstant(
+  v: NextVisitSource,
+  tz: string,
+  startPoints: StartPoints | null | undefined,
+): string | null {
+  const { start } = honestEta(startPoints, visitEta(v, tz));
   if (start) return start;
   const { earliest, latest } = arrivalWindow(v);
   const at = bookedStartInstant(
@@ -56,8 +66,8 @@ function sortInstant(v: NextVisitSource, tz: string): string | null {
 
 /** Soonest first: by day, then by time within the day, so the line names the
  *  earlier of two visits on one day. A visit with no time sorts after them. */
-export function bySoonestVisit(tz: string) {
-  const key = (v: NextVisitSource) => `${v.scheduled_on} ${sortInstant(v, tz) ?? "~"}`;
+export function bySoonestVisit(tz: string, startPoints: StartPoints | null | undefined) {
+  const key = (v: NextVisitSource) => `${v.scheduled_on} ${sortInstant(v, tz, startPoints) ?? "~"}`;
   return (a: NextVisitSource, b: NextVisitSource) => {
     const [x, y] = [key(a), key(b)];
     return x < y ? -1 : x > y ? 1 : 0;

@@ -14,6 +14,7 @@ import { computeZoneVisitPrice } from "@/lib/pricing";
 import { formatDay, formatDateTime, formatPhone } from "@/lib/format";
 import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
 import { bySoonestVisit, nextVisitTime } from "@/lib/next-visit-time";
+import { useStartPoints } from "@/hooks/useStartPoints";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { listClientMessages } from "@/lib/messages.functions";
 import { NotesPanel } from "@/components/client-detail/NotesPanel";
@@ -55,6 +56,7 @@ export function SummaryTab({
   const today = useOrgToday();
   const tz = useOrgTimezone();
   const texting = useClientTexting();
+  const startPoints = useStartPoints();
   const activeProps = properties.filter((p: any) => !p.archived_at);
   // A stay's plans (#411) belong to the stay, which the Services tab lists.
   const activeSubs = subscriptions.filter(
@@ -62,8 +64,8 @@ export function SummaryTab({
   );
   const upcoming = [...visits]
     .filter((v: any) => v.status === "scheduled" && v.scheduled_on >= today)
-    .sort(bySoonestVisit(tz))[0];
-  const upcomingTime = upcoming ? nextVisitTime(upcoming, tz) : null;
+    .sort(bySoonestVisit(tz, startPoints))[0];
+  const upcomingTime = upcoming ? nextVisitTime(upcoming, tz, startPoints) : null;
   const recent = [...visits]
     .filter((v: any) => v.scheduled_on <= today && v.status !== "scheduled")
     .slice(0, 6);

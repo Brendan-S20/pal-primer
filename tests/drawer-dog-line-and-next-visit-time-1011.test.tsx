@@ -20,6 +20,10 @@ vi.mock("@/hooks/useOrgToday", () => ({
   useOrgTimezone: () => "America/Detroit",
 }));
 vi.mock("@/hooks/useClientTexting", () => ({ useClientTexting: () => true }));
+// A business with an address, so the planner's ETA means something (#1011-2).
+vi.mock("@/hooks/useStartPoints", () => ({
+  useStartPoints: () => ({ orgHasLocation: true, staffWithStart: 0, disposalSites: 0 }),
+}));
 vi.mock("@/lib/messages.functions", () => ({ listClientMessages: vi.fn() }));
 
 import { SummaryTab } from "@/components/client-detail/SummaryTab";
