@@ -19,6 +19,7 @@ import {
 import { getEmailSendStatus, sendInvoiceEmail } from "@/lib/notifications.functions";
 import { reportQueuedSend, type QueuedSendResult } from "@/lib/send-report";
 import { formatDay } from "@/lib/format";
+import { sendNowDescription } from "@/lib/invoice-send-state";
 import { ClientSearchPicker, type PickedClient } from "@/components/ClientSearchPicker";
 import { getMyOrg } from "@/lib/org.functions";
 import { Button } from "@/components/ui/button";
@@ -860,7 +861,12 @@ function InvoicesPage() {
           if (!inv.sent_at && inv.send_after) {
             const ok = await confirm({
               title: "Send this invoice now?",
-              description: `This emails the invoice to ${client?.display_name ?? "the client"} right away, ahead of its scheduled send date (${formatDay(inv.send_after)}). It won't be sent again automatically.`,
+              description: sendNowDescription(
+                inv,
+                orgTodayIso,
+                client?.display_name ?? "the client",
+                formatDay(inv.send_after),
+              ),
               confirmLabel: "Send now",
             });
             if (!ok) return;

@@ -26,7 +26,11 @@ import { Button } from "@/components/ui/button";
 import { EditDrawer, DrawerFooter } from "@/components/client-detail/EditDrawer";
 import { InvoiceStatusBadge } from "@/components/InvoiceStatusBadge";
 import { invoiceRefundState } from "@/lib/refund-outcome";
-import { cannotEmailInvoice, isScheduledToSend } from "@/lib/invoice-send-state";
+import {
+  cannotEmailInvoice,
+  isScheduledToSend,
+  sendNowDescription,
+} from "@/lib/invoice-send-state";
 import { InvoiceNoEmailNotice } from "@/components/InvoiceNoEmailNotice";
 import { MetaChip, SectionLabel, StatusChip } from "@/components/client-detail/primitives";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
@@ -229,7 +233,12 @@ export function InvoiceDrawer({
     if (inGrace && inv?.send_after) {
       const ok = await confirm({
         title: "Send this invoice now?",
-        description: `This emails the invoice to ${client?.display_name ?? "the client"} right away, ahead of its scheduled send date (${formatDay(inv.send_after)}). It won't be sent again automatically.`,
+        description: sendNowDescription(
+          inv,
+          today,
+          client?.display_name ?? "the client",
+          formatDay(inv.send_after),
+        ),
         confirmLabel: "Send now",
       });
       if (!ok) return;
