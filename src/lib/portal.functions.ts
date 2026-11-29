@@ -335,7 +335,14 @@ async function loadPortalUpcomingVisits(token: string, session: PortalSession) {
   // (#730). Best effort: without them the row shows the business cutoff, and
   // the server still refuses a late change whose fee was not shown.
   const withTerms = await loadChangeTerms(sb, token, list);
-  // Best effort: a failed read leaves the planner's ETA, never an empty list.
+  // The planner's ETA is shown only when it was measured from a real start
+  // point (#1011-2). Asked only when some row has one to show.
+  let hasStart = true;
+  if (withTerms.some((r) => r.eta_start || r.eta_end)) {
+    const { orgHasStartPoint } = await import("@/lib/start-point.server");
+    hasStart = await orgHasStartPoint(session.organizationId);
+  }
+  // Best effort: a failed read never empties the list.
   try {
     const [{ data: booked }, { data: org }] = await Promise.all([
       sb
@@ -346,11 +353,20 @@ async function loadPortalUpcomingVisits(token: string, session: PortalSession) {
         .not("start_time", "is", null),
       sb.from("organizations").select("timezone").eq("id", session.organizationId).maybeSingle(),
     ]);
-    return withBookedEta(withTerms, booked ?? [], org?.timezone ?? null);
+    const shown = withBookedEta(withTerms, booked ?? [], org?.timezone ?? null);
+    if (hasStart) return shown;
+    const isBooked = new Set((booked ?? []).map((b) => b.id));
+    return shown.map((r) => (isBooked.has(r.visit_id) ? r : withoutEta(r)));
   } catch {
-    return withTerms;
+    return hasStart ? withTerms : withTerms.map(withoutEta);
   }
 }
+
+const withoutEta = <R extends { eta_start: string | null; eta_end: string | null }>(r: R): R => ({
+  ...r,
+  eta_start: null,
+  eta_end: null,
+});
 
 async function loadChangeTerms<
   R extends { visit_id: string; changes_allowed_until?: string | null },

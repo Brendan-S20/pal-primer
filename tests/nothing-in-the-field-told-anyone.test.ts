@@ -62,6 +62,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       this.filters.push((r) => r[c] !== v);
       return this;
     }
+    not(c: string, _op: string, v: unknown) {
+      this.filters.push((r) => (r[c] ?? null) !== v);
+      return this;
+    }
     in(c: string, vs: unknown[]) {
       this.filters.push((r) => vs.includes(r[c]));
       return this;
@@ -228,6 +232,9 @@ beforeEach(() => {
         measured_speed_kmh: null,
         road_factor: 1.35,
         measured_road_factor: null,
+        // A business address: the planner's windows are measured from it.
+        latitude: 42.33,
+        longitude: -83.04,
       },
     ],
     user_roles: [
@@ -634,6 +641,17 @@ describe("a truck running late", () => {
       title: "Taylor is running about 25 min late",
       collapseId: "late:v2",
     });
+  });
+
+  it("with no start point, never calls an unbooked stop late (#1011)", async () => {
+    Object.assign(h.db.organizations[0], { latitude: null, longitude: null });
+    h.db.visits = [
+      visit("v1", S.taylor, TODAY, 1, { status: "completed" }),
+      visit("v2", S.taylor, TODAY, 2, { eta_end: inMin(-30), travel_min: 35 }),
+    ];
+    await afterStopResolved({ visitId: "v1", actorUserId: U.taylor });
+    await checkRunningLateFromPosition({ visitId: "v2", ...PING, actorUserId: U.taylor });
+    expect(h.pushed).toEqual([]);
   });
 
   it("respects a mute", async () => {

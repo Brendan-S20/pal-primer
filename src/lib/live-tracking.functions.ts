@@ -186,5 +186,12 @@ export const getPublicTracking = createServerFn({ method: "GET" })
       _token: data.token,
     });
     if (error) throw new Error("This page could not be loaded. Please try again.");
-    return publicTrackingView((doc as unknown as TrackingDoc | null) ?? null);
+    const { statableTrackingDoc } = await import("@/lib/tracking-eta.server");
+    return publicTrackingView(
+      await statableTrackingDoc(
+        supabaseAdmin as unknown as import("@/lib/start-point.server").Db,
+        data.token,
+        (doc as unknown as TrackingDoc | null) ?? null,
+      ),
+    );
   });

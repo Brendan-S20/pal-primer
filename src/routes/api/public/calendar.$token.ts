@@ -28,6 +28,12 @@ const notFound = () =>
     },
   });
 
+const unavailable = () =>
+  new Response("Calendar temporarily unavailable\n", {
+    status: 503,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "300" },
+  });
+
 export const Route = createFileRoute("/api/public/calendar/$token")({
   server: {
     handlers: {
@@ -38,19 +44,30 @@ export const Route = createFileRoute("/api/public/calendar/$token")({
 
         const { hashFeedToken } = await import("@/lib/calendar-feed.server");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const tokenHash = hashFeedToken(token);
         const { data, error } = await (supabaseAdmin as any).rpc("calendar_feed_events", {
-          _token_hash: hashFeedToken(token),
+          _token_hash: tokenHash,
         });
         if (error) {
           console.error("calendar feed lookup failed", error.message);
-          return new Response("Calendar temporarily unavailable\n", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "300" },
-          });
+          return unavailable();
         }
         if (!data) return notFound();
 
-        const body = buildFeedCalendar(data);
+        // No estimated times without a start point (#1011-2). A failed check
+        // is a 503, not a guess and not a calendar stripped of its times: the
+        // calendar app keeps the copy it has and asks again.
+        let feed = data;
+        try {
+          const { statableFeed } = await import("@/lib/calendar-feed-eta.server");
+          const db = supabaseAdmin as unknown as import("@/lib/start-point.server").Db;
+          feed = await statableFeed(db, tokenHash, data);
+        } catch (e) {
+          console.error("calendar feed start point check failed", (e as Error).message);
+          return unavailable();
+        }
+
+        const body = buildFeedCalendar(feed);
         return new Response(body, {
           status: 200,
           headers: {

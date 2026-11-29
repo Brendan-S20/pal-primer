@@ -445,6 +445,35 @@ describe("where the drive starts", () => {
   });
 });
 
+describe("with no start point (#1011)", () => {
+  beforeEach(() => {
+    Object.assign(h.db.organizations[0], { latitude: null, longitude: null });
+  });
+
+  it("calls no unbooked stop late on the planner's window", async () => {
+    stuckAtALongStop();
+    expect(await checkStuckTrucks()).toMatchObject({ checked: 0, late: 0 });
+    expect(h.pushed).toEqual([]);
+  });
+
+  it("judges a booked stop on the booked window, not the planner's window or drive", async () => {
+    stuckAtALongStop();
+    // Booked 09:30 to 10:30 in Chicago, and it is 11:00: thirty minutes past,
+    // from where the truck is (the same address), not a 300 minute drive.
+    setVisit("v2", { start_time: "09:30:00", duration_min: 60, travel_min: 300 });
+    expect(await checkStuckTrucks()).toMatchObject({ checked: 1, late: 1 });
+    expect(pushesTo(U.owner)[0].payload.title).toBe("Taylor is running about 30 min late");
+    expect(rowsFor(U.owner)[0].body).toContain("10:30");
+  });
+
+  it("is unchanged once a technician has a start address", async () => {
+    Object.assign(h.db.staff[1], { start_latitude: 42.33, start_longitude: -83.04 });
+    stuckAtALongStop();
+    expect(await checkStuckTrucks()).toMatchObject({ checked: 1, late: 1 });
+    expect(pushesTo(U.owner)[0].payload.title).toBe("Taylor is running about 20 min late");
+  });
+});
+
 describe("what the clock does not tell", () => {
   it("anything outside the organization's working day", async () => {
     // 22:00 and 06:30 in Chicago.

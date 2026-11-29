@@ -95,7 +95,7 @@ describe("the portal", () => {
 
   it("reads start_time for the upcoming list", () => {
     expect(read("src/lib/portal.functions.ts")).toMatch(
-      /loadPortalUpcomingVisits[\s\S]{0,1400}start_time, duration_min[\s\S]{0,600}withBookedEta\(/,
+      /loadPortalUpcomingVisits[\s\S]{0,2000}start_time, duration_min[\s\S]{0,600}withBookedEta\(/,
     );
   });
 });

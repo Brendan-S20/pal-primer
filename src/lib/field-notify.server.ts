@@ -46,6 +46,8 @@ import {
   type RouteRow,
 } from "@/lib/field-notify";
 import { DEFAULT_ORG_TIMEZONE, orgLocalMinutes, orgLocalTime, orgToday } from "@/lib/org-day";
+import { orgHasStartPoint } from "@/lib/start-point.server";
+import { statableWindow } from "@/lib/start-point-eta";
 
 type Admin = { from: (table: string) => any };
 
@@ -434,7 +436,7 @@ export async function notifyAccessChanged(input: {
 // ── A stop skipped, a route finished, the next stop late ───────────────────
 
 const STOP_COLS =
-  "id, organization_id, assigned_staff_id, scheduled_on, status, sequence, eta_end, travel_min, skip_reason, skip_reason_code, clients(display_name), properties(street, city, latitude, longitude)";
+  "id, organization_id, assigned_staff_id, scheduled_on, status, sequence, start_time, duration_min, eta_end, travel_min, skip_reason, skip_reason_code, clients(display_name), properties(street, city, latitude, longitude)";
 
 type Stop = {
   id: string;
@@ -443,6 +445,8 @@ type Stop = {
   scheduled_on: string;
   status: string;
   sequence: number | null;
+  start_time?: string | null;
+  duration_min?: number | null;
   eta_end: string | null;
   travel_min: number | null;
   skip_reason: string | null;
@@ -454,6 +458,14 @@ type Stop = {
 async function loadStop(db: Admin, visitId: string): Promise<Stop | null> {
   const { data } = await db.from("visits").select(STOP_COLS).eq("id", visitId).maybeSingle();
   return (data as Stop | null) ?? null;
+}
+
+/** What lateness may be judged on. With no real start point the planner's
+ *  window and drive are guesses (#1011-2): a booked stop is judged on its
+ *  booked window, an unbooked one has no window, so it is never "late". */
+function judgedOn(hasStart: boolean, v: Stop, tz: string): Stop {
+  if (hasStart) return v;
+  return { ...v, eta_end: statableWindow(false, v, tz).eta_end, travel_min: null };
 }
 
 const clientOf = (v: Stop) =>
@@ -568,8 +580,12 @@ export async function afterStopResolved(input: {
     // Lateness is about today: a replayed completion from yesterday says
     // nothing about where the truck is now.
     if (v.scheduled_on !== clock.today) return;
-    const next = day
-      .filter((r) => r.status === "scheduled" && r.eta_end)
+    const open = day.filter((r) => r.status === "scheduled");
+    if (!open.some((r) => r.eta_end || r.start_time)) return;
+    const hasStart = await orgHasStartPoint(v.organization_id, db);
+    const next = open
+      .map((r) => judgedOn(hasStart, r, clock.tz))
+      .filter((r) => r.eta_end)
       .sort(
         (a, b) =>
           (a.sequence ?? Number.MAX_SAFE_INTEGER) - (b.sequence ?? Number.MAX_SAFE_INTEGER) ||
@@ -689,6 +705,8 @@ export async function checkRunningLateFromPosition(input: {
     if (Date.parse(v.eta_end) - now > 3 * 60 * 60_000) return;
     const clock = await orgClock(db, v.organization_id);
     if (v.scheduled_on !== clock.today) return;
+    const judged = judgedOn(await orgHasStartPoint(v.organization_id, db), v, clock.tz);
+    if (!judged.eta_end) return;
     const drive = estimateDriveMin(
       input,
       { lat: there.latitude, lng: there.longitude },
@@ -697,10 +715,10 @@ export async function checkRunningLateFromPosition(input: {
     );
     const projected = new Date(now + drive * 60_000);
     // On time: no name to look up, nothing to tell.
-    if (minutesLate(v.eta_end, projected) == null) return;
+    if (minutesLate(judged.eta_end, projected) == null) return;
     const staff = await staffRows(db, v.organization_id, [v.assigned_staff_id]);
     await tellIfLate(
-      v,
+      judged,
       staff.get(v.assigned_staff_id)?.display_name ?? "A tech",
       clock,
       projected,
@@ -820,7 +838,17 @@ export async function checkStuckTrucks(opts: { now?: Date } = {}): Promise<Stuck
   const today = candidates.filter(
     (v) => orgs.get(v.organization_id)?.clock.today === v.scheduled_on,
   );
-  const next = nextStopPerTechDay(today);
+  // A business with an address has a start point; the others are asked about.
+  const hasStart = new Map<string, boolean>();
+  for (const orgId of new Set(today.map((v) => v.organization_id))) {
+    const known = orgs.get(orgId)!.base != null || (await orgHasStartPoint(orgId, db));
+    hasStart.set(orgId, known);
+  }
+  const next = nextStopPerTechDay(
+    today.map((v) =>
+      judgedOn(hasStart.get(v.organization_id)!, v, orgs.get(v.organization_id)!.clock.tz),
+    ),
+  );
   if (!next.length) return summary;
 
   // 3. The techs, whether any is off today, and where each truck is.

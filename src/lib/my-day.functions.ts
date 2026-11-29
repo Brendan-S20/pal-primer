@@ -30,6 +30,7 @@ import {
 import type { VaccineRecord, VaccineRule } from "@/lib/vaccines";
 import { stampVisitAccess } from "@/lib/property-access";
 import { visitEta } from "@/lib/visit-eta";
+import { withoutUnbookedEtas } from "@/lib/start-point-eta";
 
 export const getMyDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -103,6 +104,10 @@ export const getMyDay = createServerFn({ method: "GET" })
       .order("sequence", { ascending: true, nullsFirst: false });
     if (error) throw new Error(error.message);
 
+    // Cards, the saved offline day and the in-app lock screen all read these
+    // rows, so a guessed time is dropped here (#1011-2).
+    const timed = await withoutGuessedTimes(targetStaff.organization_id, visits ?? []);
+
     // A pet sitting stop's stay and care log (#411); nothing asked otherwise.
     const { withSitDay } = await import("@/lib/sit-day.server");
     return {
@@ -113,11 +118,7 @@ export const getMyDay = createServerFn({ method: "GET" })
           supabase,
           await withGroomPets(
             supabase,
-            await withPriorGroomNotes(
-              supabase,
-              await stampVisitAccess(supabase, visits ?? []),
-              data.day,
-            ),
+            await withPriorGroomNotes(supabase, await stampVisitAccess(supabase, timed), data.day),
             data.day,
           ),
         ),
@@ -126,6 +127,21 @@ export const getMyDay = createServerFn({ method: "GET" })
       canText: await businessCanText(targetStaff.organization_id),
     };
   });
+
+/** Rows without the planner's ETA on unbooked visits when the business has no
+ *  real start point. Asked only when some row has such a time to drop. */
+async function withoutGuessedTimes<
+  R extends {
+    scheduled_on?: string | null;
+    start_time?: string | null;
+    eta_start?: string | null;
+    eta_end?: string | null;
+  },
+>(orgId: string, rows: R[]): Promise<R[]> {
+  if (!rows.some((r) => !r.start_time && (r.eta_start || r.eta_end))) return rows;
+  const { orgHasStartPoint } = await import("@/lib/start-point.server");
+  return withoutUnbookedEtas(await orgHasStartPoint(orgId), rows);
+}
 
 /** Whether this business can text its clients at all: only from its own
  *  subaccount, which until per-business numbers clear carrier registration
@@ -1153,7 +1169,8 @@ export const getMyUpcomingDays = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
 
     const byDay = new Map<string, UpcomingDay>();
-    for (const v of (visits ?? []) as any[]) {
+    const timed = await withoutGuessedTimes(staffRow.organization_id, (visits ?? []) as any[]);
+    for (const v of timed) {
       // A canceled visit is not a stop (gaps-r2-08): a day whose only visits
       // were canceled is not a workday, and one is not counted as a stop.
       if (v.status === "canceled") continue;
