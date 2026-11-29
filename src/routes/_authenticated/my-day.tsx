@@ -131,7 +131,12 @@ import {
 import type { ServiceLine } from "@/lib/service-lines";
 import { CloseOutOpenVisits } from "@/components/CloseOutOpenVisits";
 import { EnRouteLocationChip } from "@/components/EnRouteLocationChip";
-import { OffTheClockBanner, StillWorkingPrompt } from "@/components/TimeClock";
+import {
+  ClockInOfferProvider,
+  OffTheClockBanner,
+  StillWorkingPrompt,
+  useClockInOffer,
+} from "@/components/TimeClock";
 import { useHeaderPrefs } from "@/hooks/useHeaderPrefs";
 import { recordFieldCollection } from "@/lib/field-collections.functions";
 import {
@@ -1162,20 +1167,22 @@ function MyDay() {
             }}
           />
         ) : (
-          <ol ref={motionList} className="motion-list space-y-3">
-            {visits.map((v: any, idx: number) => (
-              <VisitCard
-                key={v.id}
-                visit={v}
-                dayVisits={visits}
-                index={idx + 1}
-                day={day}
-                preview={previewing}
-                canText={data?.canText === true}
-                onLogExpense={previewing ? undefined : () => setExpenseOpen(true)}
-              />
-            ))}
-          </ol>
+          <ClockInOfferProvider>
+            <ol ref={motionList} className="motion-list space-y-3">
+              {visits.map((v: any, idx: number) => (
+                <VisitCard
+                  key={v.id}
+                  visit={v}
+                  dayVisits={visits}
+                  index={idx + 1}
+                  day={day}
+                  preview={previewing}
+                  canText={data?.canText === true}
+                  onLogExpense={previewing ? undefined : () => setExpenseOpen(true)}
+                />
+              ))}
+            </ol>
+          </ClockInOfferProvider>
         )}
         {view === "list" && canceledVisits.length > 0 && (
           <details className="rounded-lg border bg-card px-(--card-pad) text-sm text-muted-foreground">
@@ -1827,6 +1834,7 @@ function VisitCard({
   usePrefetchCompletionBlock(visit.id, isGroom && canPerformVisit && visit.status !== "completed");
 
   const actions = useOfflineVisitActions(visit.id, visit.organization_id as string | undefined);
+  const clockInOffer = useClockInOffer();
   // Billing an add-on is the one action on this card that is NOT queued when
   // the signal drops — start/complete/skip/photo all go to IndexedDB, this
   // goes straight to the server. The tech has no way to know that, so the card
@@ -2051,9 +2059,12 @@ function VisitCard({
       const missing = petsMissingVaccines(
         (r.result as { vaccineWarnings?: MissingVaccine[] } | undefined)?.vaccineWarnings,
       );
+      // Off the clock, the same message offers Clock in (#1011). One message,
+      // so the offer never stacks over a vaccine warning.
+      const offer = clockInOffer();
       if (missing.length > 0)
-        toast.warning(t("visit.vaccineStartWarn", { pets: missing.join(", ") }));
-      else toast.success(r.queued ? t("visit.startQueued") : t("visit.started"));
+        toast.warning(t("visit.vaccineStartWarn", { pets: missing.join(", ") }), offer);
+      else toast.success(r.queued ? t("visit.startQueued") : t("visit.started"), offer);
       if (!r.queued) invalidate();
       // The button moves on to its next step now, not when the refetch (or
       // the queue's change event) lands. It does NOT open the camera: that

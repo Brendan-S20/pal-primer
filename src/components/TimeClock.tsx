@@ -17,6 +17,8 @@
 //   * on My Day, ONLY when there is work today and the tech is not on the
 //     clock: "You're off the clock" and a Clock in button. One tap, a
 //     haptic, queued when there is no signal. On the clock, nothing at all.
+//     Starting a visit off the clock, from any stop and on any day, offers
+//     the same Clock in on the message that says it started (#1011).
 //
 // Clocking out says what the day came to -- hours and visits -- because that
 // is the moment a tech wants to know it and the only moment the product has
@@ -33,7 +35,15 @@
 // (useRouteLiveActivity in my-day/RouteLockScreen.tsx), so nothing here has
 // to know about it.
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -360,6 +370,49 @@ export function OffTheClockBanner({ visitsToday }: { visitsToday: number }) {
       </Button>
     </div>
   );
+}
+
+/** What the Start message gains when the person is off the clock. */
+export type ClockInOffer = {
+  description: string;
+  action: { label: string; onClick: () => void };
+  duration: number;
+};
+
+const ClockInOfferContext = createContext<() => ClockInOffer | undefined>(() => undefined);
+
+/** Asked at the moment of a Start: the offer, or nothing. */
+export const useClockInOffer = () => useContext(ClockInOfferContext);
+
+/**
+ * Starting a visit off the clock offers Clock in (#1011). The banner above is
+ * at the top of today's list: out of sight from a stop further down, and not
+ * drawn on another day. So the message that says the visit started says it
+ * too. It never clocks anyone in by itself.
+ *
+ * One clock for the whole list rather than one per card, and the function it
+ * hands out never changes, so the running total's repaint stops here.
+ */
+export function ClockInOfferProvider({ children }: { children: ReactNode }) {
+  const clock = useMyClock();
+  const { t } = useTranslation();
+  const latest = useRef({ clock, t });
+  latest.current = { clock, t };
+  const offer = useCallback((): ClockInOffer | undefined => {
+    const { clock, t } = latest.current;
+    // `staff` is false until the clock has loaded: unknown offers nothing.
+    if (!clock.staff || clock.open) return undefined;
+    return {
+      description: t("clock.offTheClock"),
+      action: {
+        label: t("clock.clockIn"),
+        // The clock as it is when pressed, not when the message was drawn.
+        onClick: () => void latest.current.clock.tap("clock_in"),
+      },
+      duration: 12_000,
+    };
+  }, []);
+  return <ClockInOfferContext.Provider value={offer}>{children}</ClockInOfferContext.Provider>;
 }
 
 /**
