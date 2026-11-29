@@ -2,7 +2,7 @@
 // the day and the address only.
 
 import { formatClock, formatTime } from "@/lib/format";
-import { visitEta, type VisitEtaSource } from "@/lib/visit-eta";
+import { bookedStartInstant, visitEta, type VisitEtaSource } from "@/lib/visit-eta";
 
 type Window = { earliest: string | null; latest: string | null };
 
@@ -41,10 +41,23 @@ export function nextVisitTime(v: NextVisitSource, tz: string): string | null {
   return null;
 }
 
+/** Where a visit falls within its day: the booked start or ETA, else the
+ *  arrival window's earliest (or latest) on the business's clock. */
+function sortInstant(v: NextVisitSource, tz: string): string | null {
+  const { start } = visitEta(v, tz);
+  if (start) return start;
+  const { earliest, latest } = arrivalWindow(v);
+  const at = bookedStartInstant(
+    { scheduled_on: v.scheduled_on, start_time: earliest ?? latest },
+    tz,
+  );
+  return at?.toISOString() ?? null;
+}
+
 /** Soonest first: by day, then by time within the day, so the line names the
- *  earlier of two visits on one day. A visit with no start sorts after them. */
+ *  earlier of two visits on one day. A visit with no time sorts after them. */
 export function bySoonestVisit(tz: string) {
-  const key = (v: NextVisitSource) => `${v.scheduled_on} ${visitEta(v, tz).start ?? "~"}`;
+  const key = (v: NextVisitSource) => `${v.scheduled_on} ${sortInstant(v, tz) ?? "~"}`;
   return (a: NextVisitSource, b: NextVisitSource) => {
     const [x, y] = [key(a), key(b)];
     return x < y ? -1 : x > y ? 1 : 0;

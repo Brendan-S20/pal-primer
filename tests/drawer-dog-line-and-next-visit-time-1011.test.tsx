@@ -144,4 +144,78 @@ describe("the client page's Next visit line", () => {
     expect(line).toContain("9:00 AM");
     expect(line).not.toContain("No time set");
   });
+
+  const windowOnly = {
+    ...visit,
+    id: "w-8",
+    subscriptions: { earliest_time: "08:00:00", latest_time: "09:00:00" },
+  };
+  const bookedAt2 = { ...visit, id: "b-14", start_time: "14:00:00" };
+
+  /** The line is the same whichever order the visits arrive in. */
+  function expectNext(a: object, b: object, expected: string) {
+    expect(nextVisitLine(a, b)).toContain(expected);
+    expect(nextVisitLine(b, a)).toContain(expected);
+  }
+
+  it("puts a window-only 8–9 AM visit ahead of one booked at 2:00 PM", () => {
+    expectNext(windowOnly, bookedAt2, "Tue, Nov 24, arrival 8:00 AM – 9:00 AM at");
+  });
+
+  it("keeps a booked start ahead of a later window", () => {
+    expectNext({ ...visit, start_time: "07:00:00" }, windowOnly, "Tue, Nov 24, 7:00 AM at");
+  });
+
+  it("reads the window on the business's clock against an ETA", () => {
+    // 8:00 AM in Detroit is 13:00Z. These ETAs are 7:45 AM and 8:15 AM there,
+    // written the way the database returns them.
+    expectNext(windowOnly, { ...visit, eta_start: "2026-11-24T12:45:00+00:00" }, "ETA 7:45 AM");
+    expectNext(
+      windowOnly,
+      { ...visit, eta_start: "2026-11-24T13:15:00+00:00" },
+      "arrival 8:00 AM – 9:00 AM",
+    );
+  });
+
+  it("orders two window-only visits by window start", () => {
+    expectNext(
+      { ...visit, subscriptions: { earliest_time: "13:00:00", latest_time: "14:00:00" } },
+      windowOnly,
+      "arrival 8:00 AM – 9:00 AM",
+    );
+  });
+
+  it("orders by the window's latest when it has no earliest", () => {
+    const byTen = {
+      ...visit,
+      subscriptions: { earliest_time: null, latest_time: "10:00:00" },
+    };
+    expectNext(byTen, bookedAt2, "arrival by 10:00 AM");
+    expectNext(byTen, windowOnly, "arrival 8:00 AM – 9:00 AM");
+  });
+
+  it("orders by the legacy property window, and by the service's over it", () => {
+    const legacy = {
+      ...visit,
+      properties: { street: "200 Test Ave", earliest_service_time: "10:00:00" },
+    };
+    expectNext(legacy, bookedAt2, "arrival after 10:00 AM");
+    // The property says 6 AM, the service 4 PM: the service's counts.
+    const serviceLater = {
+      ...visit,
+      properties: { street: "200 Test Ave", earliest_service_time: "06:00:00" },
+      subscriptions: { earliest_time: "16:00:00", latest_time: null },
+    };
+    expectNext(serviceLater, bookedAt2, "Tue, Nov 24, 2:00 PM at");
+  });
+
+  it("puts a window ahead of a same-day visit with no time", () => {
+    expectNext(visit, windowOnly, "arrival 8:00 AM – 9:00 AM");
+  });
+
+  it("still orders by day before time", () => {
+    const tomorrowWindow = { ...windowOnly, scheduled_on: "2026-11-25" };
+    expectNext(tomorrowWindow, bookedAt2, "Tue, Nov 24, 2:00 PM at");
+    expectNext(tomorrowWindow, visit, "Tue, Nov 24 at 200 Test Ave · No time set");
+  });
 });
