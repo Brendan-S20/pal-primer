@@ -348,6 +348,27 @@ export const getMyDirectoryProfile = createServerFn({ method: "GET" })
         .eq("organization_id", orgId)
         .maybeSingle(),
     ]);
+    // #1098: a read the form is built from that fails must fail the load.
+    // Returned as empty, it drew a saveable form over a published listing,
+    // and one Save sent published:false, a new address and no services or
+    // areas (unpublished and wiped it). Thrown, the page shows its Try again
+    // state and has no Save to press.
+    const failed = (
+      [
+        ["profile", profile.error],
+        ["areas", areas.error],
+        ["listed services", listed.error],
+        ["services", services.error],
+      ] as const
+    ).filter(([, e]) => e);
+    if (failed.length) {
+      console.error(
+        "directory settings read failed",
+        orgId,
+        failed.map(([what, e]) => ({ what, error: e })),
+      );
+      throw new Error("Couldn't load your directory listing. Nothing was changed. Try again.");
+    }
     if (contact.error && !notThereYet(contact.error))
       console.error("directory contact read failed", orgId, contact.error);
     const contactRow = contact.error ? null : contact.data;
