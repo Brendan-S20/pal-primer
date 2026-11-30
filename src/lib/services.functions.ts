@@ -102,7 +102,18 @@ export const listServices = createServerFn({ method: "GET" })
     if (!data.includeInactive) q = q.eq("active", true);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return { services: sortServices((rows ?? []) as Service[]) };
+    // Asked on its own, and its error ignored: the column arrives with
+    // 20261128120000, and the list must load before that has run.
+    const { data: starters } = await (context.supabase as any)
+      .from("services")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("is_starter", true);
+    const starterId: string | undefined = starters?.[0]?.id;
+    const services = ((rows ?? []) as Service[]).map((s) =>
+      s.id === starterId ? { ...s, is_starter: true } : s,
+    );
+    return { services: sortServices(services) };
   });
 
 export const createService = createServerFn({ method: "POST" })

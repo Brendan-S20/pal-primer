@@ -211,6 +211,8 @@ export type InviteLookupResult = {
   /** The role in the business's words: "Trainer" for a technician of a
    *  training-only business (train-17). Teammate invitations only. */
   role_label?: string;
+  /** The name the inviter typed, if any (#1030). Usable links only. */
+  invitee_name?: string | null;
 };
 
 export const lookupInviteByToken = createServerFn({ method: "GET" })
@@ -241,9 +243,9 @@ export const lookupInviteByToken = createServerFn({ method: "GET" })
 async function lookupStaffInvite(admin: any, token: string): Promise<InviteLookupResult> {
   const { data: inv, error } = await admin
     .from("org_invites")
-    .select(
-      "email, role, status, expires_at, organization_id, invited_by, organizations:organization_id(name, service_lines)",
-    )
+    // Every column: naming invitee_name would turn every link into "not found"
+    // until its migration has run. Only the fields below are returned.
+    .select("*, organizations:organization_id(name, service_lines)")
     .eq("token", token)
     .maybeSingle();
   if (error || !inv) return { ok: false, reason: "not_found" };
@@ -260,6 +262,7 @@ async function lookupStaffInvite(admin: any, token: string): Promise<InviteLooku
   return {
     ok: true,
     email: inv.email,
+    invitee_name: inv.invitee_name ?? null,
     role: inv.role,
     role_label: humanizeRole(inv.role, inv.organizations?.service_lines ?? null),
     organization_id: inv.organization_id,

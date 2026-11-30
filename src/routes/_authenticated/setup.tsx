@@ -84,8 +84,12 @@ import {
   storedMultiplier,
   type SetupFirstCleanup,
 } from "@/lib/setup-pricing";
-import { adoptSetupAreaPrice } from "@/lib/setup-price.functions";
-import { PET_WASTE_SERVICE_NAME } from "@/lib/services";
+import {
+  adoptSetupAreaPrice,
+  getSetupStarterService,
+  renameSetupStarterService,
+} from "@/lib/setup-price.functions";
+import { PET_WASTE_SERVICE_NAME, SERVICE_NAME_MAX } from "@/lib/services";
 import { stepSave } from "@/lib/setup-step-save";
 import { createOrgInvite, listStaffAddresses, setStaffRouting } from "@/lib/users.functions";
 import { upsertFacility } from "@/lib/stations.functions";
@@ -993,6 +997,8 @@ type SetupAreaDraft = {
   firstCleanup: SetupFirstCleanup | null;
   firstCleanupPrice: string;
   multDraft: Partial<Record<MultiplierFrequency, string>>;
+  /** null until the owner touches the starting service's name (#1030). */
+  serviceName?: string | null;
 };
 
 function ServiceAreaPanel({
@@ -1020,6 +1026,15 @@ function ServiceAreaPanel({
   const createFn = useServerFn(createZone);
   const postalFn = useServerFn(geocodePostal);
   const adoptFn = useServerFn(adoptSetupAreaPrice);
+  // The starting service, when it can be renamed safely (#1030).
+  const starterFn = useServerFn(getSetupStarterService);
+  const renameFn = useServerFn(renameSetupStarterService);
+  const starterQ = useQuery({
+    queryKey: ["services", "setup-starter"],
+    queryFn: () => starterFn(),
+  });
+  const starter = starterQ.data?.starter ?? null;
+  const [serviceName, setServiceName] = useState<string | null>(null);
   // The zone this form already created, so a retry after the price step
   // failed does not create a second one.
   const createdZone = useRef<string | null>(null);
@@ -1094,6 +1109,7 @@ function ServiceAreaPanel({
       firstCleanup,
       firstCleanupPrice,
       multDraft,
+      serviceName,
     },
     restore: (d) => {
       if (!d || typeof d !== "object") return false;
@@ -1108,6 +1124,7 @@ function ServiceAreaPanel({
       if (d.firstCleanup === "off" || d.firstCleanup === "flat") setFirstCleanup(d.firstCleanup);
       if (typeof d.firstCleanupPrice === "string") setFirstCleanupPrice(d.firstCleanupPrice);
       if (d.multDraft && typeof d.multDraft === "object") setMultDraft(d.multDraft);
+      if (typeof d.serviceName === "string") setServiceName(d.serviceName);
     },
     reset: () => {
       setName("Main service area");
@@ -1119,6 +1136,7 @@ function ServiceAreaPanel({
       setFirstCleanup(null);
       setFirstCleanupPrice("");
       setMultDraft({});
+      setServiceName(null);
     },
   });
 
@@ -1139,6 +1157,12 @@ function ServiceAreaPanel({
         const cents = (v: string) => Math.round(parseFloat(v) * 100);
         const basePriceCents = cents(price);
         const perDogAddlCents = extraDog.trim() ? cents(extraDog) : 0;
+        // The name first: a name already taken is refused before anything
+        // else is written. Left empty or unchanged, nothing is renamed.
+        const newName = serviceName?.trim();
+        if (starter && newName && newName !== starter.name) {
+          await renameFn({ data: { serviceId: starter.id, name: newName } });
+        }
         // The first cleanup and the schedule prices (D7) first: they are
         // idempotent, so a failure here leaves nothing half-made, and the
         // area (which finishes the step) is saved after them.
@@ -1203,6 +1227,7 @@ function ServiceAreaPanel({
         draft.clear();
         createdZone.current = null;
         setMultDraft({});
+        setServiceName(null);
         setFailure(null);
         setPressed(0);
         toast.success("Service area saved");
@@ -1365,6 +1390,22 @@ function ServiceAreaPanel({
           ))}
         </div>
       </fieldset>
+      {starter && (
+        <div className={fieldClass} data-setup-service-name>
+          <Label htmlFor="setup-service-name">Name of your starting service (optional)</Label>
+          <Input
+            id="setup-service-name"
+            value={serviceName ?? starter.name}
+            onChange={(e) => setServiceName(e.target.value)}
+            maxLength={SERVICE_NAME_MAX}
+            aria-describedby="setup-service-name-hint"
+          />
+          <p id="setup-service-name-hint" className="text-xs text-muted-foreground">
+            Used for your pet waste service. Leave it empty to keep “
+            <bdi className="break-words">{starter.name}</bdi>”.
+          </p>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={fieldClass}>
           <Label htmlFor="setup-zone-price">Price per visit ($)</Label>
@@ -1392,8 +1433,9 @@ function ServiceAreaPanel({
         </div>
       </div>
       <p className="text-xs text-muted-foreground" data-setup-service-note>
-        Your pet waste service starts out as “{PET_WASTE_SERVICE_NAME}”. To add or name services, go
-        to{" "}
+        {starter
+          ? "To add more services, go to"
+          : `Your pet waste service starts out as “${PET_WASTE_SERVICE_NAME}”. To add or name services, go to`}{" "}
         <Link to="/settings/services" className="text-primary underline">
           Settings &rsaquo; Services
         </Link>

@@ -344,9 +344,16 @@ describe("the server functions", () => {
     context.supabase = fake.client;
     await (listServices as any)({ data: {} });
     const eqs = fake.calls.filter((c) => c.table === "services" && c.op === "eq");
+    // The second pair is the separate read of the starting-service mark, which
+    // may not exist yet (#1030). It is scoped to the same business.
+    const starterRead = [
+      ["organization_id", "org-a"],
+      ["is_starter", true],
+    ];
     expect(eqs.map((c) => c.args)).toEqual([
       ["organization_id", "org-a"],
       ["active", true],
+      ...starterRead,
     ]);
 
     const all = fakeSupabase("tech", { data: [] });
@@ -354,7 +361,7 @@ describe("the server functions", () => {
     await (listServices as any)({ data: { includeInactive: true } });
     expect(
       all.calls.filter((c) => c.table === "services" && c.op === "eq").map((c) => c.args),
-    ).toEqual([["organization_id", "org-a"]]);
+    ).toEqual([["organization_id", "org-a"], ...starterRead]);
   });
 
   it.each(["tech", "dispatcher"])("refuses a %s before anything is written", async (role) => {

@@ -48,6 +48,7 @@ export function visitServiceMinutes(
 
 type PickableService = Pick<Service, "id" | "name" | "service_line" | "active"> & {
   created_at?: string;
+  is_starter?: boolean;
 };
 
 /**
@@ -90,8 +91,8 @@ export function hidesPetWasteService(
 
 /**
  * What a NEW plan's picker starts on: the business's pet-waste removal when
- * it sells it (the seeded name first, then any active pet-waste service it was
- * renamed to), else the first active service. Given `lines` without pet
+ * it sells it (the starting service, then the seeded name, then any active
+ * pet-waste service), else the first active service. Given `lines` without pet
  * waste, its first other service (hidesPetWasteService). Null when there is
  * nothing to pick, in which case the server leaves service_id unset and the
  * database gives the plan the business's default (ensure_default_services).
@@ -101,6 +102,8 @@ export function defaultServiceId(
   lines?: readonly ServiceLine[],
 ): string | null {
   const active = services.filter((s) => s.active && !hidesPetWasteService(s, lines));
+  const starter = active.find((s) => s.service_line === "pet_waste" && s.is_starter);
+  if (starter) return starter.id;
   const named = active.find(
     (s) => s.name.trim().toLowerCase() === PET_WASTE_SERVICE_NAME.toLowerCase(),
   );

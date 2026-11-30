@@ -278,3 +278,19 @@ export function staffActiveCopy(name: string | null | undefined, turningOn: bool
         toast: `${who} deactivated`,
       };
 }
+
+/** The longest name an invite carries, the join screen's own limit. */
+export const INVITEE_NAME_MAX = 80;
+
+/** A typed name as it is stored: one line, single spaces, or null. */
+export function cleanInviteeName(name: string | null | undefined): string | null {
+  return (name ?? "").replace(/[\p{Cc}\s]+/gu, " ").trim() || null;
+}
+
+/** True when a write failed only because 20261128120100 has not run yet. */
+export function isMissingInviteeName(error: { code?: string; message?: string }): boolean {
+  return (
+    (error.code === "PGRST204" || error.code === "42703") &&
+    !!error.message?.includes("invitee_name")
+  );
+}
