@@ -364,7 +364,7 @@ function NewBusinessPage() {
         password,
       });
       if (signInErr) throw signInErr;
-      if (!(await acceptPendingInvite(null))) {
+      if (!(await acceptPendingInvite())) {
         throw new Error(
           "Your account is created, but the invitation could not be used. Open the link in the invitation email, or ask for a new one.",
         );
@@ -478,7 +478,7 @@ function NewBusinessPage() {
               data: { ...a.data, inviteToken: pendingInviteToken() ?? undefined },
             } as never),
           signIn: (e, p) => supabase.auth.signInWithPassword({ email: e, password: p }),
-          acceptPendingInvite: () => acceptPendingInvite(null),
+          acceptPendingInvite: () => acceptPendingInvite(),
           bootstrapOrganization: (a) => bootstrapOrganization(a as never),
           recordSmsConsent: (a) => recordSmsConsent(a),
           // The notice about the verify link (#776) is drawn when the send

@@ -81,12 +81,12 @@ export const INVITATION_LINK_NEEDED =
 /**
  * Whether a new account for `email` may be created already confirmed.
  *
- * registerAccount confirms the address itself, and an open invitation is
- * accepted on the strength of a confirmed address. So for an address with an
- * open invitation, the confirmation has to come from somewhere real: the
- * invitation's own link token, which only that inbox was sent. Any token of
- * an open invitation for this same address will do. A lookup that fails
- * refuses rather than guessing.
+ * registerAccount confirms the address itself. For an address with an open
+ * teammate invitation it does so only with that invitation's own link token,
+ * so the account is set up from the invitation email. Any token of an open
+ * invitation for this same address will do. Platform invitations always
+ * carry their token and are not looked at here. A lookup that fails refuses
+ * rather than guessing.
  */
 export async function mayConfirmNewAddress(
   admin: any,
@@ -95,24 +95,16 @@ export async function mayConfirmNewAddress(
 ): Promise<boolean> {
   const pattern = likeExactly(email);
   const now = new Date().toISOString();
-  const [staff, platform] = await Promise.all([
-    admin
-      .from("org_invites")
-      .select("token")
-      .ilike("email", pattern)
-      .eq("status", "pending")
-      .gt("expires_at", now),
-    admin
-      .from("platform_invites")
-      .select("token")
-      .ilike("email", pattern)
-      .is("accepted_at", null)
-      .is("revoked_at", null)
-      .gt("expires_at", now),
-  ]);
-  if (staff.error || platform.error) throw new Error("Couldn't check that email. Try again.");
-  const tokens = [...(staff.data ?? []), ...(platform.data ?? [])]
-    .map((r: { token?: string | null }) => r.token)
+  const { data, error } = await admin
+    .from("org_invites")
+    .select("token")
+    .ilike("email", pattern)
+    .eq("status", "pending")
+    .gt("expires_at", now);
+  if (error) throw new Error("Couldn't check that email. Try again.");
+  const rows: Array<{ token?: string | null }> = data ?? [];
+  const tokens = rows
+    .map((r) => r.token)
     .filter((t): t is string => typeof t === "string" && t.length > 0);
   if (tokens.length === 0) return true;
   return !!inviteToken && tokens.includes(inviteToken);

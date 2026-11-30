@@ -135,6 +135,7 @@ describe("the migration", () => {
       "20261124120000_texting-usage-recount-takes-turns-and-the-bill-recounts.sql", // does not touch the directory view
       "20261128120000_a-renamed-starting-service-stays-the-default.sql", // does not touch the directory view
       "20261128120100_an-invite-may-carry-a-name.sql", // does not touch the directory view
+      "20261130120000_an-invitation-is-accepted-through-its-link.sql", // does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
       expect(read(`supabase/migrations/${f}`)).not.toMatch(/directory/i);
