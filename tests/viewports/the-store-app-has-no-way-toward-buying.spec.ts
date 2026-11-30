@@ -10,6 +10,11 @@
 //   * The past-due and canceled banners: "Update payment", "Reactivate".
 //   * The trial banner: "Set up billing", and "choose a plan" in its body.
 //   * The locked account: "Choose a plan to unlock it", "Ask the owner to subscribe".
+//   * The onboarding welcome: "Choose a plan…", "Pick a plan" and the plan stepper.
+//   * The past-due and canceled banners for anyone but the owner: "Ask an owner
+//     to update the card", "…to reactivate the subscription".
+//   * Texting not added: "Set up texting" (to Plan & billing) on Clients, and
+//     "…the Managed texting add-on on Plan & billing" on Messages.
 //
 // Each is RENDERED in a browser that reports itself as iOS, and the same page
 // is rendered on the web, where every one of them must still be there.
@@ -22,7 +27,7 @@ test.use({ viewport: PHONE });
 
 /** Wording that turns a fact about the account into an instruction to buy. */
 const PURCHASE =
-  /choose a plan|see plans|set up billing|update payment|\breactivate\b|\bsubscribe\b|\bupgrade\b|open plan & billing|add it on plan & billing/i;
+  /choose a plan|see plans|set up billing|update payment|\breactivate\b|\bsubscribe\b|\bupgrade\b|open plan & billing|add it on plan & billing|pick a plan|add-on on plan & billing|update the card/i;
 
 /** Capacitor answers getPlatform() === "ios" when this bridge exists. */
 async function pretendToBeIOS(context: BrowserContext) {
@@ -66,6 +71,9 @@ const LOCKED = {
     phase: "expired",
     restricted: true,
   },
+};
+const TEXTING_NOT_ADDED = {
+  getClientTextingAvailability: { available: false, state: "not_added" },
 };
 const LOCKED_NON_OWNER = {
   getAccountLock: { locked: true, reason: "trial_ended", canChoosePlan: false },
@@ -181,6 +189,66 @@ for (const ios of [true, false]) {
           ? "This account's trial has ended. The owner manages the plan."
           : "This account's trial has ended. Ask the owner to subscribe.",
       );
+    });
+
+    test("The onboarding welcome", async ({ page, context }) => {
+      await installStubBackend(context);
+      await page.goto("/onboarding", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: /Welcome to/ })).toBeVisible({
+        timeout: 45_000,
+      });
+      if (ios) {
+        await expect(page.getByRole("button", { name: "Pick a plan" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Set up your business" })).toBeVisible();
+        await noPurchasePath(page);
+      } else {
+        await expect(page.getByRole("button", { name: "Pick a plan" })).toBeVisible();
+        await expect(page.getByText(/Choose a plan for your crew/)).toBeVisible();
+      }
+    });
+
+    for (const planStatus of ["past_due", "canceled"] as const) {
+      test(`The ${planStatus} banner, for anyone but the owner`, async ({ page, context }) => {
+        await installStubBackend(context, {
+          overrides: { getBillingBannerStatus: { planStatus, role: "office_manager" } },
+        });
+        await page.goto("/settings/sms", { waitUntil: "domcontentloaded" });
+        const fact = planStatus === "past_due" ? "Payment failed." : "Subscription canceled.";
+        await expect(page.getByText(fact)).toBeVisible({ timeout: 45_000 });
+        if (ios) {
+          await expect(
+            page.getByText("Some actions may be blocked until the owner resolves it.").first(),
+          ).toBeVisible();
+          await noPurchasePath(page);
+        } else {
+          await expect(page.getByText(/Ask an owner to/).first()).toBeVisible();
+        }
+      });
+    }
+
+    test("Clients, with Managed texting not added", async ({ page, context }) => {
+      await installStubBackend(context, { overrides: TEXTING_NOT_ADDED });
+      await page.goto("/clients", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/have no texting consent on file/)).toBeVisible({
+        timeout: 45_000,
+      });
+      if (ios) {
+        await expect(page.getByRole("link", { name: "Set up texting" })).toHaveCount(0);
+        await expect(page.getByText(/Managed texting is not on this plan\./).first()).toBeVisible();
+        await noPurchasePath(page);
+      } else {
+        await expect(page.getByRole("link", { name: "Set up texting" })).toBeVisible();
+      }
+    });
+
+    test("Messages, with Managed texting not added", async ({ page, context }) => {
+      await installStubBackend(context, { overrides: TEXTING_NOT_ADDED });
+      await page.goto("/messages", { waitUntil: "domcontentloaded" });
+      const sentence = ios
+        ? /Managed texting is not on this plan\./
+        : /the Managed texting add-on on Plan & billing/;
+      await expect(page.getByText(sentence).first()).toBeVisible({ timeout: 45_000 });
+      if (ios) await noPurchasePath(page);
     });
   });
 }

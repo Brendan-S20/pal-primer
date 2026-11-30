@@ -75,7 +75,9 @@ export function SuspensionBanner() {
             ? "HoundStack plan billing is managed outside the mobile app."
             : isOwner
               ? "Update your card to keep your subscription active."
-              : "Ask an owner to update the card on file. Some actions may be blocked until it's resolved."}
+              : !canBuySaas
+                ? "Some actions may be blocked until the owner resolves it."
+                : "Ask an owner to update the card on file. Some actions may be blocked until it's resolved."}
         </span>
         {isOwner && canBuySaas && (
           <Link to="/settings/billing" className="inline-flex shrink-0 items-center rounded-md bg-yellow-600 px-3 py-1 text-xs touch:min-h-11 font-medium text-white hover:bg-yellow-700">
@@ -97,7 +99,9 @@ export function SuspensionBanner() {
             ? "HoundStack plan billing is managed outside the mobile app. You can export your data for 30 days after canceling."
             : isOwner
               ? "Reactivate to keep using HoundStack. You can export your data for 30 days after canceling."
-              : "Ask an owner to reactivate the subscription. Some actions may be blocked until it's resolved."}
+              : !canBuySaas
+                ? "Some actions may be blocked until the owner resolves it."
+                : "Ask an owner to reactivate the subscription. Some actions may be blocked until it's resolved."}
         </span>
         {isOwner && canBuySaas && (
           <Link to="/settings/billing" className="inline-flex shrink-0 items-center rounded-md bg-destructive px-3 py-1 text-xs touch:min-h-11 font-medium text-destructive-foreground hover:opacity-90">
