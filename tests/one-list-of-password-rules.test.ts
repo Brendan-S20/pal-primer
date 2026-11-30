@@ -148,7 +148,7 @@ describe("telling a refused password from any other refusal", () => {
 });
 
 describe("the wiring", () => {
-  const FORMS = ["src/routes/get-started.tsx", "src/routes/reset-password.tsx"];
+  const FORMS = ["src/routes/reset-password.tsx"];
 
   it.each(FORMS)("%s takes its rules from the shared list, not its own copy", (file) => {
     const src = read(file);
@@ -159,13 +159,11 @@ describe("the wiring", () => {
     expect(src).not.toMatch(/At least 8 characters/);
   });
 
-  it("registerAccount validates with the shared schema and marks a refused password as one", () => {
+  it("sign-up takes no password: it is chosen on /reset-password, after the inbox is proved", () => {
+    expect(read("src/routes/get-started.tsx")).not.toMatch(/PasswordField|type="password"/);
     const src = read("src/lib/auth-entry.functions.ts");
-    expect(src).toMatch(/password:\s*passwordSchema/);
-    expect(src).not.toMatch(/password:\s*z\.string\(\)/);
-    expect(src).toMatch(
-      /isPasswordRejection\(error\)\)\s*throw new Error\(passwordRejectionMessage\(/,
-    );
+    const register = src.slice(src.indexOf("export const registerAccount"));
+    expect(register.slice(0, register.indexOf(".handler("))).not.toMatch(/password/);
   });
 
   it("every place in src/ that sets a password reads the shared list", () => {

@@ -1,9 +1,10 @@
-// Only the inbox can confirm a new account.
+// Nobody has a password until they have opened the inbox.
 //
 // registerAccount used to create accounts already confirmed, so signing up
-// proved nothing about who holds the address. It now asks the auth server for
-// an unconfirmed account with the public key, and gives the same answer for
-// every address.
+// proved nothing about who holds the address. Then it kept the password typed
+// at signup, which a newer confirmation email, asked for by somebody else,
+// could make live. It now takes no password: it starts an unconfirmed account
+// and emails a link to set one, and gives the same answer for every address.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,8 +23,11 @@ vi.mock("@tanstack/react-start", () => {
         validate = fn;
         return builder;
       },
-      handler: (fn: any) => async (args?: { data: unknown }) =>
-        fn({ data: validate(args?.data), context: {} }),
+      handler: (fn: any) =>
+        Object.assign(
+          async (args?: { data: unknown }) => fn({ data: validate(args?.data), context: {} }),
+          { validate },
+        ),
     };
     return builder;
   };
@@ -36,40 +40,32 @@ const {
   SIGNUP_FAILED,
   SIGNUP_LINK_QUIET_MS,
   checkEmailAccount,
+  registerAccount,
   signUpUnconfirmed,
 } = await import("@/lib/auth-entry.functions");
 const { SIGNUP_LINK_SENT_AT, SIGNUP_ORG_PENDING } = await import("@/lib/signup-marker");
-const { findAccountByEmail } = await import("@/lib/signup-account.server");
+const { LOOKUP_TIMEOUT_MS, findAccountByEmail } = await import("@/lib/signup-account.server");
+const { AccountLookupError } = await import("@/lib/error-tag");
 
-const FORM = {
-  email: "new@example.com",
-  password: "Correct-Horse-Battery-9",
-  orgName: "Bark Patrol",
-  displayName: "Jo",
-};
-
+const FORM = { email: "new@example.com", orgName: "Bark Patrol", displayName: "Jo" };
+/** What an account made from FORM keeps. */
+const KEPT = { org_name: "Bark Patrol", display_name: "Jo", phone: null, sms_consent: null };
+const NONE = { org_name: null, display_name: null, phone: null, sms_consent: null };
 const CREATED = "2026-11-30T12:00:00.000Z";
-const user = (over: Record<string, unknown> = {}) => ({
-  id: "u-1",
-  identities: [{ id: "i-1" }],
-  email_confirmed_at: null,
-  created_at: CREATED,
-  confirmation_sent_at: "2026-11-30T12:00:00.050Z",
-  ...over,
-});
-/** The account was already waiting when this request arrived. */
-const WAITING = user({ confirmation_sent_at: "2026-11-30T12:00:02.500Z" });
+const NOW = Date.parse("2026-11-30T12:00:05.000Z");
+const sentAgo = (ms: number) => ({ [SIGNUP_LINK_SENT_AT]: new Date(NOW - ms).toISOString() });
 
 function clients(
-  answer: { user?: unknown; error?: unknown } = {},
-  opts: { updateError?: unknown; resetError?: unknown } = {},
+  opts: {
+    createError?: unknown;
+    updateError?: unknown;
+    deleteError?: unknown;
+    resetError?: unknown;
+  } = {},
 ) {
   const auth = {
     auth: {
-      signUp: vi.fn(async (_a: any) => ({
-        data: { user: answer.user ?? null },
-        error: answer.error ?? null,
-      })),
+      signUp: vi.fn(),
       resetPasswordForEmail: vi.fn(async (_e: string, _o: any) => ({
         error: opts.resetError ?? null,
       })),
@@ -78,204 +74,219 @@ function clients(
   const admin = {
     auth: {
       admin: {
-        createUser: vi.fn(),
+        createUser: vi.fn(async (_a: any) => ({
+          data: { user: opts.createError ? null : { id: "u-1" } },
+          error: opts.createError ?? null,
+        })),
         updateUserById: vi.fn(async (_id: string, _a: any) => ({
           error: opts.updateError ?? null,
         })),
+        deleteUser: vi.fn(async (_id: string) => ({ error: opts.deleteError ?? null })),
       },
     },
   };
   return { auth, admin };
 }
 
-const NOW = Date.parse("2026-11-30T12:00:05.000Z");
 const run = (
   c: ReturnType<typeof clients>,
   over: Record<string, unknown> = {},
-  checks: Record<string, unknown> = {},
-) =>
-  signUpUnconfirmed(
-    c.auth,
-    c.admin,
-    { ...FORM, ...over },
-    { findAccount: async () => null, isBreached: async () => false, now: () => NOW, ...checks },
-  );
+  findAccount: (email: string) => Promise<any> = async () => null,
+) => signUpUnconfirmed(c.auth, c.admin, { ...FORM, ...over }, { findAccount, now: () => NOW });
+
+const waiting =
+  (app_metadata: Record<string, unknown> = {}, user_metadata: Record<string, unknown> = KEPT) =>
+  async () => ({
+    id: "u-1",
+    email: FORM.email,
+    email_confirmed_at: null,
+    app_metadata,
+    user_metadata,
+  });
+
+const logged = () => JSON.stringify(vi.mocked(console.error).mock.calls);
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("a new address", () => {
-  it("asks the auth server for an unconfirmed account; the service role never creates one", async () => {
-    const c = clients({ user: user() });
+  it("starts an unconfirmed account with no password, and sends only a set-password link", async () => {
+    const c = clients();
     await run(c);
-    expect(c.auth.auth.signUp).toHaveBeenCalledTimes(1);
-    expect(c.admin.auth.admin.createUser).not.toHaveBeenCalled();
-    const sent = c.auth.auth.signUp.mock.calls[0][0];
-    expect(sent).not.toHaveProperty("email_confirm");
-    expect(sent.options.data).not.toHaveProperty(SIGNUP_ORG_PENDING);
-  });
-
-  it("marks a signup that named a business as unfinished, server-side (#765)", async () => {
-    const c = clients({ user: user() });
-    await run(c);
-    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
-      app_metadata: { [SIGNUP_ORG_PENDING]: true },
+    expect(c.admin.auth.admin.createUser).toHaveBeenCalledWith({
+      email: FORM.email,
+      email_confirm: false,
+      user_metadata: KEPT,
+      app_metadata: { [SIGNUP_ORG_PENDING]: true, ...sentAgo(0) },
     });
-    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+    expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+    expect(c.auth.auth.resetPasswordForEmail.mock.calls[0][1].redirectTo).toMatch(
+      /^https:\/\/[^?]+\/reset-password$/,
+    );
   });
 
   it("does not mark an invited teammate, who joins rather than builds", async () => {
-    const c = clients({ user: user() });
+    const c = clients();
     await run(c, { orgName: undefined });
-    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
-      app_metadata: { [SIGNUP_ORG_PENDING]: null },
-    });
+    expect(c.admin.auth.admin.createUser.mock.calls[0][0].app_metadata).toEqual(sentAgo(0));
   });
 
-  it("carries an invitation back in the confirmation link, and only there", async () => {
-    const c = clients({ user: user() });
-    await run(c, { inviteToken: "tok-another-business-1234" });
-    expect(c.auth.auth.signUp.mock.calls[0][0].options.emailRedirectTo).toMatch(
-      /\/auth\?invite=tok-another-business-1234$/,
-    );
-    // A token changes nothing about the account: still unconfirmed.
-    expect(JSON.stringify(c.admin.auth.admin.updateUserById.mock.calls)).not.toMatch(/confirm/);
+  it("an old tab's password and invitation token are dropped at the door", () => {
+    const { validate } = registerAccount as unknown as { validate: (d: unknown) => unknown };
+    expect(
+      validate({ ...FORM, password: "Correct-Horse-Battery-9", inviteToken: "tok-1234567890" }),
+    ).toEqual(FORM);
   });
-});
-
-describe("an address with two claims on it", () => {
-  const found =
-    (app_metadata: Record<string, unknown> = {}) =>
-    async () => ({
-      id: "u-1",
-      email: FORM.email,
-      email_confirmed_at: null,
-      app_metadata,
-    });
-  const sentAgo = (ms: number) => ({ [SIGNUP_LINK_SENT_AT]: new Date(NOW - ms).toISOString() });
 
   it.each([
-    ["found before asking", { answer: {}, checks: { findAccount: found() } }],
-    ["appearing while this signup ran", { answer: { user: WAITING }, checks: {} }],
+    ["an email limit", { message: "email rate limit exceeded", status: 429 }, SIGNUP_EMAIL_LIMITED],
+    ["a refused send", { message: "smtp down for new@example.com", status: 500 }, SIGNUP_FAILED],
   ])(
-    "%s: keeps neither password nor the typed details, and sends a set-password link",
-    async (_label, { answer, checks }) => {
-      const c = clients(answer);
-      await run(c, {}, checks);
-      const [, change] = c.admin.auth.admin.updateUserById.mock.calls[0];
-      expect(change.password).not.toBe(FORM.password);
-      expect(change.password.length).toBeGreaterThan(40);
-      expect(change.user_metadata).toEqual({
-        org_name: null,
-        display_name: null,
-        phone: null,
-        sms_consent: null,
-      });
-      expect(change.app_metadata).toEqual({
-        [SIGNUP_ORG_PENDING]: null,
-        [SIGNUP_LINK_SENT_AT]: new Date(NOW).toISOString(),
-      });
-      expect(change).not.toHaveProperty("email_confirm");
-      expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-        FORM.email,
-        expect.objectContaining({ redirectTo: expect.stringMatching(/\/reset-password$/) }),
-      );
+    "after %s, removes the account it made, so nothing is left behind",
+    async (_l, resetError, said) => {
+      const c = clients({ resetError });
+      await expect(run(c)).rejects.toThrow(said);
+      expect(c.admin.auth.admin.deleteUser).toHaveBeenCalledWith("u-1");
+      expect(logged()).not.toContain("new@");
+      expect(logged()).not.toContain("example.com");
     },
   );
 
-  it("a waiting address is never signed up again, so no confirmation email goes", async () => {
-    const c = clients();
-    await run(c, { inviteToken: "tok-another-business-1234" }, { findAccount: found() });
-    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
-    expect(JSON.stringify(c.auth.auth.resetPasswordForEmail.mock.calls)).not.toContain("tok-");
-  });
-
-  // An auth server that makes callers wait 60 s between emails refuses a
-  // repeat 5 s later. The first caller's password and link must not survive.
-  it("the wait-before-another-email answer still replaces the first password", async () => {
-    const c = clients({
-      error: { message: "For security purposes, you can only request this after 55 seconds." },
+  it("if it cannot be removed, the next try can still send a link", async () => {
+    const c = clients({ resetError: { status: 500 }, deleteError: { status: 500 } });
+    await expect(run(c)).rejects.toThrow(SIGNUP_FAILED);
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
+      app_metadata: { [SIGNUP_LINK_SENT_AT]: null },
     });
-    const findAccount = vi.fn().mockResolvedValueOnce(null).mockImplementation(found());
-    await expect(run(c, {}, { findAccount })).resolves.toBeUndefined();
-    expect(c.admin.auth.admin.updateUserById.mock.calls[0][1].password).toBeTruthy();
-    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
   });
 
-  // Two signups creating one address at the same instant: the auth server
-  // makes one account and answers the other with a server error.
-  it("a server error that left an account waiting replaces its password too", async () => {
-    const c = clients({ error: { message: "Database error saving new user", status: 500 } });
-    const findAccount = vi.fn().mockResolvedValueOnce(null).mockImplementation(found());
-    await expect(run(c, {}, { findAccount })).resolves.toBeUndefined();
-    expect(c.admin.auth.admin.updateUserById.mock.calls[0][1].password).toBeTruthy();
-    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  it("keeps the account when the auth server says a link has just gone", async () => {
+    const c = clients({
+      resetError: { message: "For security purposes, you can only request this after 55 seconds." },
+    });
+    await expect(run(c)).resolves.toBeUndefined();
+    expect(c.admin.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
 
-  it("repeats arriving together send one email", async () => {
+  it("two signups creating one address at once: the loser treats it as waiting", async () => {
+    const c = clients({ createError: { code: "email_exists", status: 422 } });
+    const findAccount = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockImplementation(waiting(sentAgo(0)));
+    await expect(run(c, {}, findAccount)).resolves.toBeUndefined();
+    expect(c.admin.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it("an account that could not be made is a failure, logged without the address", async () => {
+    const c = clients({
+      createError: { message: "Database error for new@example.com", status: 500 },
+    });
+    await expect(run(c)).rejects.toThrow(SIGNUP_FAILED);
+    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(logged()).toContain("500");
+    expect(logged()).not.toContain("new@");
+  });
+
+  it("does not create anything when it cannot tell whether the address is taken", async () => {
+    for (const thrown of [
+      new AccountLookupError("account lookup timed out"),
+      new Error("connect failed for new@example.com"),
+    ]) {
+      const c = clients();
+      const findAccount = async () => {
+        throw thrown;
+      };
+      await expect(run(c, {}, findAccount)).rejects.toThrow(SIGNUP_FAILED);
+      expect(c.admin.auth.admin.createUser).not.toHaveBeenCalled();
+    }
+    expect(logged()).toContain("account lookup timed out");
+    expect(logged()).not.toContain("new@");
+  });
+});
+
+describe("an address still waiting for its owner", () => {
+  it("never sets or changes a password, and never confirms", async () => {
     const c = clients();
-    await Promise.all([1, 2, 3, 4].map(() => run(c, {}, { findAccount: found() })));
-    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledTimes(1);
+    await run(c, { displayName: "Somebody Else" }, waiting());
+    for (const [, change] of c.admin.auth.admin.updateUserById.mock.calls) {
+      expect(change).not.toHaveProperty("password");
+      expect(change).not.toHaveProperty("email_confirm");
+    }
+    expect(c.admin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it("two signups that typed different things: neither's details are kept", async () => {
+    const c = clients();
+    await run(c, { orgName: "Another Business" }, waiting({ [SIGNUP_ORG_PENDING]: true }));
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
+      user_metadata: NONE,
+      app_metadata: { [SIGNUP_ORG_PENDING]: null, ...sentAgo(0) },
+    });
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("the same person pressing again keeps their details, and gets a new link", async () => {
+    const c = clients();
+    await run(c, {}, waiting(sentAgo(SIGNUP_LINK_QUIET_MS)));
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
+      app_metadata: sentAgo(0),
+    });
     expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
   });
 
   it.each([0, 5_000, 61_000, SIGNUP_LINK_QUIET_MS - 1])(
-    "%i ms after the link went, another signup changes nothing and sends nothing",
+    "%i ms after the link went, the same signup changes nothing and sends nothing",
     async (ago) => {
       const c = clients();
-      await expect(run(c, {}, { findAccount: found(sentAgo(ago)) })).resolves.toBeUndefined();
-      expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+      await expect(run(c, {}, waiting(sentAgo(ago)))).resolves.toBeUndefined();
       expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
       expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
     },
   );
 
-  it("sends a new link once the quiet period is over", async () => {
+  it("inside the quiet period, different details are still dropped, with no new email", async () => {
     const c = clients();
-    await run(c, {}, { findAccount: found(sentAgo(SIGNUP_LINK_QUIET_MS)) });
+    await run(c, { displayName: "Somebody Else" }, waiting(sentAgo(5_000)));
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledWith("u-1", {
+      user_metadata: NONE,
+      app_metadata: { [SIGNUP_ORG_PENDING]: null },
+    });
+    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it("details already dropped stay dropped", async () => {
+    const c = clients();
+    await run(c, {}, waiting(sentAgo(5_000), NONE));
+    expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("repeats arriving together send one email", async () => {
+    const c = clients();
+    await Promise.all([1, 2, 3, 4].map(() => run(c, {}, waiting())));
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledTimes(1);
     expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("does not report success when the older password could not be replaced", async () => {
-    const c = clients({}, { updateError: { status: 500 } });
-    await expect(run(c, {}, { findAccount: found() })).rejects.toThrow(SIGNUP_FAILED);
+  it("does not report success when the account could not be updated", async () => {
+    const c = clients({ updateError: { status: 500 } });
+    await expect(run(c, {}, waiting())).rejects.toThrow(SIGNUP_FAILED);
     expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
   });
 
-  it("a set-password email that did not go is not success, and can be retried", async () => {
-    const c = clients({}, { resetError: { message: "smtp down", status: 500 } });
-    await expect(run(c, {}, { findAccount: found() })).rejects.toThrow(SIGNUP_FAILED);
+  it("a link that did not go is not success, can be retried, and removes nothing", async () => {
+    const c = clients({ resetError: { message: "smtp down", status: 500 } });
+    await expect(run(c, {}, waiting())).rejects.toThrow(SIGNUP_FAILED);
     expect(c.admin.auth.admin.updateUserById).toHaveBeenLastCalledWith("u-1", {
       app_metadata: { [SIGNUP_LINK_SENT_AT]: null },
     });
-  });
-
-  it("does not sign anything up when it cannot tell whether the address is waiting", async () => {
-    const c = clients({ user: user() });
-    const findAccount = async () => {
-      throw new Error("account lookup answered 500");
-    };
-    await expect(run(c, {}, { findAccount })).rejects.toThrow(SIGNUP_FAILED);
-    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(FORM.email);
-  });
-
-  it("refuses a leaked password the same way, waiting address or not", async () => {
-    for (const findAccount of [async () => null, found(), found(sentAgo(0))]) {
-      const c = clients({ user: user() });
-      await expect(run(c, {}, { findAccount, isBreached: async () => true })).rejects.toThrow();
-      expect(c.auth.auth.signUp).not.toHaveBeenCalled();
-      expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
-    }
-  });
-
-  it("a confirmed account is left alone", async () => {
-    const c = clients({ user: user({ identities: [] }) });
-    const findAccount = async () => ({ id: "u-9", email_confirmed_at: CREATED });
-    await run(c, {}, { findAccount });
-    expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
-    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(c.admin.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
 });
 
@@ -312,15 +323,69 @@ describe("looking an address up", () => {
     const error = await findAccountByEmail("new@example.com", fetchImpl).catch((e) => e);
     expect(error.message).toBe("account lookup answered 500");
   });
+
+  it("keeps the address out of what it throws, whatever the failure quoted", async () => {
+    const quoting = [
+      vi.fn(async () => {
+        throw new Error("fetch https://auth/admin/users?filter=new%40example.com failed");
+      }),
+      vi.fn(async () => new Response("new@example.com is not json", { status: 200 })),
+      vi.fn(async () => new Response(JSON.stringify({ msg: "new@example.com" }), { status: 200 })),
+    ];
+    for (const fetchImpl of quoting) {
+      const error = await findAccountByEmail("new@example.com", fetchImpl).catch((e) => e);
+      expect(error).toBeInstanceOf(AccountLookupError);
+      expect(error.message).toMatch(/^account lookup /);
+      expect(`${error.message} ${error.stack} ${String(error.cause)}`).not.toMatch(
+        /new(@|%40)|example\.com is/,
+      );
+    }
+  });
+
+  it("gives up on a server that never answers", async () => {
+    const fetchImpl = vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_ok, fail) => {
+          init!.signal!.addEventListener("abort", () => fail(init!.signal!.reason));
+        }),
+    );
+    const error = await findAccountByEmail("new@example.com", fetchImpl as never, 20).catch(
+      (e) => e,
+    );
+    expect(error.message).toBe("account lookup timed out");
+  });
+
+  it("one time limit covers every page and its body", async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ id: `x${i}`, email: `x${i}@a.test` }));
+    const signals: unknown[] = [];
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      signals.push(init!.signal);
+      return signals.length === 1
+        ? page(full)
+        : ({
+            ok: true,
+            status: 200,
+            json: () =>
+              new Promise((_ok, fail) => {
+                init!.signal!.addEventListener("abort", () => fail(init!.signal!.reason));
+              }),
+          } as unknown as Response);
+    });
+    const error = await findAccountByEmail("new@example.com", fetchImpl as never, 20).catch(
+      (e) => e,
+    );
+    expect(error.message).toBe("account lookup timed out");
+    expect(signals[1]).toBe(signals[0]);
+    expect(LOOKUP_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
+  });
 });
 
 describe("every address gets the same answer", () => {
-  it.each([
-    ["a confirmed account (the auth server's stand-in)", { user: user({ identities: [] }) }],
-    ["an older server saying it is registered", { error: { message: "User already registered" } }],
-  ])("%s: returns quietly and changes nothing", async (_label, answer) => {
-    const c = clients(answer);
-    await expect(run(c)).resolves.toBeUndefined();
+  it("a confirmed account is left alone and sent nothing", async () => {
+    const c = clients();
+    const findAccount = async () => ({ id: "u-9", email_confirmed_at: CREATED });
+    await expect(run(c, {}, findAccount)).resolves.toBeUndefined();
+    expect(c.admin.auth.admin.createUser).not.toHaveBeenCalled();
     expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
     expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
   });
@@ -336,46 +401,28 @@ describe("every address gets the same answer", () => {
   });
 });
 
-describe("failures", () => {
-  it("names the email limit", async () => {
-    const c = clients({ error: { message: "email rate limit exceeded", status: 429 } });
-    await expect(run(c)).rejects.toThrow(SIGNUP_EMAIL_LIMITED);
-  });
-
-  it("never passes on the auth server's own text, or logs the address", async () => {
-    const c = clients({ error: { message: "Database error for new@example.com", status: 500 } });
-    await expect(run(c)).rejects.toThrow(SIGNUP_FAILED);
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(FORM.email);
-  });
-
-  it("an auth server that confirmed by itself is logged, and nothing more is done", async () => {
-    const c = clients({ user: user({ email_confirmed_at: CREATED }) });
-    await expect(run(c)).resolves.toBeUndefined();
-    expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
-  });
-});
-
 describe("the code", () => {
   const server = codeOnly(read("src/lib/auth-entry.functions.ts"));
   const started = codeOnly(read("src/routes/get-started.tsx"));
   const auth = codeOnly(read("src/routes/auth.tsx"));
 
-  it("nothing in the signup path creates an account already confirmed", () => {
-    expect(server).not.toMatch(/email_confirm\s*:/);
-    expect(server).not.toMatch(/admin\.createUser/);
+  it("nothing in the signup path confirms an account or gives it a password", () => {
+    expect(server).not.toMatch(/email_confirm\s*:\s*true/);
+    expect(server).not.toMatch(/\.signUp\(/);
+    const flow = server.slice(server.indexOf("export async function signUpUnconfirmed"));
+    expect(flow).not.toMatch(/password\s*:/);
     expect(server).toMatch(/SUPABASE_PUBLISHABLE_KEY/);
   });
 
   it("the pages ask the person to check their email, and look no address up", () => {
     expect(started).toMatch(/<CheckYourEmail/);
-    expect(started).not.toMatch(/checkEmailAccount/);
+    expect(started).not.toMatch(/checkEmailAccount|checkNewPassword/);
     expect(auth).not.toMatch(/checkEmailAccount|checkFn/);
   });
 
-  it("Get started sends the invitation token it holds, and never signs in by itself", () => {
-    const join = started.slice(started.indexOf("function JoinTeamPage"));
-    expect(join).toMatch(/registerAccount\(\{\s*data: \{[^}]*inviteToken: token/);
-    expect(started).toMatch(/inviteToken: pendingInviteToken\(\) \?\? undefined/);
+  it("Get started asks for no password, sends no invitation token, never signs in", () => {
+    expect(started).not.toMatch(/type="password"|PasswordField/);
+    expect(started).not.toMatch(/inviteToken:\s*(token\b|pendingInviteToken)/);
     expect(started).not.toMatch(/signInWithPassword/);
   });
 

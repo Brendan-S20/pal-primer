@@ -43,8 +43,45 @@ function originOf(url: string | null | undefined): string | null {
   }
 }
 
+/**
+ * Where the link may take its reader, with any invitation removed. Whoever
+ * asks the auth server for an email chooses this address, and needs no right
+ * to the inbox to do it: an invitation carried here would join the reader to
+ * the asker's business. An invitation is opened from its own email only.
+ */
+export function withoutInvitation(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return url;
+  }
+  const path = u.pathname.toLowerCase();
+  const isInvitePage = path === "/invite" || path.startsWith("/invite/");
+  if (!u.searchParams.has("invite") && !isInvitePage) return url;
+  u.searchParams.delete("invite");
+  if (isInvitePage) u.pathname = "/auth";
+  return u.toString();
+}
+
+/** Where a sign-up confirmation email goes. It carries no token: opening it
+ *  confirms nothing and signs nobody in. The page offers to send a
+ *  set-password link, and that link is what confirms the address, after the
+ *  auth server has removed whatever password the account held. */
+export function finishSignupUrl(appOrigin: string): string {
+  return `${appOrigin.replace(/\/+$/, "")}/reset-password?${FINISH_SIGNUP_QUERY}`;
+}
+
+export const FINISH_SIGNUP_QUERY = "finish=signup";
+
+/** The two email types that confirm an address and keep the password the
+ *  account already holds, which its reader may never have chosen. */
+export function confirmsKeepingPassword(type: string): boolean {
+  return type === "signup" || type === "email";
+}
+
 export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
-  const back = i.redirectTo || i.siteUrl || i.appOrigin;
+  const back = withoutInvitation(i.redirectTo || i.siteUrl || i.appOrigin);
   return (
     `${i.supabaseUrl.replace(/\/+$/, "")}/auth/v1/verify` +
     `?token=${encodeURIComponent(i.tokenHash)}` +
@@ -54,13 +91,15 @@ export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
 }
 
 /**
- * The URL the email's button opens. A recovery goes straight to
+ * The URL the email's button opens. A sign-up confirmation gets no working
+ * confirmation link (finishSignupUrl). A recovery goes straight to
  * /reset-password on the app (on the origin it was requested from when that
  * is this app or Supabase's site URL, otherwise the canonical one); every
  * other type, and a recovery for the iOS app, goes through Supabase's hosted
  * verify endpoint as before.
  */
 export function authEmailLink(i: AuthEmailLinkInput): string {
+  if (confirmsKeepingPassword(i.type)) return finishSignupUrl(i.appOrigin);
   if (i.type !== "recovery") return hostedVerifyUrl(i);
   if (i.redirectTo && i.redirectTo.startsWith(NATIVE_OAUTH_REDIRECT)) return hostedVerifyUrl(i);
 

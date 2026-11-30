@@ -8,11 +8,13 @@ import { SignupEmail } from "@/lib/email-templates/signup";
 import { InviteEmail } from "@/lib/email-templates/invite";
 import { MagicLinkEmail } from "@/lib/email-templates/magic-link";
 import { RecoveryEmail } from "@/lib/email-templates/recovery";
+import { SetPasswordEmail } from "@/lib/email-templates/set-password";
 import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
 import { appOrigin } from "@/lib/app-origin";
 import { authEmailLink } from "@/lib/auth-email-links";
+import { errorTag } from "@/lib/error-tag";
 
 // Supabase Auth "Send Email" hook action types
 type SupabaseEmailActionType =
@@ -26,12 +28,12 @@ type SupabaseEmailActionType =
   | "password_changed_notification";
 
 const EMAIL_SUBJECTS: Partial<Record<SupabaseEmailActionType, string>> = {
-  signup: "Confirm your email",
+  signup: "Finish signing up",
   invite: "You've been invited",
   magiclink: "Your login link",
   recovery: "Reset your password",
   email_change: "Confirm your new email",
-  email: "Confirm your email",
+  email: "Finish signing up",
   reauthentication: "Your verification code",
 };
 
@@ -50,15 +52,11 @@ const SENDER_DOMAIN = "notify.houndstack.com";
 const ROOT_DOMAIN = "houndstack.com";
 const FROM_DOMAIN = "notify.houndstack.com";
 
-function redactEmail(email: string | null | undefined): string {
-  if (!email) return "***";
-  const [localPart, domain] = email.split("@");
-  if (!localPart || !domain) return "***";
-  return `${localPart[0]}***@${domain}`;
-}
+// Nothing here logs an address, or any part of one, or the text of an error
+// that could quote one (lib/error-tag.ts).
 
 interface SupabaseAuthHookPayload {
-  user: { email: string };
+  user: { email: string; email_confirmed_at?: string | null; confirmed_at?: string | null };
   email_data: {
     token: string;
     token_hash: string;
@@ -96,10 +94,9 @@ export const Route = createFileRoute("/email/auth/webhook")({
             "webhook-timestamp": request.headers.get("webhook-timestamp") ?? "",
             "webhook-signature": request.headers.get("webhook-signature") ?? "",
           }) as SupabaseAuthHookPayload;
-        } catch (error) {
-          console.error("Auth hook signature verification failed", {
-            error: (error as Error).message,
-          });
+        } catch {
+          // Not the library's text: for a body it cannot parse, it quotes it.
+          console.error("Auth hook signature verification failed");
           return Response.json({ error: "Invalid signature" }, { status: 401 });
         }
 
@@ -110,12 +107,13 @@ export const Route = createFileRoute("/email/auth/webhook")({
         }
 
         const emailType = email_data.email_action_type;
-        console.log("Received Supabase auth hook", {
-          emailType,
-          email_redacted: redactEmail(user.email),
-        });
+        console.log("Received Supabase auth hook", { emailType });
 
-        const EmailTemplate = EMAIL_TEMPLATES[emailType];
+        // A set-password link for an account never confirmed finishes a
+        // sign-up, and says so rather than "reset".
+        const finishingSignup =
+          emailType === "recovery" && !user.email_confirmed_at && !user.confirmed_at;
+        const EmailTemplate = finishingSignup ? SetPasswordEmail : EMAIL_TEMPLATES[emailType];
         if (!EmailTemplate) {
           // Gracefully skip email types we don't render (e.g.
           // password_changed_notification). Returning success prevents
@@ -125,11 +123,12 @@ export const Route = createFileRoute("/email/auth/webhook")({
         }
 
         // Build the confirmation URL. Supabase does NOT provide a ready-made
-        // URL in the hook payload, only a token_hash. A password reset goes
+        // URL in the hook payload, only a token_hash. A sign-up confirmation
+        // is given no working link. A password reset goes
         // straight to the app's /reset-password, which verifies the hash
         // itself; everything else goes through Supabase's hosted verify
-        // endpoint, which redirects to redirect_to (or site_url). Why the
-        // two differ: lib/auth-email-links.ts.
+        // endpoint, which redirects to redirect_to (or site_url). Why they
+        // differ: lib/auth-email-links.ts.
         const supabaseUrl = resolveSupabaseUrl();
         const buildVerifyUrl = (tokenHash: string, type: string) =>
           authEmailLink({
@@ -161,7 +160,8 @@ export const Route = createFileRoute("/email/auth/webhook")({
           recipient: user.email,
           email: user.email,
           confirmationUrl,
-          token: email_data.token,
+          // The six-digit code confirms the same way its link would.
+          token: emailType === "signup" || emailType === "email" ? undefined : email_data.token,
           oldEmail: email_data.old_email,
           newEmail: isNewRecipient ? user.email : email_data.old_email ? user.email : user.email,
         };
@@ -194,7 +194,9 @@ export const Route = createFileRoute("/email/auth/webhook")({
             to: user.email,
             from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
             sender_domain: SENDER_DOMAIN,
-            subject: EMAIL_SUBJECTS[emailType] || "Notification",
+            subject: finishingSignup
+              ? "Set your password to finish signing up"
+              : EMAIL_SUBJECTS[emailType] || "Notification",
             html,
             text,
             purpose: "transactional",
@@ -204,7 +206,10 @@ export const Route = createFileRoute("/email/auth/webhook")({
         });
 
         if (enqueueError) {
-          console.error("Failed to enqueue auth email", { error: enqueueError, emailType });
+          console.error("Failed to enqueue auth email", {
+            code: errorTag(enqueueError),
+            emailType,
+          });
           await supabase.from("email_send_log").insert({
             message_id: messageId,
             template_name: emailType,
@@ -215,7 +220,7 @@ export const Route = createFileRoute("/email/auth/webhook")({
           return Response.json({ error: "Failed to enqueue email" }, { status: 500 });
         }
 
-        console.log("Auth email enqueued", { emailType, email_redacted: redactEmail(user.email) });
+        console.log("Auth email enqueued", { emailType });
         return Response.json({ success: true, queued: true });
       },
     },

@@ -13,8 +13,8 @@
 //      console.error and the page moved on to /onboarding, so the record the
 //      business is required to keep, and was told it was keeping, was lost.
 //
-// A new account has no session until its owner opens the emailed link, so the
-// first press stops at "check-email" and the first sign-in finishes setup
+// A new account has no password and no session until its owner opens the
+// emailed link, so the first press stops at "check-email" and the first sign-in finishes setup
 // (lib/ensure-workspace.ts). The rest of this runs for a page resumed while
 // already signed in.
 //
@@ -24,7 +24,6 @@
 
 export type SignupForm = {
   email: string;
-  password: string;
   orgName: string;
   displayName: string;
   phone: string;
@@ -82,7 +81,6 @@ export async function finishSignup(
     await deps.registerAccount({
       data: {
         email,
-        password: form.password,
         orgName: form.orgName.trim(),
         displayName: form.displayName.trim(),
         phone: phone || undefined,

@@ -13,9 +13,10 @@
  * Named so the `a-signup-that-came-back-empty` pattern in test:viewports:cases
  * selects it alongside #785's spec, the one it extends.
  *
- * Also pinned: a reload before anything was created still asks, and says why;
- * the password is never written to storage; and both states measure clean at
- * phone, tablet and desktop widths.
+ * Sign-up has since stopped taking a password. Also pinned: a reload before
+ * anything was created asks for nothing more, and says what happened; no
+ * password is asked or kept; and the states measure clean at phone, tablet
+ * and desktop widths.
  */
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { installStubBackend } from "./fixtures/stub-backend";
@@ -25,7 +26,6 @@ import { findControlsOffTheSide, findControlsUnder44px, measurePageOverflow } fr
 // The stub's sign-in answers with the sweep user's session, so the address
 // typed is that user's: the session on the device belongs to this sign-up.
 const EMAIL = SWEEP_USER_EMAIL;
-const PASSWORD = "a-long-enough-password";
 const BUSINESS = "Great Lakes Yard Patrol";
 const NAME = "Robin Okafor-Lindqvist";
 
@@ -62,7 +62,6 @@ async function toFinishStep(page: Page) {
     Object.keys(document.querySelector("#gs-email") ?? {}).some((k) => k.startsWith("__react")),
   );
   await page.locator("#gs-email").fill(EMAIL);
-  await page.locator("#gs-pass").fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#gs-org").fill(BUSINESS);
   await page.locator("#gs-name").fill(NAME);
@@ -71,10 +70,8 @@ async function toFinishStep(page: Page) {
 }
 
 async function nothingKept(page: Page) {
-  const stored = await page.evaluate(() =>
-    JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]),
-  );
-  expect(stored, "the password is never written to storage").not.toContain(PASSWORD);
+  const stored = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
+  expect(stored, "no password is written to the draft").not.toMatch(/password"/i);
 }
 
 for (const size of WIDTHS) {
@@ -151,7 +148,7 @@ for (const size of WIDTHS) {
       await measured(page, "check your email");
     });
 
-    test("a reload on step 3 before anything was made asks once, and says why", async ({
+    test("a reload on step 3 before anything was made asks for nothing more", async ({
       page,
       context,
     }) => {
@@ -159,14 +156,12 @@ for (const size of WIDTHS) {
       await toFinishStep(page);
       await page.reload();
 
-      const field = page.locator("#gs-pass-again");
-      await expect(field).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByText(`Your account for ${EMAIL} is not created yet.`)).toBeVisible();
-      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled({
+        timeout: 20_000,
+      });
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await nothingKept(page);
       await measured(page, "step 3, reloaded before anything was made");
-      await field.fill(PASSWORD);
-      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled();
     });
   });
 }

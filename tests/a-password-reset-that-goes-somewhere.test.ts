@@ -558,9 +558,14 @@ describe("the send-email hook's link", () => {
     );
   });
 
-  it("other email types are unchanged", () => {
-    expect(authEmailLink({ ...base, type: "signup", redirectTo: "" })).toBe(
-      "https://api.houndstack.com/auth/v1/verify?token=pkce_abc&type=signup&redirect_to=https%3A%2F%2Fapp.houndstack.com",
+  it("a sign-up confirmation gets no working link, and other types are unchanged", () => {
+    for (const type of ["signup", "email"]) {
+      expect(authEmailLink({ ...base, type, redirectTo: "" })).toBe(
+        "https://app.houndstack.com/reset-password?finish=signup",
+      );
+    }
+    expect(authEmailLink({ ...base, type: "magiclink", redirectTo: "" })).toBe(
+      "https://api.houndstack.com/auth/v1/verify?token=pkce_abc&type=magiclink&redirect_to=https%3A%2F%2Fapp.houndstack.com",
     );
   });
 

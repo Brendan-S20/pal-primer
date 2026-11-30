@@ -21,8 +21,9 @@
     "deliberate and says which signatures are meant. There are none today.",
     "",
     "unwired_server_fns is EMPTY as of 2026-08-07 and should stay that way.",
-    "The one exception, from 2026-11-30, is checkEmailAccount: no page calls",
-    "it, but older tabs and app builds still do. Its entry says when it goes.",
+    "The two exceptions, from 2026-11-30, are checkEmailAccount and",
+    "checkNewPassword: no page calls them, but older tabs and app builds still",
+    "do. Each entry says when it goes.",
     "It held 28 entries under one shared reason saying they had not been",
     "individually investigated. They have been now: 24 were deleted (each a",
     "duplicate of a wired path, a writer for a superseded column, or the",
@@ -68,7 +69,9 @@
     "is_visit_tech": "Called from ~10 SQL bodies in this tree and from the storage policy in 20260701161658. The previous reason claimed the scanner could not see it because bootstrap-dump policies are not files \u2014 but that policy IS a file, so the stated premise was false even though the exemption is harmless. Kept as a no-op guard against the scanner's SQL-body parsing regressing."
   },
   "unwired_server_fns": {
-    "checkEmailAccount": "Deliberately unwired. No page calls it; it answers the same for every address so that tabs and app builds loaded before keep working at the sign-in screen. Delete it once those builds are gone."},
+    "checkEmailAccount": "Deliberately unwired. No page calls it; it answers the same for every address so that tabs and app builds loaded before keep working at the sign-in screen. Delete it once those builds are gone.",
+    "checkNewPassword": "Deliberately unwired. Sign-up takes no password any more, so no page calls it; tabs and app builds loaded before still ask it about a password on the first step. Delete it, and lib/password-breach.ts with it unless something else uses that by then, once those builds are gone."
+  },
   "write_only_columns": {},
   "unreachable_modules": {
     "src/components/billing/PlanPicker.native-stub.tsx": "Reached by a BUILD-TIME ALIAS, not by an import, so no file under src/routes can name it and this check cannot see the edge. vite.config.ts resolves @/components/billing/PlanPicker to this file in a NATIVE_BUILD, so the HoundStack subscription purchase UI is absent from the store binary rather than merely gated inside it. Verified by build: stripeAppearance, which appears only in the real module, is in 0 chunks of dist-native. Parity with the real module's exports is pinned by tests/the-store-binary-does-not-carry-a-plan-picker.test.ts, because tsc follows tsconfig paths rather than vite aliases and would never notice a drift."

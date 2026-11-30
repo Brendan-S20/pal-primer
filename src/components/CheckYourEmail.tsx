@@ -19,12 +19,13 @@ export function CheckYourEmail({ email, inviteToken }: { email: string; inviteTo
       <h1 className="text-lg font-semibold">Check your email</h1>
       <p className="break-words text-sm text-muted-foreground">
         Open the link we send to <span className="font-medium text-foreground">{address}</span> to
-        finish signing up. Open it on this device if you can.
+        set your password and finish signing up. Open it on this device if you can.
       </p>
-      <p className="text-sm text-muted-foreground">
-        If the newest email asks you to set a password, set one there. The password you just typed
-        won't be used.
-      </p>
+      {inviteToken && (
+        <p className="text-sm text-muted-foreground">
+          On another device? After you set your password, open your invitation link again to join.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         No email after a few minutes? Check spam. If you already have a HoundStack login, we don't
         send one: sign in, or use Forgot password?

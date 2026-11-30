@@ -1,30 +1,25 @@
 /**
- * #807 follow-up (Product should-fix on #810): the form a teammate
- * sets a password on, in a real browser. #810 drove them in happy-dom only.
+ * #807 follow-up (Product should-fix on #810): the form a teammate joins
+ * from, in a real browser.
  *
  *   - The invitation link, /get-started?invite=… (JoinTeamPage). A staff
  *     invite (dispatcher, tech, manager) lands here from /invite/:token and
- *     /auth?invite=…; it is the only place a teammate chooses a password.
+ *     /auth?invite=….
  *
- * For each, at four widths with touch on below 1280:
- *   - the rules are listed under the password field before anything is typed;
- *   - a password that breaks a rule keeps "Create account and join" (or
- *     Continue) disabled and names the rule;
- *   - the auth server's leaked-password refusal, given RAW (GoTrue's own
- *     text, not the app's prefix), keeps the person on the form with the
- *     server's reason beside a password field and every other input intact.
+ * It asks for no password any more: the teammate sets one from the emailed
+ * link. The rules they are told then are measured on /reset-password
+ * (a-weak-password-is-named-before-continue.spec.ts). Here, at four widths
+ * with touch on below 1280: no password field, nothing secret sent, and
+ * "Check your email" says to open the invitation again on another device.
  *
  * Every state is asserted on screen before it is measured.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { installStubBackend, StubRefusal } from "./fixtures/stub-backend";
+import { installStubBackend } from "./fixtures/stub-backend";
 import { findControlsOffTheSide, findControlsUnder44px, measurePageOverflow } from "./rules";
 
-// What Supabase Auth says when its leaked-password check refuses a password.
-const LEAKED = "Password is known to be weak and easy to guess, please choose a different one.";
 const INVITED_EMAIL = "dispatch.lead@houndstack-sweep.test";
 const NAME = "Dee Spatcher-Okonkwo";
-const PASSWORD = "password1234";
 const BUSINESS = "Great Lakes Yard Patrol";
 
 const WIDTHS = [
@@ -50,17 +45,14 @@ async function hydrated(page: Page, selector: string) {
   );
 }
 
-const refuseTheLeakedPassword = () => {
-  throw new StubRefusal(LEAKED);
-};
-
 for (const size of WIDTHS) {
   test.describe(`${size.width}px`, () => {
     test.use({ viewport: size, hasTouch: size.width < 1280 });
 
-    test("the invitation link: rules before typing, a weak password blocked, a refusal kept on the form", async ({
+    test("the invitation link: no password asked, and it ends on Check your email", async ({
       page,
     }) => {
+      const sent: unknown[] = [];
       await installStubBackend(page.context(), {
         overrides: {
           lookupInviteByToken: {
@@ -71,7 +63,10 @@ for (const size of WIDTHS) {
             role: "dispatcher",
             role_label: "Dispatcher",
           },
-          registerAccount: refuseTheLeakedPassword,
+          registerAccount: (args: unknown) => {
+            sent.push(args);
+            return { ok: true, confirmEmail: true };
+          },
         },
       });
       await page.goto("/get-started?invite=sweep-invite-token");
@@ -79,37 +74,26 @@ for (const size of WIDTHS) {
       await expect(page.getByRole("heading", { name: `Join ${BUSINESS}` })).toBeVisible({
         timeout: 20_000,
       });
-      await hydrated(page, "#gs-pass");
+      await hydrated(page, "#gs-name");
       await expect(page.locator("#gs-email")).toHaveValue(INVITED_EMAIL);
-      await expect(page.locator("[data-password-rules]")).toContainText("At least 8 characters");
-      await expect(page.locator("[data-password-problem]")).toHaveCount(0);
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+      await expect(page.getByText("email you a link to set your password")).toBeVisible();
       await measured(page, "invite join, nothing typed");
 
       await page.locator("#gs-name").fill(NAME);
-      await page.locator("#gs-pass").fill("short");
-      await expect(join).toBeDisabled();
-      await expect(page.locator("[data-password-problem]")).toContainText("at least 8 characters");
-      await measured(page, "invite join, weak password");
-
-      await page.locator("#gs-pass").fill(PASSWORD);
       await expect(join).toBeEnabled();
       await join.click();
 
-      await expect(page.locator("[data-password-server-error]")).toContainText("known to be weak", {
+      await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.locator("#gs-email")).toHaveValue(INVITED_EMAIL);
-      await expect(page.locator("#gs-name")).toHaveValue(NAME);
-      await expect(page.locator("#gs-pass")).toHaveValue(PASSWORD);
-      await expect(page.getByRole("heading", { name: `Join ${BUSINESS}` })).toBeVisible();
-      await expect(page).toHaveURL(/\/get-started\?invite=sweep-invite-token/);
-      // Until a different password is typed, the same one is not sent again.
-      await expect(join).toBeDisabled();
-      await measured(page, "invite join, password refused");
-
-      await page.locator("#gs-pass").fill("a much better passphrase");
-      await expect(page.locator("[data-password-server-error]")).toHaveCount(0);
-      await expect(join).toBeEnabled();
+      await expect(page.locator("[data-check-email]")).toContainText(INVITED_EMAIL);
+      await expect(page.locator("[data-check-email]")).toContainText(
+        "open your invitation link again",
+      );
+      expect(JSON.stringify(sent)).toContain(NAME);
+      expect(JSON.stringify(sent)).not.toMatch(/password|sweep-invite-token/i);
+      await measured(page, "invite join, check your email");
     });
   });
 }

@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { appUrl } from "@/lib/app-origin";
@@ -160,7 +161,11 @@ async function moveToDlq(
     payload,
   });
   if (error) {
-    console.error("Failed to move message to DLQ", { queue, msg_id: msg.msg_id, reason, error });
+    console.error("Failed to move message to DLQ", {
+      queue,
+      msg_id: msg.msg_id,
+      code: errorTag(error),
+    });
   }
 }
 
@@ -249,7 +254,7 @@ export const Route = createFileRoute("/email/queue/process")({
             campaignsFed = (await feedCampaignLane(room)).queued;
           }
         } catch (e) {
-          console.error("Failed to top up the campaign lane", { error: String(e) });
+          console.error("Failed to top up the campaign lane", { code: errorTag(e) });
         }
 
         let totalProcessed = 0;
@@ -264,7 +269,7 @@ export const Route = createFileRoute("/email/queue/process")({
           });
 
           if (readError) {
-            console.error("Failed to read email batch", { queue, error: readError });
+            console.error("Failed to read email batch", { queue, code: errorTag(readError) });
             continue;
           }
 
@@ -293,7 +298,7 @@ export const Route = createFileRoute("/email/queue/process")({
             if (failedRowsError) {
               console.error("Failed to load failed-attempt counters", {
                 queue,
-                error: failedRowsError,
+                code: errorTag(failedRowsError),
               });
             } else {
               for (const row of failedRows ?? []) {
@@ -371,7 +376,7 @@ export const Route = createFileRoute("/email/queue/process")({
                   console.error("Failed to delete duplicate message from queue", {
                     queue,
                     msg_id: msg.msg_id,
-                    error: dupDelError,
+                    code: errorTag(dupDelError),
                   });
                 }
                 continue;
@@ -403,7 +408,7 @@ export const Route = createFileRoute("/email/queue/process")({
                 if (stampError) {
                   console.error("Failed to stamp invoice sent_at", {
                     invoice_id: sentInvoiceId,
-                    error: stampError,
+                    code: errorTag(stampError),
                   });
                 }
               }
@@ -417,7 +422,7 @@ export const Route = createFileRoute("/email/queue/process")({
                 console.error("Failed to delete sent message from queue", {
                   queue,
                   msg_id: msg.msg_id,
-                  error: delError,
+                  code: errorTag(delError),
                 });
               }
               totalProcessed++;
@@ -429,8 +434,9 @@ export const Route = createFileRoute("/email/queue/process")({
                 msg_id: msg.msg_id,
                 read_ct: msg.read_ct,
                 failed_attempts: failedAttempts,
+                // Not the provider's text, which can quote the recipient.
+                // It is kept on the email_send_log row.
                 status,
-                error: errorMsg,
               });
 
               if (isRateLimited(error)) {

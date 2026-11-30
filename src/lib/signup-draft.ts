@@ -17,8 +17,7 @@
 //
 // This tab's sessionStorage, the same place lib/signup-email.ts hands the
 // address over in (#651): per tab, gone when the tab closes, never in a URL.
-// NEVER the password. A restored form asks for it once more, and the message
-// says why.
+// There is no password to keep: sign-up takes none.
 
 export const SIGNUP_DRAFT_KEY = "hs:signup-draft";
 
@@ -26,7 +25,7 @@ export const SIGNUP_DRAFT_KEY = "hs:signup-draft";
 export const SIGNUP_DRAFT_TTL_MS = 30 * 60_000;
 
 export const SIGNUP_INTERRUPTED_MESSAGE =
-  "Creating your workspace was interrupted before it finished. Your details are still here: enter your password and press Create my workspace again. Then check your email: if the first try got through, we'll send a link to set your password.";
+  "Creating your workspace was interrupted before it finished. Your details are still here: press Create my workspace again, then check your email for a link to set your password.";
 
 export type SignupDraft = {
   step: number;

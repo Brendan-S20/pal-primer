@@ -1,3 +1,5 @@
+import { errorTag } from "@/lib/error-tag";
+
 /**
  * Whether an account with no business is a signup that has not finished, or a
  * person who used to belong to one.
@@ -45,8 +47,8 @@ export async function clearSignupMarker(admin: any, userId: string): Promise<voi
     const { error } = await admin.auth.admin.updateUserById(userId, {
       app_metadata: { [SIGNUP_ORG_PENDING]: false },
     });
-    if (error) console.error("clearing the signup marker failed", error.message);
+    if (error) console.error("clearing the signup marker failed", errorTag(error));
   } catch (e) {
-    console.error("clearing the signup marker failed", (e as Error).message);
+    console.error("clearing the signup marker failed", errorTag(e));
   }
 }
