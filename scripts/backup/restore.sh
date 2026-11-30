@@ -96,6 +96,11 @@ if [ "$code" -ne 0 ]; then
       if [[ "$(basename "$file")" == data.sql ]]; then
         table="$(awk -v L="$n" 'NR > L { exit } /^COPY "/ { t = $2 } /^\\\.$/ { t = "" } END { print t }' "$dir/data.sql")"
         echo "  data.sql line $n${table:+ (in the COPY block for $table)}: $(printf '%s' "$msg" | mask)"
+        if [[ "$table" == '"auth".'* && "$msg" == *"does not exist"* ]]; then
+          echo "  The target's auth schema is older than the one this backup came from. The"
+          echo "  backup is not shown to be bad: restore into a newer auth (for the drill,"
+          echo "  set DRILL_AUTH_VERSION to the newest release of supabase/auth)."
+        fi
       else
         echo "  $(basename "$file") line $n: $msg"
       fi
