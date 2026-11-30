@@ -311,6 +311,12 @@ async function renewAndResend(
   return renew(...args);
 }
 
+/** An owner invite's code is enough to join as an owner, so the invitation is
+ *  an owner's to see and send. To anyone else it is not there, as in the
+ *  database (20261130150000). */
+const hiddenFrom = (callerRole: string | null | undefined, inviteRole: unknown) =>
+  inviteRole === "owner" && callerRole !== "owner";
+
 type TeamMember = { email: string | null; role: string | null; active: boolean | null };
 
 /** The people already on this team, by email, for the R2-32 refusal: the same
@@ -367,7 +373,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       callerIsOwner: callerRole === "owner",
       members: await teamMembers(context.supabase, orgId),
       // Compared without case: an older row may have been stored as typed.
-      pending: (pendingRows ?? []) as any[],
+      pending: ((pendingRows ?? []) as any[]).filter((i) => !hiddenFrom(callerRole, i.role)),
       replace: data.replace === true,
     });
     if (decision.kind === "refuse") throw new Error(decision.message);
@@ -469,7 +475,11 @@ export const resendOrgInvite = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { requirePermission } = await import("@/lib/authz.server");
-    const { orgId } = await requirePermission(context.supabase, context.userId, "manage_users");
+    const { orgId, role: callerRole } = await requirePermission(
+      context.supabase,
+      context.userId,
+      "manage_users",
+    );
     const { data: invite, error } = await (context.supabase as any)
       .from("org_invites")
       .select("email, role, status, token, expires_at")
@@ -477,7 +487,8 @@ export const resendOrgInvite = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!invite) throw new Error("Invite not found");
+    // Before anything else: a resend answers with the link.
+    if (!invite || hiddenFrom(callerRole, invite.role)) throw new Error("Invite not found");
     if (invite.status !== "pending") throw new Error("Only pending invites can be resent");
     await requireDemoInviteAddress(context.supabase, orgId, invite.email as string);
     const r = await renewAndResend(context.supabase, orgId, { ...invite, id: data.id });
@@ -488,7 +499,11 @@ export const listOrgInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { requirePermission } = await import("@/lib/authz.server");
-    const { orgId } = await requirePermission(context.supabase, context.userId, "manage_users");
+    const { orgId, role: callerRole } = await requirePermission(
+      context.supabase,
+      context.userId,
+      "manage_users",
+    );
     const { data, error } = await (context.supabase as any)
       .from("org_invites")
       // Every column: naming invitee_name would fail until its migration has
@@ -501,17 +516,19 @@ export const listOrgInvites = createServerFn({ method: "GET" })
     // The token leaves the server only as a link, and only while it can still
     // be used.
     const invites = await Promise.all(
-      (data ?? []).map(async (inv: any) => ({
-        id: inv.id,
-        email: inv.email,
-        role: inv.role,
-        status: inv.status,
-        created_at: inv.created_at,
-        expires_at: inv.expires_at,
-        accepted_at: inv.accepted_at,
-        invitee_name: (inv.invitee_name ?? null) as string | null,
-        link: inv.status === "pending" && inv.token ? await inviteLink(inv.token) : null,
-      })),
+      ((data ?? []) as any[])
+        .filter((inv) => !hiddenFrom(callerRole, inv.role))
+        .map(async (inv: any) => ({
+          id: inv.id,
+          email: inv.email,
+          role: inv.role,
+          status: inv.status,
+          created_at: inv.created_at,
+          expires_at: inv.expires_at,
+          accepted_at: inv.accepted_at,
+          invitee_name: (inv.invitee_name ?? null) as string | null,
+          link: inv.status === "pending" && inv.token ? await inviteLink(inv.token) : null,
+        })),
     );
     return { invites };
   });
