@@ -218,13 +218,14 @@ describe("the token survives every page between the email and the join", () => {
 
   it("the new-business path tries the invitation before it builds anything", () => {
     // The new-business sequence moved to src/lib/finish-signup.ts
-    // (2026-11-09); Get started hands it acceptPendingInvite(null).
+    // (2026-11-09); Get started hands it acceptPendingInvite() with the
+    // remembered token.
     const gs = read("src/routes/get-started.tsx");
     const page = gs.slice(
       gs.indexOf("function NewBusinessPage"),
       gs.indexOf("function JoinTeamPage"),
     );
-    expect(page).toMatch(/acceptPendingInvite: \(\) => acceptPendingInvite\(null\)/);
+    expect(page).toMatch(/acceptPendingInvite: \(\) => acceptPendingInvite\(\)/);
     const body = read("src/lib/finish-signup.ts");
     const accept = body.indexOf("deps.acceptPendingInvite()");
     const boot = body.indexOf("deps.bootstrapOrganization({");

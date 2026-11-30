@@ -37,7 +37,17 @@ vi.mock("@tanstack/react-start", () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { auth: { admin: { createUser: (a: any) => state.createUser!(a) } } },
+  supabaseAdmin: {
+    auth: { admin: { createUser: (a: any) => state.createUser!(a) } },
+    // No open invitation for the address: registerAccount looks first.
+    from: () => {
+      const q: Record<string, unknown> = {
+        then: (ok: (r: unknown) => unknown) => ok({ data: [], error: null }),
+      };
+      for (const m of ["select", "ilike", "eq", "is", "gt"]) q[m] = () => q;
+      return q;
+    },
+  },
 }));
 
 const { registerAccount } = await import("@/lib/auth-entry.functions");

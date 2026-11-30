@@ -73,9 +73,47 @@ export const checkNewPassword = createServerFn({ method: "POST" })
     return { ok: true, problem: null };
   });
 
+/** What registerAccount says to an address that has an open invitation and
+ *  arrived without that invitation's link. */
+export const INVITATION_LINK_NEEDED =
+  "This email has a pending invitation. Open the link in that invitation email to set up your account.";
+
+/**
+ * Whether a new account for `email` may be created already confirmed.
+ *
+ * registerAccount confirms the address itself. For an address with an open
+ * teammate invitation it does so only with that invitation's own link token,
+ * so the account is set up from the invitation email. Any token of an open
+ * invitation for this same address will do. Platform invitations always
+ * carry their token and are not looked at here. A lookup that fails refuses
+ * rather than guessing.
+ */
+export async function mayConfirmNewAddress(
+  admin: any,
+  email: string,
+  inviteToken: string | undefined,
+): Promise<boolean> {
+  const pattern = likeExactly(email);
+  const now = new Date().toISOString();
+  const { data, error } = await admin
+    .from("org_invites")
+    .select("token")
+    .ilike("email", pattern)
+    .eq("status", "pending")
+    .gt("expires_at", now);
+  if (error) throw new Error("Couldn't check that email. Try again.");
+  const rows: Array<{ token?: string | null }> = data ?? [];
+  const tokens = rows
+    .map((r) => r.token)
+    .filter((t): t is string => typeof t === "string" && t.length > 0);
+  if (tokens.length === 0) return true;
+  return !!inviteToken && tokens.includes(inviteToken);
+}
+
 // Frictionless signup: create the user auto-confirmed so they can sign in
 // immediately — email verification is tracked as our own to-do (and gates
-// Stripe Express) instead of blocking the front door.
+// Stripe Express) instead of blocking the front door. The one exception is an
+// address with an open invitation (mayConfirmNewAddress).
 export const registerAccount = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
@@ -89,11 +127,16 @@ export const registerAccount = createServerFn({ method: "POST" })
         displayName: z.string().trim().min(1).max(120),
         phone: z.string().trim().max(40).optional(),
         smsConsent: z.boolean().optional(),
+        // The invitation link's token, when the person came from one.
+        inviteToken: z.string().min(10).max(200).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!(await mayConfirmNewAddress(supabaseAdmin, data.email, data.inviteToken))) {
+      throw new Error(INVITATION_LINK_NEEDED);
+    }
     const { error } = await (supabaseAdmin as any).auth.admin.createUser({
       email: data.email,
       password: data.password,
