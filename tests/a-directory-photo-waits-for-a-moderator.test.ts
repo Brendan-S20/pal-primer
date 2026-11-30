@@ -139,6 +139,7 @@ describe("the migration", () => {
       "20261128120000_a-renamed-starting-service-stays-the-default.sql", // does not touch the directory view
       "20261128120100_an-invite-may-carry-a-name.sql", // does not touch the directory view
       "20261130120000_an-invitation-is-accepted-through-its-link.sql", // does not touch the directory view
+      "20261130140000_invites-are-read-signed-in-or-by-the-server.sql", // does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
       expect(read(`supabase/migrations/${f}`)).not.toMatch(/directory/i);
