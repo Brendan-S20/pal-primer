@@ -33,10 +33,13 @@ const declaration = (file: string, start: string) => {
 };
 
 describe("signed-out invitation reads go through the server", () => {
-  it("checkEmailAccount reads with the service role", () => {
+  // Since #1110 it reads no invitation at all; any read it gains goes through
+  // the service role.
+  it("checkEmailAccount reads invitations only with the service role", () => {
     const fn = declaration("src/lib/auth-entry.functions.ts", "export const checkEmailAccount");
-    expect(fn).toMatch(/\(supabaseAdmin as any\)\s*\.from\("org_invites"\)/);
-    expect(fn.match(/\.from\("org_invites"\)/g)).toHaveLength(1);
+    const reads = fn.match(/\.from\("org_invites"\)/g) ?? [];
+    const serverReads = fn.match(/\(supabaseAdmin as any\)\s*\.from\("org_invites"\)/g) ?? [];
+    expect(serverReads.length).toBe(reads.length);
   });
 
   it("lookupInviteByToken hands lookupStaffInvite the service role", () => {
