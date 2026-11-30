@@ -80,27 +80,30 @@ function OnboardingPage() {
   return (
     <>
       {dialog}
-      <div className="flex items-center gap-2">
-        {steps.map((s, i) => (
-          <div key={s.key} className="flex flex-1 items-center gap-2">
-            <div
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                i <= stepIndex
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {i < stepIndex || step === "done" ? "✓" : i + 1}
+      {/* "Pick a plan" and "Payment" are purchase steps: none in a store build. */}
+      {canBuySaas && (
+        <div className="flex items-center gap-2">
+          {steps.map((s, i) => (
+            <div key={s.key} className="flex flex-1 items-center gap-2">
+              <div
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                  i <= stepIndex
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {i < stepIndex || step === "done" ? "✓" : i + 1}
+              </div>
+              <span
+                className={`text-sm ${i === stepIndex ? "font-medium" : "text-muted-foreground"}`}
+              >
+                {s.label}
+              </span>
+              {i < steps.length - 1 && <div className="h-px flex-1 bg-border" />}
             </div>
-            <span
-              className={`text-sm ${i === stepIndex ? "font-medium" : "text-muted-foreground"}`}
-            >
-              {s.label}
-            </span>
-            {i < steps.length - 1 && <div className="h-px flex-1 bg-border" />}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {step === "welcome" && (
         <div className="rounded-xl border bg-card p-8">
@@ -108,17 +111,31 @@ function OnboardingPage() {
             Welcome to {APP_NAME}
             {billing?.orgName ? `, ${billing.orgName}` : ""}
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Choose a plan for your crew, then follow the setup guide. Plans include unlimited
-            clients and visits, billed per employee. Change or cancel anytime in
-            Settings → Plan &amp; billing.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Button onClick={() => setStep("plan")}>Pick a plan</Button>
-            <Button variant="ghost" onClick={() => navigate({ to: "/setup" })}>
-              Skip for now, start on the free trial
-            </Button>
-          </div>
+          {canBuySaas ? (
+            <>
+              <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+                Choose a plan for your crew, then follow the setup guide. Plans include unlimited
+                clients and visits, billed per employee. Change or cancel anytime in
+                Settings → Plan &amp; billing.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button onClick={() => setStep("plan")}>Pick a plan</Button>
+                <Button variant="ghost" onClick={() => navigate({ to: "/setup" })}>
+                  Skip for now, start on the free trial
+                </Button>
+              </div>
+            </>
+          ) : (
+            // A store build: the setup guide, and nothing about buying.
+            <>
+              <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+                Follow the setup guide to get your business ready.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button onClick={() => navigate({ to: "/setup" })}>Set up your business</Button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -178,7 +195,8 @@ function OnboardingPage() {
           <CheckCircle2 className="mx-auto h-10 w-10 text-primary shrink-0" />
           <h1 className="mt-3 text-xl font-semibold">You're all set</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your plan is active. Manage it anytime in Settings → Plan &amp; billing.
+            Your plan is active.
+            {canBuySaas && <> Manage it anytime in Settings → Plan &amp; billing.</>}
           </p>
           {/* Onward to the guided setup, not an empty dashboard: a plan is
               not a business until it has a price and a client. */}

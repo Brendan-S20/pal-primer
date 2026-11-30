@@ -96,7 +96,13 @@ export function textingBadgeLabel(state: ManagedTextingState | undefined): strin
  * One sentence, for a texting control that cannot send yet. Each screen adds
  * its own tail ("Until then, these messages go by email.").
  */
-export function textingNotLiveSentence(state: ManagedTextingState | undefined): string {
+export function textingNotLiveSentence(
+  state: ManagedTextingState | undefined,
+  purchaseAllowed = true,
+): string {
+  // The iOS and Android apps sell nothing of HoundStack's (app-store-billing):
+  // they say the add-on is missing, not where to get it.
+  if (state === "not_added" && !purchaseAllowed) return "Managed texting is not on this plan.";
   switch (state) {
     case "under_review":
       return `Texting your clients is ${UNDER_REVIEW_LINE.charAt(0).toLowerCase()}${UNDER_REVIEW_LINE.slice(1)}.`;
@@ -114,8 +120,12 @@ export function textingNotLiveSentence(state: ManagedTextingState | undefined): 
 }
 
 /** Where a texting control's notice sends the person who can act on it. */
-export function textingSetupLink(state: ManagedTextingState | undefined): string | null {
-  if (state === "not_added") return "/settings/billing";
+export function textingSetupLink(
+  state: ManagedTextingState | undefined,
+  purchaseAllowed = true,
+): string | null {
+  // Plan & billing is where the add-on is bought, so never from a store build.
+  if (state === "not_added") return purchaseAllowed ? "/settings/billing" : null;
   if (state === "needs_details" || state === "needs_attention") return "/settings/sms";
   return null;
 }

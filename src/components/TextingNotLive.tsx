@@ -1,6 +1,8 @@
 import { ComingSoonBadge } from "@/components/ComingSoonBadge";
 import { useTextingState } from "@/hooks/useTextingState";
 import { textingBadgeLabel, textingNotLiveSentence } from "@/lib/managed-texting";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 
 /**
  * site-r2-05: what a texting control wears while it cannot send. Managed
@@ -20,6 +22,6 @@ export function TextingStateBadge({ className = "" }: { className?: string }) {
  * these messages go by email.").
  */
 export function TextingNotLiveText({ tail }: { tail?: string }) {
-  const sentence = textingNotLiveSentence(useTextingState());
+  const sentence = textingNotLiveSentence(useTextingState(), saasPurchaseAllowed(platform()));
   return <>{tail ? `${sentence} ${tail}` : sentence}</>;
 }

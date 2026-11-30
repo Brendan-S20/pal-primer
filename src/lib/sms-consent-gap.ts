@@ -22,9 +22,12 @@ export function consentGapCopy(i: {
   texting: boolean;
   state: ManagedTextingState | undefined;
   role: AppRole | null;
+  /** False in the iOS and Android apps (app-store-billing). */
+  purchaseAllowed?: boolean;
 }): { text: string; link: { to: string; label: string } | null } {
   if (i.texting) return { text: "so reminders and notifications will not reach them.", link: null };
-  const to = textingSetupLink(i.state);
+  const purchaseAllowed = i.purchaseAllowed ?? true;
+  const to = textingSetupLink(i.state, purchaseAllowed);
   const canOpen = to !== null && canAccess(i.role, to);
   switch (i.state) {
     case "under_review":
@@ -44,7 +47,15 @@ export function consentGapCopy(i: {
             text: "so they won't get texts once you set up texting.",
             link: { to, label: "Set up texting" },
           }
-        : { text: "so they won't get texts once texting is set up for your business.", link: null };
+        : i.state === "not_added" && !purchaseAllowed
+          ? {
+              text: `so they won't get texts. ${textingNotLiveSentence(i.state, false)}`,
+              link: null,
+            }
+          : {
+              text: "so they won't get texts once texting is set up for your business.",
+              link: null,
+            };
     default:
       return { text: "so they won't get texts.", link: null };
   }

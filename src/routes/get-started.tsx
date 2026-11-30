@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -495,9 +497,12 @@ function NewBusinessPage() {
                     : "Create my workspace"}
               </Button>
             </div>
-            <p className="text-center text-xs text-muted-foreground">
-              Next: pick a plan (or start on the free trial).
-            </p>
+            {/* A store build names no purchase step (app-store-billing). */}
+            {saasPurchaseAllowed(platform()) && (
+              <p className="text-center text-xs text-muted-foreground">
+                Next: pick a plan (or start on the free trial).
+              </p>
+            )}
           </form>
         )}
       </div>
