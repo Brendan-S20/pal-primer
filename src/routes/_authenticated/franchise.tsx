@@ -50,6 +50,7 @@ import { HelpTip } from "@/components/HelpTip";
 import { PlanGate } from "@/components/PlanGate";
 import { FranchiseLinkCodes } from "@/components/FranchiseLinkCodes";
 import { ProvisionLocation, type ProvisionResult } from "@/components/ProvisionLocation";
+import { FranchiseLocationInvites } from "@/components/FranchiseLocationInvites";
 import { titleHead } from "@/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/franchise")({
@@ -280,6 +281,9 @@ function FranchisePage() {
           starting a location) and the one that needs no coordination with
           anyone. Codes are for the rarer acquisition case. */}
       <ProvisionLocation done={provisioned} onDone={setProvisioned} />
+      {/* #1105: the invitations a location's people haven't accepted yet,
+          so a lost "Email not sent" link can be copied or sent again. */}
+      <FranchiseLocationInvites />
       <FranchiseLinkCodes />
 
       <div

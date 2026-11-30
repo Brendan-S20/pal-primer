@@ -262,6 +262,11 @@ describe("the Team page says what actually happened", () => {
 
   it("offers the link to copy", () => {
     expect(page).toMatch(/Copy link/);
-    expect(fns).toMatch(/appUrl\(`\/invite\/\$\{encodeURIComponent\(token\)\}`\)/);
+    // inviteLink moved to invite-resend.server.ts (#1105), shared with the
+    // franchise side; users.functions.ts still goes through it.
+    expect(fns).toMatch(/import\("@\/lib\/invite-resend\.server"\)/);
+    expect(read("src/lib/invite-resend.server.ts")).toMatch(
+      /appUrl\(`\/invite\/\$\{encodeURIComponent\(token\)\}`\)/,
+    );
   });
 });
