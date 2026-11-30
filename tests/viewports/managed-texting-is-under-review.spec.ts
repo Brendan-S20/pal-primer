@@ -205,7 +205,7 @@ for (const width of WIDTHS) {
       await page.goto("/settings/sms", { waitUntil: "domcontentloaded" });
       const notice = page.getByTestId("texting-addon-needed");
       await expect(notice).toBeVisible({ timeout: 45_000 });
-      await expect(notice.getByText("Add Managed texting to submit")).toBeVisible();
+      await expect(notice.getByText("Managed texting is not on this plan")).toBeVisible();
       await expect(page.getByText(/per extra 500/)).toHaveCount(0);
       await expect(page.getByText(/\$10/)).toHaveCount(0);
     });
