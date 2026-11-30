@@ -23,6 +23,7 @@ import {
 
 const MY_PROFILE = {
   canEdit: true,
+  contactAvailable: true,
   orgName: "Wagging Tails Professional Pet Waste Services",
   hasLogo: true,
   zoneZips: Array.from({ length: 24 }, (_, i) => String(48201 + i)),

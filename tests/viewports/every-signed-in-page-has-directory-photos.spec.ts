@@ -107,6 +107,7 @@ const MY_PHOTOS = {
 // spec (every-signed-in-page-has-a-directory-listing) measures those parts.
 const MY_PROFILE = {
   canEdit: true,
+  contactAvailable: true,
   orgName: "QA TEST 882 Professional Pet Waste Services",
   hasLogo: false,
   zoneZips: ["48201", "48202"],

@@ -150,6 +150,7 @@ for (const { width, height } of SIZES) {
 /** A TEST business's listing, published, for Settings > Directory. */
 const QA_DIRECTORY = {
   canEdit: true,
+  contactAvailable: true,
   orgName: "QA TEST 969 Walks",
   hasLogo: false,
   zoneZips: ["48236", "48230"],
