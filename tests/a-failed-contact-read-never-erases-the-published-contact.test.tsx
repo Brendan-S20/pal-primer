@@ -195,7 +195,11 @@ afterEach(() => {
 });
 
 describe("Settings → Directory when the saved contact cannot be read", () => {
-  for (const failRead of ["contact", "profile"] as const) {
+  // #1098: a failed profile read now fails the whole load (the page shows Try
+  // again, with no fields and no Save), so only the contact read can fail into
+  // a form. A failed profile read is pinned below and in
+  // tests/a-failed-directory-read-cannot-unpublish-the-listing.test.tsx.
+  for (const failRead of ["contact"] as const) {
     it(`a failed ${failRead} read, then Save, leaves the published contact as it was`, async () => {
       const db = database();
       h.sb = db.sb;
@@ -217,6 +221,21 @@ describe("Settings → Directory when the saved contact cannot be read", () => {
       expect(host.textContent).toContain("Your public contact couldn't load.");
     });
   }
+
+  it("a failed profile read shows Try again, with no Save, and writes nothing", async () => {
+    const db = database();
+    h.sb = db.sb;
+    h.admin = db.sb;
+    db.state.failRead = "profile";
+    await open();
+    expect(host.querySelector("[data-settings-load-error]")).not.toBeNull();
+    expect(host.querySelector("#dir-public-email, #dir-public-phone")).toBeNull();
+    expect([...host.querySelectorAll("button")].map((b) => b.textContent)).not.toContain(
+      "Save, not listed",
+    );
+    expect(db.state.rpcs).toEqual([]);
+    expect(db.state.contact).toEqual(STORED);
+  });
 
   it("a later successful read fills the fields, and Save keeps them", async () => {
     const db = database();
