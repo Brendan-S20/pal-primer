@@ -91,11 +91,14 @@ jobs:
       # (Docker is on hosted runners), so its pg_dump always matches what
       # Supabase supports. `latest` because the drill's auth and storage
       # services must be at least as new as production's, which Supabase
-      # upgrades on its own schedule; a pinned old CLI would one day restore
-      # into an auth schema missing a column production has.
+      # upgrades on its own schedule. For auth even `latest` can trail, so the
+      # drill also picks that release itself (see its job below).
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+          # Looking up `latest` without a token hits GitHub's shared rate
+          # limit: on 2026-11-28 that failed the job before any dump.
+          github-token: ${{ github.token }}
 
       - name: Dump roles, schema and data
         env:
@@ -179,6 +182,20 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+          # Looking up `latest` without a token hits GitHub's shared rate
+          # limit: on 2026-11-28 that failed the job before any dump.
+          github-token: ${{ github.token }}
+
+      # data.sql loads into the auth schema this release creates, so it must be
+      # no older than production's (drill.sh says why). If the lookup fails the
+      # job fails here, rather than drilling against an older one.
+      - name: Newest released auth service
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(gh api repos/supabase/auth/releases/latest --jq .tag_name)"
+          echo "DRILL_AUTH_VERSION=$version" >> "$GITHUB_ENV"
+          echo "auth service for the drill: $version"
 
       # From THIS run, by name: the drill restores the backup that was just
       # made, which is the one it would be most expensive to find broken.

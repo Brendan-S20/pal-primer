@@ -100,7 +100,8 @@ the backup that run just made and, on a fresh GitHub-hosted machine:
 2. decrypts it with `BACKUP_PASSPHRASE`,
 3. starts a brand-new local Supabase from an **empty** directory (Postgres
    plus the auth and storage services, whose own migrations create the
-   schemas the data loads into),
+   schemas the data loads into). The auth service is the newest release of
+   `supabase/auth`, not the CLI's own pin, which can trail production,
 4. runs Supabase's documented restore in one transaction, with triggers off,
    and **switches every restored cron job off before it commits**, so the
    copy never calls production or a customer's webhook,
@@ -200,8 +201,13 @@ The same script the drill runs. It asks for the passphrase if
 (543xx and 544xx are taken on the dev machine), verifies it, and leaves it
 running:
 
+Set `DRILL_AUTH_VERSION` to the newest release on
+[supabase/auth](https://github.com/supabase/auth/releases/latest). Without it
+the CLI's own pin is used, and if that trails production the restore is
+refused on a missing `auth` column.
+
 ```bash
-KEEP_STACK=1 DRILL_PORT_PREFIX=547 \
+DRILL_AUTH_VERSION=v2.199.0 KEEP_STACK=1 DRILL_PORT_PREFIX=547 \
   scripts/backup/drill.sh ~/Downloads/houndstack-db-<timestamp>.tar.gz.gpg ~/Downloads/summary.json
 
 psql postgresql://postgres:postgres@127.0.0.1:54722/postgres
