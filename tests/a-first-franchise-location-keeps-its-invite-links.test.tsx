@@ -66,6 +66,7 @@ vi.mock("@/components/PlanGate", () => ({
 }));
 vi.mock("@/components/HelpTip", () => ({ HelpTip: () => null }));
 vi.mock("@/components/FranchiseLinkCodes", () => ({ FranchiseLinkCodes: () => null }));
+vi.mock("@/components/FranchiseLocationInvites", () => ({ FranchiseLocationInvites: () => null }));
 vi.mock("@/components/PaymentRouting", () => ({ PaymentRouting: () => null }));
 vi.mock("@/components/FranchiseAdjustmentTrail", () => ({ FranchiseAdjustmentTrail: () => null }));
 vi.mock("@/components/FranchiseSettlementStatements", () => ({

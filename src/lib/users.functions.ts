@@ -296,50 +296,19 @@ async function sendInviteEmail(
   return send(orgName, email, role, token);
 }
 
-/** The link an owner can copy and send by hand when the email does not go
- *  out, or goes to spam. Same page the email links to. */
+// inviteLink and renewAndResend moved to @/lib/invite-resend.server so the
+// franchise owner's Resend for a location's invite (#1105) uses the same one.
+// Imported lazily, like the email, so neither enters a client bundle.
 async function inviteLink(token: string): Promise<string> {
-  const { appUrl } = await import("@/lib/app-origin");
-  return appUrl(`/invite/${encodeURIComponent(token)}`);
+  const { inviteLink: link } = await import("@/lib/invite-resend.server");
+  return link(token);
 }
 
-/**
- * Renew a pending invite to a full lifetime and email its link again. Shared
- * by Resend and by Send invite for an address that already has a pending
- * invite under the same role (R2-32): that is a resend, not a new link.
- */
 async function renewAndResend(
-  supabase: any,
-  orgId: string,
-  invite: { id: string; email: string; role: string; token: string; expires_at: string | null },
-): Promise<{ emailSent: boolean; expiresAt: string; link: string }> {
-  // Renew to a full lifetime, the same 14 days a new invite gets, and never
-  // earlier than it already had: this used to set now + 7 days, so pressing
-  // Resend on a day-old invite took a week off it (gaps-r2-10).
-  const { resentInviteExpiry } = await import("@/lib/invite-copy");
-  const expiresAt = resentInviteExpiry(invite.expires_at);
-  const { error: renewError } = await supabase
-    .from("org_invites")
-    .update({ expires_at: expiresAt })
-    .eq("id", invite.id)
-    .eq("organization_id", orgId);
-  if (renewError) throw new Error(renewError.message);
-
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("name")
-    .eq("id", orgId)
-    .maybeSingle();
-  // The token matters most on THIS path: resend is what somebody presses when
-  // the first email did not arrive, and an invitee whose account already
-  // existed can only join through the link.
-  const emailSent = await sendInviteEmail(
-    (org as any)?.name ?? "HoundStack",
-    invite.email,
-    invite.role,
-    invite.token,
-  );
-  return { emailSent, expiresAt, link: await inviteLink(invite.token) };
+  ...args: Parameters<typeof import("@/lib/invite-resend.server").renewAndResend>
+) {
+  const { renewAndResend: renew } = await import("@/lib/invite-resend.server");
+  return renew(...args);
 }
 
 type TeamMember = { email: string | null; role: string | null; active: boolean | null };
