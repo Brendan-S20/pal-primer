@@ -16,7 +16,11 @@ import {
   sendEmailVerification,
 } from "@/lib/auth-entry.functions";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
-import { acceptPendingInvite, rememberInviteToken } from "@/lib/ensure-workspace";
+import {
+  acceptPendingInvite,
+  pendingInviteToken,
+  rememberInviteToken,
+} from "@/lib/ensure-workspace";
 import { humanizeRole } from "@/lib/humanize";
 import { toast } from "sonner";
 import { sendWithVerifyNotice } from "@/lib/verify-email-copy";
@@ -348,14 +352,19 @@ function NewBusinessPage() {
     setBusy(true);
     try {
       await registerAccount({
-        data: { email: email.trim(), password, displayName: displayName.trim() },
+        data: {
+          email: email.trim(),
+          password,
+          displayName: displayName.trim(),
+          inviteToken: pendingInviteToken() ?? undefined,
+        },
       });
       const { error: signInErr } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (signInErr) throw signInErr;
-      if (!(await acceptPendingInvite(null))) {
+      if (!(await acceptPendingInvite())) {
         throw new Error(
           "Your account is created, but the invitation could not be used. Open the link in the invitation email, or ask for a new one.",
         );
@@ -464,9 +473,12 @@ function NewBusinessPage() {
         { email, password, orgName, displayName, phone, smsConsent, promoCode },
         progress.current,
         {
-          registerAccount: (a) => registerAccount(a as never),
+          registerAccount: (a) =>
+            registerAccount({
+              data: { ...a.data, inviteToken: pendingInviteToken() ?? undefined },
+            } as never),
           signIn: (e, p) => supabase.auth.signInWithPassword({ email: e, password: p }),
-          acceptPendingInvite: () => acceptPendingInvite(null),
+          acceptPendingInvite: () => acceptPendingInvite(),
           bootstrapOrganization: (a) => bootstrapOrganization(a as never),
           recordSmsConsent: (a) => recordSmsConsent(a),
           // The notice about the verify link (#776) is drawn when the send
@@ -793,7 +805,12 @@ function JoinTeamPage({ token }: { token: string }) {
     setBusy(true);
     try {
       await registerAccount({
-        data: { email: email.trim(), password, displayName: displayName.trim() },
+        data: {
+          email: email.trim(),
+          password,
+          displayName: displayName.trim(),
+          inviteToken: token,
+        },
       });
       const { error: signInErr } = await supabase.auth.signInWithPassword({
         email: email.trim(),

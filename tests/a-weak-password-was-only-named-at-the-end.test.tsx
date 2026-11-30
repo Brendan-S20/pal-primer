@@ -72,6 +72,7 @@ vi.mock("@/lib/platform-onboarding.functions", () => ({
 }));
 vi.mock("@/lib/ensure-workspace", () => ({
   acceptPendingInvite: h.acceptPendingInvite,
+  pendingInviteToken: () => null,
   rememberInviteToken: () => {},
 }));
 vi.mock("@/integrations/supabase/client", () => ({
