@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   badSignature: false,
   enqueueError: null as unknown,
   queued: [] as Record<string, string>[],
+  signupProps: [] as Record<string, unknown>[],
 }));
 
 vi.mock("standardwebhooks", () => ({
@@ -23,6 +24,15 @@ vi.mock("standardwebhooks", () => ({
     }
   },
 }));
+vi.mock("@/lib/email-templates/signup", async (original) => {
+  const real = await original<typeof import("@/lib/email-templates/signup")>();
+  return {
+    SignupEmail: (props: Parameters<typeof real.SignupEmail>[0]) => {
+      h.signupProps.push(props as Record<string, unknown>);
+      return real.SignupEmail(props);
+    },
+  };
+});
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: () => ({ insert: async () => ({ error: null }) }),
@@ -34,8 +44,7 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 const { Route } = await import("@/routes/email/auth/webhook");
-const { authEmailLink, hostedVerifyUrl, withoutInvitation } =
-  await import("@/lib/auth-email-links");
+const { authEmailLink, emailDestination, hostedVerifyUrl } = await import("@/lib/auth-email-links");
 const { errorTag } = await import("@/lib/error-tag");
 
 const ADDRESS = "casey.lee@acme.test";
@@ -80,6 +89,7 @@ beforeEach(() => {
   h.badSignature = false;
   h.enqueueError = null;
   h.queued.length = 0;
+  h.signupProps.length = 0;
   lines.length = 0;
   vi.stubEnv("AUTH_HOOK_SECRET", "v1,whsec_dGVzdA==");
   vi.stubEnv("SERVICE_ROLE_KEY", "sb_secret_test");
@@ -98,6 +108,9 @@ describe("a sign-up confirmation email", () => {
     for (const secret of [HASH, CODE, INVITE, "/auth/v1/verify"]) {
       expect(whole).not.toContain(secret);
     }
+    // The template is never handed the code, whether or not it prints one.
+    expect(h.signupProps.length).toBeGreaterThan(0);
+    for (const props of h.signupProps) expect(JSON.stringify(props)).not.toContain(CODE);
   });
 });
 
@@ -120,33 +133,60 @@ describe("a set-password email", () => {
 });
 
 describe("no auth email carries an invitation somebody else chose", () => {
+  const APP = "https://app.houndstack.com";
+  const NATIVE = "consulting.thenorth.houndstack://auth-callback";
+
   it.each([
-    `https://app.houndstack.com/auth?invite=${INVITE}`,
-    `https://app.houndstack.com/get-started?x=1&invite=${INVITE}`,
-    `https://app.houndstack.com/invite/${INVITE}`,
-    `https://app.houndstack.com/Invite/${INVITE}`,
+    `${APP}/auth?invite=${INVITE}`,
+    `${APP}/get-started?x=1&invite=${INVITE}`,
+    `${APP}/invite/${INVITE}`,
+    `${APP}/Invite/${INVITE}`,
+    `${APP}//invite/${INVITE}`,
+    `${APP}///invite/${INVITE}`,
+    `${APP}/%69nvite/${INVITE}`,
+    `${APP}/invit%65/${INVITE}`,
+    `${APP}/%2Finvite/${INVITE}`,
+    `${APP}/auth/../invite/${INVITE}`,
+    `${APP}\\invite\\${INVITE}`,
+    `${APP}/auth#invite=${INVITE}`,
+    `${APP}/reset-password?next=/invite/${INVITE}`,
+    `${APP}:443/invite/${INVITE}`,
+    `https://x@app.houndstack.com/invite/${INVITE}`,
+    `https://elsewhere.test/invite/${INVITE}`,
+    `${NATIVE}?invite=${INVITE}`,
+    `${NATIVE}/../invite/${INVITE}`,
     `houndstack://auth?invite=${INVITE}`,
-  ])("%s", async (redirectTo) => {
-    expect(withoutInvitation(redirectTo)).not.toContain(INVITE);
+    `/invite/${INVITE}`,
+  ])("%s goes to /auth instead", async (redirectTo) => {
+    expect(emailDestination(redirectTo, APP, APP)).toBe(`${APP}/auth`);
     for (const type of ["magiclink", "email_change", "invite", "recovery", "signup"]) {
       const link = authEmailLink({
         supabaseUrl: "https://api.houndstack.com",
         tokenHash: HASH,
         type,
         redirectTo,
-        siteUrl: "https://app.houndstack.com",
-        appOrigin: "https://app.houndstack.com",
+        siteUrl: APP,
+        appOrigin: APP,
       });
       expect(unescaped(link)).not.toContain(INVITE);
     }
-    const { mail } = await hook("magiclink", {}, redirectTo);
-    expect(unescaped(`${mail.html}${mail.text}`)).not.toContain(INVITE);
+    for (const type of ["magiclink", "recovery"]) {
+      const { mail } = await hook(type, {}, redirectTo);
+      expect(unescaped(`${mail.html}${mail.text}`)).not.toContain(INVITE);
+    }
   });
 
-  it("a redirect with none is left exactly as it was", () => {
-    for (const url of ["https://app.houndstack.com", "not a url", "houndstack://auth?x=1"]) {
-      expect(withoutInvitation(url)).toBe(url);
-    }
+  it.each([APP, `${APP}/`, `${APP}/auth`, `${APP}/reset-password`, NATIVE])(
+    "%s is kept exactly as it was",
+    (url) => {
+      expect(emailDestination(url, APP, APP)).toBe(url);
+    },
+  );
+
+  it("keeps Supabase's site URL, and falls back to it when none was asked for", () => {
+    expect(emailDestination("http://localhost:8080", APP, "http://localhost:8080")).toBe(
+      "http://localhost:8080",
+    );
     expect(
       hostedVerifyUrl({
         supabaseUrl: "https://api.houndstack.com/",
@@ -154,7 +194,7 @@ describe("no auth email carries an invitation somebody else chose", () => {
         type: "magiclink",
         redirectTo: "",
         siteUrl: null,
-        appOrigin: "https://app.houndstack.com",
+        appOrigin: APP,
       }),
     ).toContain("redirect_to=https%3A%2F%2Fapp.houndstack.com");
   });

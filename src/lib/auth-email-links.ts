@@ -43,25 +43,30 @@ function originOf(url: string | null | undefined): string | null {
   }
 }
 
+/** The pages on the app that an auth email may send its reader to. */
+const EMAIL_DESTINATIONS = ["", "/", "/auth", "/reset-password"];
+
 /**
- * Where the link may take its reader, with any invitation removed. Whoever
- * asks the auth server for an email chooses this address, and needs no right
- * to the inbox to do it: an invitation carried here would join the reader to
- * the asker's business. An invitation is opened from its own email only.
+ * Where an auth email's link may take its reader. Whoever asks the auth server
+ * for an email chooses `redirect_to`, and needs no right to the inbox to do
+ * it, so an invitation page reached that way would join the reader to the
+ * asker's business. A path can be spelled too many ways to filter ("//invite",
+ * "/%69nvite"), so nothing is filtered: only these addresses, written exactly
+ * like this on this app or Supabase's site URL, and the iOS hand-back are kept.
+ * Anything else becomes the app's /auth.
  */
-export function withoutInvitation(url: string): string {
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    return url;
-  }
-  const path = u.pathname.toLowerCase();
-  const isInvitePage = path === "/invite" || path.startsWith("/invite/");
-  if (!u.searchParams.has("invite") && !isInvitePage) return url;
-  u.searchParams.delete("invite");
-  if (isInvitePage) u.pathname = "/auth";
-  return u.toString();
+export function emailDestination(
+  asked: string,
+  appOrigin: string,
+  siteUrl: string | null | undefined,
+): string {
+  if (asked === NATIVE_OAUTH_REDIRECT) return asked;
+  const canonical = appOrigin.replace(/\/+$/, "");
+  const origins = [canonical, originOf(siteUrl)];
+  const known = origins.some(
+    (origin) => origin && EMAIL_DESTINATIONS.some((path) => asked === `${origin}${path}`),
+  );
+  return known ? asked : `${canonical}/auth`;
 }
 
 /** Where a sign-up confirmation email goes. It carries no token: opening it
@@ -81,7 +86,7 @@ export function confirmsKeepingPassword(type: string): boolean {
 }
 
 export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
-  const back = withoutInvitation(i.redirectTo || i.siteUrl || i.appOrigin);
+  const back = emailDestination(i.redirectTo || i.siteUrl || i.appOrigin, i.appOrigin, i.siteUrl);
   return (
     `${i.supabaseUrl.replace(/\/+$/, "")}/auth/v1/verify` +
     `?token=${encodeURIComponent(i.tokenHash)}` +
@@ -101,7 +106,7 @@ export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
 export function authEmailLink(i: AuthEmailLinkInput): string {
   if (confirmsKeepingPassword(i.type)) return finishSignupUrl(i.appOrigin);
   if (i.type !== "recovery") return hostedVerifyUrl(i);
-  if (i.redirectTo && i.redirectTo.startsWith(NATIVE_OAUTH_REDIRECT)) return hostedVerifyUrl(i);
+  if (i.redirectTo === NATIVE_OAUTH_REDIRECT) return hostedVerifyUrl(i);
 
   const canonical = i.appOrigin.replace(/\/+$/, "");
   const trusted = new Set([canonical, originOf(i.siteUrl)].filter(Boolean) as string[]);
