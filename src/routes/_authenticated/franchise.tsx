@@ -49,7 +49,7 @@ import {
 import { HelpTip } from "@/components/HelpTip";
 import { PlanGate } from "@/components/PlanGate";
 import { FranchiseLinkCodes } from "@/components/FranchiseLinkCodes";
-import { ProvisionLocation } from "@/components/ProvisionLocation";
+import { ProvisionLocation, type ProvisionResult } from "@/components/ProvisionLocation";
 import { titleHead } from "@/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/franchise")({
@@ -101,6 +101,9 @@ function FranchisePage() {
 
   const [sortBy, setSortBy] = useState<SortKey>("revenue_mtd_cents");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  // Held here, not in ProvisionLocation: the first location flips isParent and
+  // the card remounts in the other layout, which wiped its result (#1103).
+  const [provisioned, setProvisioned] = useState<ProvisionResult | null>(null);
   const [drillInto, setDrillInto] = useState<FranchiseRow | null>(null);
 
   // The drill-down reads the SAME query keys the panels below already use, so
@@ -236,7 +239,7 @@ function FranchisePage() {
             there is no reason to make someone press a button first and then do
             the thing they came here to do. */}
         <div className="mt-6">
-          <ProvisionLocation />
+          <ProvisionLocation done={provisioned} onDone={setProvisioned} />
         </div>
       </>
     );
@@ -276,7 +279,7 @@ function FranchisePage() {
       {/* Opening a location comes first: it is the common case (a franchise
           starting a location) and the one that needs no coordination with
           anyone. Codes are for the rarer acquisition case. */}
-      <ProvisionLocation />
+      <ProvisionLocation done={provisioned} onDone={setProvisioned} />
       <FranchiseLinkCodes />
 
       <div

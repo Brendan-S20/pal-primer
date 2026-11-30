@@ -117,7 +117,7 @@ export const provisionFranchiseLocation = createServerFn({ method: "POST" })
  *  and the caller then reports every address as not emailed. */
 async function readInviteTokens(orgId: string): Promise<Map<string, string>> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await (supabaseAdmin as any)
+  const { data, error } = await supabaseAdmin
     .from("org_invites")
     .select("email, token")
     .eq("organization_id", orgId)

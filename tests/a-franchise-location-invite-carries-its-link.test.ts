@@ -10,11 +10,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ProvisionedInvite } from "@/lib/franchise-provision.functions";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-type CallServerFn = (args: { data: unknown }) => Promise<any>;
+type CallServerFn = (args: { data: unknown }) => Promise<{ invited: ProvisionedInvite[] }>;
 
 const TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9001122334455667788";
 const OWNER = "owner@north.test";

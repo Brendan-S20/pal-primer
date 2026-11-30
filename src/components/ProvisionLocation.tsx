@@ -49,19 +49,35 @@ import {
 
 type Row = { email: string; role: LocationMemberRole };
 
-export function ProvisionLocation() {
+/** What the screen shows once a location is open: who was invited, and the
+ *  link for anyone whose email did not go out. */
+export type ProvisionResult = { name: string; invited: ProvisionedInvite[] };
+
+// WHY THE RESULT IS HELD BY THE PAGE. Opening a franchise's FIRST location
+// makes it a franchise parent, and the franchise page then renders a
+// different layout with this card in another place. React remounts it there,
+// so a result kept in this component's own state was wiped about half a
+// second after it appeared: "Email not sent" and Copy link vanished, and the
+// new owner had no way in (#1103, Rigel's QA on d7ff9867). The page outlives
+// that switch, so it keeps the result and hands it to whichever copy is shown.
+export function ProvisionLocation({
+  done,
+  onDone,
+}: {
+  done: ProvisionResult | null;
+  onDone: (result: ProvisionResult | null) => void;
+}) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirmDialog();
   const provisionFn = useServerFn(provisionFranchiseLocation);
 
   const [name, setName] = useState("");
   const [rows, setRows] = useState<Row[]>([{ email: "", role: "owner" }]);
-  const [done, setDone] = useState<{ name: string; invited: ProvisionedInvite[] } | null>(null);
 
   const provision = useMutation({
     mutationFn: (v: { name: string; members: Row[] }) => provisionFn({ data: v }),
     onSuccess: (r) => {
-      setDone({ name: r.name, invited: r.invited });
+      onDone({ name: r.name, invited: r.invited });
       setName("");
       setRows([{ email: "", role: "owner" }]);
       // The location shows up in the rollup, the trend and the royalty-rate
@@ -177,7 +193,7 @@ export function ProvisionLocation() {
             They join from the link in their invitation and set up their own sign-in. The location
             appears in the table above once they start working.
           </p>
-          <Button variant="outline" size="sm" onClick={() => setDone(null)}>
+          <Button variant="outline" size="sm" onClick={() => onDone(null)}>
             Open another location
           </Button>
         </CardContent>
