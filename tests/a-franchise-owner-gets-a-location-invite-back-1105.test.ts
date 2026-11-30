@@ -18,6 +18,13 @@ const INV = "55555555-5555-4555-8555-555555555555";
 const INV_OTHER = "66666666-6666-4666-8666-666666666666";
 const INV_ACCEPTED = "77777777-7777-4777-8777-777777777777";
 const INV_EXPIRED = "88888888-8888-4888-8888-888888888888";
+const INV_STAFF = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const INV_NULL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const PARENT_OWNER = "parent-owner";
+const OTHER_OWNER = "other-parent-owner";
+const CHILD_OWNER = "child-owner";
+const STAFF_TOKEN = "c".repeat(48);
+const NULL_TOKEN = "d".repeat(48);
 const TOKEN = "deadbeefcafef00d0123456789abcdef0123456789abcdef";
 
 type Row = Record<string, any>;
@@ -95,7 +102,7 @@ function fakeDb(tables: Tables) {
     };
     return q;
   };
-  return { db: { from }, writes };
+  return { db: { from }, writes, tables };
 }
 
 const future = () => new Date(Date.now() + 5 * 86400_000).toISOString();
@@ -108,6 +115,11 @@ function world() {
       { id: CHILD, name: "North Austin", parent_organization_id: PARENT },
       { id: STRANGER, name: "Someone Else", parent_organization_id: OTHER_PARENT },
     ],
+    user_roles: [
+      { user_id: PARENT_OWNER, organization_id: PARENT, role: "owner" },
+      { user_id: OTHER_OWNER, organization_id: OTHER_PARENT, role: "owner" },
+      { user_id: CHILD_OWNER, organization_id: CHILD, role: "owner" },
+    ],
     org_invites: [
       {
         id: INV,
@@ -115,6 +127,7 @@ function world() {
         email: "owner@north.test",
         role: "owner",
         status: "pending",
+        invited_by: PARENT_OWNER,
         token: TOKEN,
         created_at: past(),
         expires_at: future(),
@@ -125,6 +138,7 @@ function world() {
         email: "x@else.test",
         role: "owner",
         status: "pending",
+        invited_by: OTHER_OWNER,
         token: "f".repeat(48),
         created_at: past(),
         expires_at: future(),
@@ -135,6 +149,7 @@ function world() {
         email: "done@north.test",
         role: "tech",
         status: "accepted",
+        invited_by: PARENT_OWNER,
         token: "a".repeat(48),
         created_at: past(),
         expires_at: future(),
@@ -145,9 +160,34 @@ function world() {
         email: "late@north.test",
         role: "tech",
         status: "pending",
+        invited_by: PARENT_OWNER,
         token: "b".repeat(48),
         created_at: past(),
         expires_at: past(),
+      },
+      // The location's own owner invited a tech later: not the franchise's.
+      {
+        id: INV_STAFF,
+        organization_id: CHILD,
+        email: "tech@north.test",
+        role: "tech",
+        status: "pending",
+        invited_by: CHILD_OWNER,
+        token: STAFF_TOKEN,
+        created_at: past(),
+        expires_at: future(),
+      },
+      // Nobody recorded as the sender.
+      {
+        id: INV_NULL,
+        organization_id: CHILD,
+        email: "nobody@north.test",
+        role: "tech",
+        status: "pending",
+        invited_by: null,
+        token: NULL_TOKEN,
+        created_at: past(),
+        expires_at: future(),
       },
     ],
   });
@@ -334,5 +374,64 @@ describe("resendFranchiseLocationInvite", () => {
     const { resend } = await fns();
     await expect(resend({ data: { locationId: "x", inviteId: INV } })).rejects.toThrow();
     expect(state.gate).toEqual([]);
+  });
+});
+
+describe("only the invitations the franchise sent (#1106 review)", () => {
+  it("leaves out a staff invite the location's own owner made, and one with no sender", async () => {
+    state.db = world().db;
+    const { list } = await fns();
+    const { invites } = await list();
+    const ids = invites.map((i: any) => i.id);
+    expect(ids).not.toContain(INV_STAFF);
+    expect(ids).not.toContain(INV_NULL);
+    const json = JSON.stringify(invites);
+    expect(json).not.toContain(STAFF_TOKEN);
+    expect(json).not.toContain("tech@north.test");
+  });
+
+  it("get-link refuses the child's own staff invite and a null sender, as not found", async () => {
+    state.db = world().db;
+    const { link, NOT_FOUND } = await fns();
+    await expect(link({ data: { locationId: CHILD, inviteId: INV_STAFF } })).rejects.toThrow(
+      NOT_FOUND,
+    );
+    await expect(link({ data: { locationId: CHILD, inviteId: INV_NULL } })).rejects.toThrow(
+      NOT_FOUND,
+    );
+  });
+
+  it("resend refuses them too, and sends or writes nothing", async () => {
+    const w = world();
+    state.db = w.db;
+    const { resend, NOT_FOUND } = await fns();
+    for (const inviteId of [INV_STAFF, INV_NULL]) {
+      await expect(resend({ data: { locationId: CHILD, inviteId } })).rejects.toThrow(NOT_FOUND);
+    }
+    expect(sent).toHaveLength(0);
+    expect(w.writes.updates).toHaveLength(0);
+    expect(w.writes.inserts).toHaveLength(0);
+  });
+
+  it("an invite at this location sent by another franchise's member is refused", async () => {
+    const w = world();
+    w.tables.org_invites.push({
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      organization_id: CHILD,
+      email: "odd@north.test",
+      role: "tech",
+      status: "pending",
+      invited_by: OTHER_OWNER,
+      token: "e".repeat(48),
+      created_at: past(),
+      expires_at: future(),
+    });
+    state.db = w.db;
+    const { list, link, NOT_FOUND } = await fns();
+    const { invites } = await list();
+    expect(invites.map((i: any) => i.email)).not.toContain("odd@north.test");
+    await expect(
+      link({ data: { locationId: CHILD, inviteId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" } }),
+    ).rejects.toThrow(NOT_FOUND);
   });
 });

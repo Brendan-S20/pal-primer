@@ -19,6 +19,14 @@ import { requirePermission } from "@/lib/authz.server";
 // Anything else is the same "not found", so a caller cannot tell "not yours"
 // from "missing".
 //
+// ONLY THE INVITES THE FRANCHISE SENT. A location's own owner invites their
+// staff, and a business that joined through a link code had invites of its own
+// before it did. Those are that business's, not the franchise's, and their
+// tokens must not reach the parent. provision_franchise_location writes
+// invited_by = the parent owner's auth.uid(), so an invite counts only if its
+// invited_by is a member of the caller's organization (user_roles). A null
+// invited_by, or anyone else's, is left out and reads as "not found".
+//
 // TOKENS. The list returns no token and no link. A link leaves the server only
 // from getFranchiseLocationInviteLink, for one invitation the caller may act on.
 
@@ -52,6 +60,20 @@ function isExpired(expiresAt: string | null | undefined, now = Date.now()): bool
   return !expiresAt || new Date(expiresAt).getTime() <= now;
 }
 
+/** The caller's organization's members: whose invites the franchise sent. */
+async function parentMembers(db: any, parentOrgId: string): Promise<Set<string>> {
+  const { data, error } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("organization_id", parentOrgId);
+  if (error) throw new Error(FRANCHISE_INVITE_NOT_FOUND);
+  return new Set(
+    ((data ?? []) as Array<{ user_id?: string | null }>)
+      .map((r) => r.user_id)
+      .filter((id): id is string => !!id),
+  );
+}
+
 type ScopedInvite = {
   id: string;
   email: string;
@@ -81,7 +103,7 @@ async function scopedInvite(
   }
   const { data: inv, error } = await db
     .from("org_invites")
-    .select("id, organization_id, email, role, status, token, expires_at")
+    .select("id, organization_id, email, role, status, token, expires_at, invited_by")
     .eq("id", inviteId)
     .eq("organization_id", locationId)
     .eq("status", "pending")
@@ -89,6 +111,10 @@ async function scopedInvite(
   if (error || !inv) throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   // Belt and braces: the filters above say the same thing.
   if (inv.organization_id !== locationId || inv.status !== "pending" || !inv.token) {
+    throw new Error(FRANCHISE_INVITE_NOT_FOUND);
+  }
+  // Sent by the franchise, or not ours to hand out: see the header.
+  if (!inv.invited_by || !(await parentMembers(db, parentOrgId)).has(inv.invited_by)) {
     throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   }
   return {
@@ -121,19 +147,28 @@ export const listFranchiseLocationInvites = createServerFn({ method: "GET" })
     );
     if (children.length === 0) return { invites: [] as FranchiseLocationInvite[] };
     const names = new Map(children.map((l) => [l.id, l.name ?? "Location"]));
+    const senders = await parentMembers(db, orgId);
+    if (senders.size === 0) return { invites: [] as FranchiseLocationInvite[] };
 
     const { data, error } = await db
       .from("org_invites")
       // Named columns, token NOT among them: the list never carries one.
-      .select("id, organization_id, email, role, status, created_at, expires_at")
+      .select("id, organization_id, email, role, status, created_at, expires_at, invited_by")
       .in("organization_id", [...names.keys()])
+      .in("invited_by", [...senders])
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error("Couldn't load your locations' invitations.");
     const now = Date.now();
     const invites: FranchiseLocationInvite[] = ((data ?? []) as any[])
-      .filter((r) => names.has(r.organization_id) && r.status === "pending")
+      .filter(
+        (r) =>
+          names.has(r.organization_id) &&
+          r.status === "pending" &&
+          !!r.invited_by &&
+          senders.has(r.invited_by),
+      )
       .map((r) => ({
         id: r.id,
         locationId: r.organization_id,
