@@ -12,6 +12,10 @@ DO $turn$ BEGIN PERFORM pg_advisory_lock(hashtext('houndstack.proof')); END $tur
 
 BEGIN;
 
+-- This proves the write rules alone. The later read rule (20261130150000),
+-- which also stops a non-owner revoking, has its own proof. Rolled back below.
+DROP POLICY IF EXISTS "an owner invite is read by an owner" ON public.org_invites;
+
 \i :migration
 
 -- ── Fixture ─────────────────────────────────────────────────────────────────
