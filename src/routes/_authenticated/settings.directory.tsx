@@ -122,6 +122,9 @@ function DirectorySettings() {
   const [areas, setAreas] = useState<DirectoryArea[]>([]);
   const [publicEmail, setPublicEmail] = useState("");
   const [publicPhone, setPublicPhone] = useState("");
+  // Copied in with the two fields above, so a save never pairs a newer
+  // "loaded" answer with blanks that have not been filled yet.
+  const [contactLoaded, setContactLoaded] = useState(false);
   const [bookOnline, setBookOnline] = useState(false);
   const [bookingPolicy, setBookingPolicy] = useState("");
   // Set once the effect below has copied the saved listing in. The fields
@@ -158,6 +161,7 @@ function DirectorySettings() {
     setAreas((p?.areas ?? []).map((a) => ({ name: a.name, zips: [...a.zips] })));
     setPublicEmail(p?.public_email ?? "");
     setPublicPhone(p?.public_phone ?? "");
+    setContactLoaded(data.contactAvailable === true);
     setBookOnline(!!data.booking?.enabled);
     setBookingPolicy(data.booking?.policyText ?? "");
     setSeeded(true);
@@ -197,8 +201,14 @@ function DirectorySettings() {
           })),
           published: publish,
           // #1002: blank clears the contact; a value is checked on the server too.
-          publicEmail: publicEmail.trim() || null,
-          publicPhone: publicPhone.trim() || null,
+          // Not sent when the saved contact could not be read: those blanks
+          // would erase what is published.
+          ...(contactLoaded
+            ? {
+                publicEmail: publicEmail.trim() || null,
+                publicPhone: publicPhone.trim() || null,
+              }
+            : {}),
           tagline: oneLine(tagline) || null,
           highlights: cleanHighlights(highlights),
           areas: areas.map((a) => ({ name: oneLine(a.name), zips: a.zips })),
@@ -477,6 +487,12 @@ function DirectorySettings() {
               keep showing the contact form instead. This is never your account email or phone.
             </p>
           </div>
+          {!contactLoaded ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Your public contact couldn't load. Saving won't change it. Reload the page to try
+              again.
+            </p>
+          ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="dir-public-email">Public email</Label>
@@ -489,6 +505,7 @@ function DirectorySettings() {
                 value={publicEmail}
                 onChange={(e) => setPublicEmail(e.target.value)}
                 placeholder="hello@yourbusiness.com"
+                disabled={!contactLoaded}
                 aria-invalid={!!emailProblem}
                 aria-describedby={emailProblem ? "dir-public-email-problem" : undefined}
               />
@@ -508,6 +525,7 @@ function DirectorySettings() {
                 value={publicPhone}
                 onChange={(e) => setPublicPhone(e.target.value)}
                 placeholder="(555) 123-4567"
+                disabled={!contactLoaded}
                 aria-invalid={!!phoneProblem}
                 aria-describedby={phoneProblem ? "dir-public-phone-problem" : undefined}
               />

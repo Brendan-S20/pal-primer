@@ -281,6 +281,9 @@ export type MyDirectoryProfile = {
   /** Book online on the directory (step 7): the owner's switch and policy,
    *  and the two other gates, so the page can say which one is missing. */
   booking: MyDirectoryBooking;
+  /** False when the saved public contact could not be read: the two fields
+   *  are then blank because nobody knows them, and a save must not send them. */
+  contactAvailable: boolean;
 };
 
 export type MyDirectoryBooking = {
@@ -382,6 +385,9 @@ export const getMyDirectoryProfile = createServerFn({ method: "GET" })
             ).map((l) => ({ service_id: l.service_id, price_from_cents: l.price_from_cents })),
           }
         : null,
+      // The contact reaches the form through the profile row, so losing either
+      // read leaves both fields blank.
+      contactAvailable: !contact.error && !profile.error,
       booking: {
         available: !!b,
         enabled: b?.directory_booking_enabled === true,
