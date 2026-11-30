@@ -51,6 +51,7 @@ import { formatDateTime, formatDay } from "@/lib/format";
 import { TextingEinQuestion } from "@/components/settings/TextingEinQuestion";
 import { SettingsLoadGate, SettingsOwnerOnly } from "@/components/settings/SettingsLoadGate";
 import { TextingFilingReview } from "@/components/settings/TextingFilingReview";
+import { textingTermsShort } from "@/lib/sms-segments";
 
 // Settings → Texting (#538, BUILD-3).
 //
@@ -305,7 +306,7 @@ function AddonNeeded() {
         <div className="font-medium">Add Managed texting to submit</div>
         <div className="mt-1 text-xs text-muted-foreground">
           Your own registered number is the Managed texting add-on. Add it on Plan &amp; billing,
-          then submit your details here. You can save them now.
+          then submit your details here. You can save them now. It comes with {textingTermsShort()}.
         </div>
       </div>
       <Button asChild size="sm" variant="outline">

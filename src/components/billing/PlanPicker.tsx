@@ -29,6 +29,7 @@ import {
 } from "@/lib/billing.functions";
 import { getFoundingOffer } from "@/lib/founding-offer.functions";
 import { FOUNDING_CODE, foundingBannerText } from "@/lib/founding-offer";
+import { textingTermsShort } from "@/lib/sms-segments";
 
 export type BillingInterval = "month" | "year";
 
@@ -325,6 +326,11 @@ export function PlanPicker({
           );
         })}
       </div>
+      {/* Texting is the one add-on with a usage charge, so its terms sit
+          where the plan is chosen, in the site's words (sms-segments). */}
+      <p className="text-xs text-muted-foreground" data-testid="plan-picker-texting-terms">
+        Managed texting is an add-on on every plan: {textingTermsShort()}.
+      </p>
     </div>
   );
 }

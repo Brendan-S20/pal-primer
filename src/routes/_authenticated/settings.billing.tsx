@@ -35,6 +35,8 @@ import {
 } from "@/lib/platform-addons.functions";
 import { isSetupAddon, setupIsFreeFor, SETUP_FREE_BECAUSE } from "@/lib/done-for-you-setup";
 import { addonCardState, HELD_ADDON_ON_PLAN, managedTextingCard } from "@/lib/addon-launch";
+import { MANAGED_TEXTING_SLUG } from "@/lib/managed-texting";
+import { textingTermsLine } from "@/lib/sms-segments";
 import { ComingSoonBadge } from "@/components/ComingSoonBadge";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -841,6 +843,11 @@ function PlatformAddonsSection({ planInterval }: { planInterval: BillingInterval
               {description && (
                 <p className="mt-1 flex-1 text-sm text-muted-foreground">{description}</p>
               )}
+              {a.slug === MANAGED_TEXTING_SLUG && (
+                <p className="mt-1 text-sm text-muted-foreground" data-testid="managed-texting-terms">
+                  {textingTermsLine()}
+                </p>
+              )}
                 {texting && (
                   <p className="mt-1 text-xs font-medium text-muted-foreground" data-testid="managed-texting-state">
                     {texting.line}
@@ -909,7 +916,7 @@ function PlatformAddonsSection({ planInterval }: { planInterval: BillingInterval
                         title: oneTime ? `Purchase ${a.name}?` : `Add ${a.name} to your plan?`,
                         description: oneTime
                           ? `${a.name} is a one-time ${formatUsd(a.price_cents)} charge on your next invoice.`
-                          : `${a.name} is ${rate}. The prorated amount for the rest of this billing period is charged to your card today, and it appears on every invoice after that until you remove it.`,
+                          : `${a.name} is ${rate}. ${a.slug === MANAGED_TEXTING_SLUG ? `${textingTermsLine()} ` : ""}The prorated amount for the rest of this billing period is charged to your card today, and it appears on every invoice after that until you remove it.`,
                         confirmLabel: oneTime ? "Purchase" : "Add to my plan",
                       });
                       if (ok) subscribe.mutate(a.id);
