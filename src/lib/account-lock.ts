@@ -33,7 +33,14 @@ export const ACCOUNT_LOCKED_MESSAGE = "Your account is locked. Choose a plan to 
  * #748). They cannot choose a plan, so the notice says whose move it is, in
  * one line, rather than the owner's "Choose a plan to unlock it".
  */
-export function nonOwnerLockedNotice(reason: AccountLockReason): string {
+export function nonOwnerLockedNotice(reason: AccountLockReason, purchaseAllowed = true): string {
+  // A store build names no purchase verb (app-store-billing): the same fact,
+  // without "subscribe".
+  if (!purchaseAllowed) {
+    return reason === "plan_ended"
+      ? "This account's plan has ended. The owner manages the plan."
+      : "This account's trial has ended. The owner manages the plan.";
+  }
   return reason === "plan_ended"
     ? "This account's plan has ended. Ask the owner to subscribe."
     : "This account's trial has ended. Ask the owner to subscribe.";

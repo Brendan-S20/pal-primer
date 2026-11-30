@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -296,6 +298,18 @@ function StatusCard({
 /** site-r2-05: a business without the add-on can fill in and save its
  *  details, but submitting needs Managed texting on the plan. */
 function AddonNeeded() {
+  // The iOS and Android apps sell nothing of HoundStack's (app-store-billing):
+  // they say the add-on is missing, with no way toward buying it.
+  if (!saasPurchaseAllowed(platform())) {
+    return (
+      <div className="rounded-lg border bg-card p-4 text-sm" data-testid="texting-addon-needed">
+        <div className="font-medium">Managed texting is not on this plan</div>
+        <div className="mt-1 text-xs text-muted-foreground">
+          Submitting your details needs the Managed texting add-on. You can save them now.
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm"

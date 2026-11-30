@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useLocation } from "@tanstack/react-router";
 import { AlertTriangle, XCircle } from "lucide-react";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { getBillingBannerStatus } from "@/lib/billing.functions";
 import { useMyRole } from "@/hooks/useMyRole";
 import { useDismissed } from "@/lib/dismissible";
@@ -58,6 +60,10 @@ export function SuspensionBanner() {
   if (location.pathname.startsWith("/billing") || location.pathname.startsWith("/settings/billing")) return null;
 
   const isOwner = data.role === "owner";
+  // In the iOS and Android apps the owner reads the account's state, with no
+  // button and no purchase verb (app-store-billing). Non-owners already get
+  // no button.
+  const canBuySaas = saasPurchaseAllowed(platform());
 
   if (data.planStatus === "past_due") {
     return (
@@ -65,11 +71,15 @@ export function SuspensionBanner() {
         <AlertTriangle className="h-4 w-4 shrink-0 text-yellow-600" />
         <span className="min-w-0 flex-1">
           <strong>Payment failed.</strong>{" "}
-          {isOwner
-            ? "Update your card to keep your subscription active."
-            : "Ask an owner to update the card on file. Some actions may be blocked until it's resolved."}
+          {isOwner && !canBuySaas
+            ? "HoundStack plan billing is managed outside the mobile app."
+            : isOwner
+              ? "Update your card to keep your subscription active."
+              : !canBuySaas
+                ? "Some actions may be blocked until the owner resolves it."
+                : "Ask an owner to update the card on file. Some actions may be blocked until it's resolved."}
         </span>
-        {isOwner && (
+        {isOwner && canBuySaas && (
           <Link to="/settings/billing" className="inline-flex shrink-0 items-center rounded-md bg-yellow-600 px-3 py-1 text-xs touch:min-h-11 font-medium text-white hover:bg-yellow-700">
             Update payment
           </Link>
@@ -85,11 +95,15 @@ export function SuspensionBanner() {
         <XCircle className="h-4 w-4 shrink-0 text-destructive" />
         <span className="min-w-0 flex-1">
           <strong>Subscription canceled.</strong>{" "}
-          {isOwner
-            ? "Reactivate to keep using HoundStack. You can export your data for 30 days after canceling."
-            : "Ask an owner to reactivate the subscription. Some actions may be blocked until it's resolved."}
+          {isOwner && !canBuySaas
+            ? "HoundStack plan billing is managed outside the mobile app. You can export your data for 30 days after canceling."
+            : isOwner
+              ? "Reactivate to keep using HoundStack. You can export your data for 30 days after canceling."
+              : !canBuySaas
+                ? "Some actions may be blocked until the owner resolves it."
+                : "Ask an owner to reactivate the subscription. Some actions may be blocked until it's resolved."}
         </span>
-        {isOwner && (
+        {isOwner && canBuySaas && (
           <Link to="/settings/billing" className="inline-flex shrink-0 items-center rounded-md bg-destructive px-3 py-1 text-xs touch:min-h-11 font-medium text-destructive-foreground hover:opacity-90">
             Reactivate
           </Link>

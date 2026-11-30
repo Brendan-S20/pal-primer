@@ -10,6 +10,8 @@ import { useMyRole } from "@/hooks/useMyRole";
 import { useDismissed } from "@/lib/dismissible";
 import { nonOwnerLockedNotice } from "@/lib/account-lock";
 import { DismissButton } from "@/components/DismissButton";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 
 /**
  * What a dismissal of the trial notice is pinned to.
@@ -90,9 +92,12 @@ export function shownToRole(s: { phase: TrialState["phase"]; canManageBilling: b
 
 /** The non-owner's one line once the trial or plan has ended, the same words
  *  the lock shell uses; null while the trial is still running. */
-export function nonOwnerEndedNotice(phase: TrialState["phase"]): string | null {
-  if (phase === "expired") return nonOwnerLockedNotice("trial_ended");
-  if (phase === "lapsed") return nonOwnerLockedNotice("plan_ended");
+export function nonOwnerEndedNotice(
+  phase: TrialState["phase"],
+  purchaseAllowed = true,
+): string | null {
+  if (phase === "expired") return nonOwnerLockedNotice("trial_ended", purchaseAllowed);
+  if (phase === "lapsed") return nonOwnerLockedNotice("plan_ended", purchaseAllowed);
   return null;
 }
 
@@ -125,10 +130,13 @@ export function TrialBanner() {
   if (dismissed) return null;
 
   const copy = TRIAL_COPY[data.phase];
+  // The iOS and Android apps sell nothing of HoundStack's (app-store-billing):
+  // the trial's facts stay, the link and the purchase verbs go.
+  const canBuySaas = saasPurchaseAllowed(platform());
   // Brendan, 2026-11-09: once the trial has ended, somebody who cannot
   // subscribe reads "This account's trial has ended. Ask the owner to
   // subscribe." and nothing else.
-  const nonOwnerLine = data.canManageBilling ? null : nonOwnerEndedNotice(data.phase);
+  const nonOwnerLine = data.canManageBilling ? null : nonOwnerEndedNotice(data.phase, canBuySaas);
   const warn = copy.tone === "warn";
 
   return (
@@ -146,7 +154,7 @@ export function TrialBanner() {
           className={`h-4 w-4 shrink-0 ${warn ? "text-amber-600" : "text-muted-foreground"}`}
         />
         <span className="font-medium">{nonOwnerLine ?? copy.headline(data)}</span>
-        {data.canManageBilling ? (
+        {!canBuySaas ? null : data.canManageBilling ? (
           <Link to="/settings/billing" className="font-medium text-primary hover:underline">
             Set up billing
           </Link>
@@ -173,7 +181,9 @@ export function TrialBanner() {
               )}
             </button>
             <div className={`w-full ${showWhy ? "" : "hidden sm:block"}`}>
-              <span className="text-muted-foreground">{copy.body}</span>
+              <span className="text-muted-foreground">
+                {canBuySaas ? copy.body : copy.storeBody}
+              </span>
               {/* There used to be a second line here, GROWTH_PAUSED_NOTE, shown
               whenever growthPausedFor() was true. That is exactly the expired
               and lapsed phases, and the body for both already says the same
