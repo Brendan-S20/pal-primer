@@ -11,7 +11,7 @@
 //
 // This file walks the whole chain with the raw shape at the start:
 //
-//   GoTrue's error object (as supabase-js hands it to createUser's caller)
+//   GoTrue's error object (as supabase-js hands it to signUp's caller)
 //     → registerAccount's handler re-throws it with the prefix
 //     → that message, and the raw one, are both recognised in the browser.
 //
@@ -26,7 +26,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   handlers: new Map<string, (a: { data: unknown }) => Promise<unknown>>(),
   validators: new Map<string, (d: unknown) => unknown>(),
-  createUser: vi.fn(),
+  signUp: vi.fn(),
   order: [] as string[],
 }));
 
@@ -62,19 +62,10 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    auth: { admin: { createUser: h.createUser } },
-    // No open invitation for the address: registerAccount looks first.
-    from: () => {
-      const q: Record<string, unknown> = {
-        then: (ok: (r: unknown) => unknown) => ok({ data: [], error: null }),
-      };
-      for (const m of ["select", "ilike", "eq", "is", "gt"]) q[m] = () => q;
-      return q;
-    },
-  },
-}));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+// The public-key client registerAccount signs the address up with.
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { signUp: h.signUp } }) }));
+vi.mock("@/lib/supabase-url", () => ({ resolveSupabaseUrl: () => "http://auth.test" }));
 
 import { registerAccount } from "@/lib/auth-entry.functions";
 import {
@@ -85,7 +76,7 @@ import {
 
 const HIBP = "Password is known to be weak and easy to guess, please choose a different one.";
 
-/** What supabase-js gives createUser's caller when GoTrue refuses a password
+/** What supabase-js gives signUp's caller when GoTrue refuses a password
  *  on its leaked-password check: an AuthWeakPasswordError built from the
  *  422 body `{"code":422,"error_code":"weak_password","msg":"…",
  *  "weak_password":{"reasons":["pwned"]}}`. */
@@ -110,34 +101,36 @@ const STRONG_ENOUGH = {
 };
 
 beforeEach(() => {
-  h.createUser.mockReset();
+  h.signUp.mockReset();
 });
 
 describe("registerAccount, given the auth server's raw weak_password refusal", () => {
   it("re-throws it with the prefix, keeping the server's own reason", async () => {
-    h.createUser.mockResolvedValueOnce({ data: { user: null }, error: goTrueWeakPassword() });
+    h.signUp.mockResolvedValueOnce({ data: { user: null }, error: goTrueWeakPassword() });
     await expect(call(STRONG_ENOUGH)).rejects.toThrow(`${PASSWORD_REJECTED_PREFIX} ${HIBP}`);
   });
 
   it("the prefixed message it throws is one the browser treats as a password refusal", async () => {
-    h.createUser.mockResolvedValueOnce({ data: { user: null }, error: goTrueWeakPassword() });
+    h.signUp.mockResolvedValueOnce({ data: { user: null }, error: goTrueWeakPassword() });
     const thrown = await call(STRONG_ENOUGH).catch((e: unknown) => e);
     expect(isPasswordRejection(thrown)).toBe(true);
   });
 
-  it("only a password refusal gets the prefix", async () => {
-    h.createUser.mockResolvedValueOnce({
+  it("only a password refusal gets the prefix, and other server text is not passed on", async () => {
+    h.signUp.mockResolvedValueOnce({
       data: { user: null },
       error: Object.assign(new Error("Database error creating new user"), { status: 500 }),
     });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const thrown = (await call(STRONG_ENOUGH).catch((e: unknown) => e)) as Error;
-    expect(thrown.message).toBe("Database error creating new user");
+    expect(thrown.message).toBe("We couldn't create the account just now. Try again.");
     expect(isPasswordRejection(thrown)).toBe(false);
+    spy.mockRestore();
   });
 
   it("the auth server is reached only for a password the shared rules pass", async () => {
     await expect(call({ ...STRONG_ENOUGH, password: "short" })).rejects.toThrow();
-    expect(h.createUser).not.toHaveBeenCalled();
+    expect(h.signUp).not.toHaveBeenCalled();
   });
 });
 

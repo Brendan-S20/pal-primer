@@ -212,7 +212,14 @@ describe("the token survives every page between the email and the join", () => {
     expect(gs).toMatch(/invite: typeof s\.invite === "string"/);
     expect(gs).toMatch(/search\.invite \? <JoinTeamPage/);
     const join = gs.slice(gs.indexOf("function JoinTeamPage"));
-    expect(join).toMatch(/acceptPendingInvite\(token\)/);
+    // No session exists yet: the token goes with the signup, comes back in the
+    // confirmation link, and the first sign-in joins with it.
+    expect(join).toMatch(/inviteToken: token/);
+    expect(read("src/lib/auth-entry.functions.ts")).toMatch(
+      /\/auth\?invite=\$\{encodeURIComponent\(data\.inviteToken\)\}/,
+    );
+    const ensure = read("src/lib/ensure-workspace.ts");
+    expect(ensure).toMatch(/if \(await acceptPendingInvite\(\)\) return false;/);
     expect(join, "the invitee path creates a business").not.toMatch(/bootstrapOrganization/);
   });
 

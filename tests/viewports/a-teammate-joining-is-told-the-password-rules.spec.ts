@@ -1,18 +1,13 @@
 /**
- * #807 follow-up (Product should-fix on #810): the two forms a teammate
+ * #807 follow-up (Product should-fix on #810): the form a teammate
  * sets a password on, in a real browser. #810 drove them in happy-dom only.
  *
  *   - The invitation link, /get-started?invite=… (JoinTeamPage). A staff
  *     invite (dispatcher, tech, manager) lands here from /invite/:token and
  *     /auth?invite=…; it is the only place a teammate chooses a password.
- *   - The pending-invite join (#651): an address typed on Get started that
- *     has an invitation waiting joins that business instead of building one.
- *     Its password was typed on the first step, so the join form has no
- *     password field until the auth server refuses that password.
  *
  * For each, at four widths with touch on below 1280:
- *   - the rules are listed under the password field before anything is typed
- *     (the pending-invite join's first step is that field);
+ *   - the rules are listed under the password field before anything is typed;
  *   - a password that breaks a rule keeps "Create account and join" (or
  *     Continue) disabled and names the rule;
  *   - the auth server's leaked-password refusal, given RAW (GoTrue's own
@@ -114,55 +109,6 @@ for (const size of WIDTHS) {
 
       await page.locator("#gs-pass").fill("a much better passphrase");
       await expect(page.locator("[data-password-server-error]")).toHaveCount(0);
-      await expect(join).toBeEnabled();
-    });
-
-    test("the pending-invite join: rules before typing, a weak password blocked, a refusal shows a password field", async ({
-      page,
-    }) => {
-      await installStubBackend(page.context(), {
-        overrides: {
-          checkEmailAccount: { exists: false, pendingInvite: true },
-          registerAccount: refuseTheLeakedPassword,
-        },
-      });
-      await page.goto("/get-started");
-      await hydrated(page, "#gs-pass");
-      await expect(page.locator("[data-password-rules]")).toContainText("At least 8 characters");
-      await page.locator("#gs-email").fill(INVITED_EMAIL);
-      await page.locator("#gs-pass").fill("short");
-      await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-      await expect(page.locator("[data-password-problem]")).toContainText("at least 8 characters");
-      await measured(page, "account step, weak password");
-
-      await page.locator("#gs-pass").fill(PASSWORD);
-      await page.getByRole("button", { name: "Continue" }).click();
-      await expect(page.getByRole("heading", { name: "You have been invited" })).toBeVisible({
-        timeout: 20_000,
-      });
-      // No password field yet: it was typed on the step before.
-      await expect(page.locator("#gs-pass-join")).toHaveCount(0);
-      await page.locator("#gs-name").fill(NAME);
-      const join = page.getByRole("button", { name: "Create account and join" });
-      await join.click();
-
-      const field = page.locator("#gs-pass-join");
-      await expect(field).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator("[data-password-server-error]")).toContainText("known to be weak");
-      await expect(field).toHaveValue(PASSWORD);
-      await expect(page.locator("#gs-name")).toHaveValue(NAME);
-      await expect(page.getByText(INVITED_EMAIL)).toBeVisible();
-      await expect(page.getByRole("heading", { name: "You have been invited" })).toBeVisible();
-      await expect(page.locator("[data-password-rules]")).toContainText("At least 8 characters");
-      await expect(join).toBeDisabled();
-      await measured(page, "pending-invite join, password refused");
-
-      // The field stays while a replacement is typed, and checks it live.
-      await field.fill("short");
-      await expect(field).toBeVisible();
-      await expect(join).toBeDisabled();
-      await expect(page.locator("[data-password-problem]")).toContainText("at least 8 characters");
-      await field.fill("a much better passphrase");
       await expect(join).toBeEnabled();
     });
   });

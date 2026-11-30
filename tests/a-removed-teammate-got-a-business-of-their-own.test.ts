@@ -145,7 +145,7 @@ describe("the signup marker is written by registerAccount and cleared by every j
   it("registerAccount writes it in app_metadata, and only when a business was named", () => {
     const src = codeOnly(read("src/lib/auth-entry.functions.ts"));
     expect(src).toMatch(
-      /app_metadata:\s*data\.orgName\s*\?\s*\{\s*\[SIGNUP_ORG_PENDING\]:\s*true\s*\}/,
+      /app_metadata:\s*\{\s*\[SIGNUP_ORG_PENDING\]:\s*data\.orgName\s*\?\s*true\s*:\s*null\s*\}/,
     );
   });
 

@@ -10,7 +10,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { bootstrapOrganization, recordSmsConsent, validateSignupCode } from "@/lib/org.functions";
 import {
-  checkEmailAccount,
   checkNewPassword,
   registerAccount,
   sendEmailVerification,
@@ -40,12 +39,8 @@ import { APP_NAME } from "@/lib/scoop";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { pageTitle } from "@/lib/page-title";
 import { deviceTimezone } from "@/lib/org-timezone";
-import {
-  EMAIL_ALREADY_REGISTERED,
-  handOffExistingAccount,
-  handOffSignupEmail,
-  takeSignupEmail,
-} from "@/lib/signup-email";
+import { handOffSignupEmail, takeSignupEmail } from "@/lib/signup-email";
+import { CheckYourEmail } from "@/components/CheckYourEmail";
 import { finishSignup, newSignupProgress, signupErrorMessage } from "@/lib/finish-signup";
 import {
   clearSignupDraft,
@@ -104,26 +99,6 @@ export { SMS_CONSENT_TEXT } from "@/components/SmsOptInFields";
 // rejected the toll-free verification for it (30475).
 const STEPS = ["Your account", "Your business", "Finish"] as const;
 
-/**
- * A taken address goes to sign-in, never to an error on a sign-up form (#765).
- *
- * "That email already has an account. Sign in instead." was true and left the
- * person on a form that could not proceed, with a password they may not know.
- * A teammate who was taken off a business and tries to start again lands here
- * first. /auth opens on the password step with the address filled in and
- * "Forgot password?" beside it. An invitation token, if there is one, is
- * already kept (rememberInviteToken) and is accepted after that sign-in.
- */
-function sendToSignIn(navigate: ReturnType<typeof useNavigate>, email: string) {
-  handOffExistingAccount(email);
-  navigate({ to: "/auth" });
-}
-
-/** True when a thrown error is registerAccount's "already has an account". */
-function isTakenEmail(err: unknown): boolean {
-  return err instanceof Error && err.message === EMAIL_ALREADY_REGISTERED;
-}
-
 function GetStartedPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -145,10 +120,9 @@ function NewBusinessPage() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // This address has a pending teammate invitation (#651). Then the page is a
-  // join: it asks for a name, never for a business, and never says
-  // "workspace". Decided on step 0, before the business step can be seen.
-  const [invited, setInvited] = useState(false);
+  // The account has been asked for: nothing more happens here until the
+  // link sent to the address is opened.
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
   const [email, setEmail] = useState("");
@@ -158,7 +132,7 @@ function NewBusinessPage() {
   const [phone, setPhone] = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
   // How far "Create my workspace" got, so a retry resumes rather than
-  // repeats (src/lib/finish-signup.ts). Above the `invited` early
+  // repeats (src/lib/finish-signup.ts). Above the `sentTo` early
   // return, so it is called on every render.
   const progress = useRef(newSignupProgress());
   // Drawn again partway through, with no password to hand (it is never kept):
@@ -263,7 +237,7 @@ function NewBusinessPage() {
   }, []);
 
   useEffect(() => {
-    if (!draftRead.current || invited) return;
+    if (!draftRead.current || sentTo) return;
     saveSignupDraft({
       step,
       email,
@@ -274,7 +248,7 @@ function NewBusinessPage() {
       promoCode,
       creating: busy && step === 2,
     });
-  }, [step, email, orgName, displayName, phone, smsConsent, promoCode, busy, invited]);
+  }, [step, email, orgName, displayName, phone, smsConsent, promoCode, busy, sentTo]);
 
   const checkPromo = async (value: string) => {
     const code = value.trim();
@@ -327,19 +301,6 @@ function NewBusinessPage() {
       return true;
     };
     try {
-      const r = await checkEmailAccount({ data: { email: email.trim() } });
-      if (r.exists) {
-        sendToSignIn(navigate, email);
-        return;
-      }
-      if (await passwordRefused()) return;
-      if (r.pendingInvite) {
-        setInvited(true);
-        return;
-      }
-    } catch {
-      // The check is a courtesy. finish() still joins a pending invitation
-      // before it would build anything.
       if (await passwordRefused()) return;
     } finally {
       setChecking(false);
@@ -347,119 +308,6 @@ function NewBusinessPage() {
     setStep(1);
   };
 
-  const join = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      await registerAccount({
-        data: {
-          email: email.trim(),
-          password,
-          displayName: displayName.trim(),
-          inviteToken: pendingInviteToken() ?? undefined,
-        },
-      });
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInErr) throw signInErr;
-      if (!(await acceptPendingInvite())) {
-        throw new Error(
-          "Your account is created, but the invitation could not be used. Open the link in the invitation email, or ask for a new one.",
-        );
-      }
-      clearSignupAttribution();
-      clearSignupDraft();
-      navigate({ to: "/auth" });
-    } catch (err) {
-      setBusy(false);
-      if (isPasswordRejection(err)) {
-        // The join form has no password field of its own (it was typed on
-        // the first step); one appears and stays while a new one is typed.
-        setAskPasswordAgain(true);
-        setPasswordRejected(passwordRejectionMessage((err as Error).message));
-        return;
-      }
-      if (isTakenEmail(err)) return sendToSignIn(navigate, email);
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
-    }
-  };
-
-  if (invited) {
-    return (
-      <PublicShell tagline="Join your team on HoundStack." className="max-w-lg">
-        <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (displayName.trim() && passwordOk && !passwordRejected) join();
-            }}
-          >
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold">You have been invited</h1>
-              <p className="text-sm text-muted-foreground">
-                <span className="break-words">{email.trim()}</span> has an invitation to join a
-                team. Add your name to finish.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="gs-name">Your name</Label>
-              <Input
-                id="gs-name"
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Jane Doe"
-                maxLength={80}
-              />
-              <p className="text-xs text-muted-foreground">
-                This is how your team and customers will see you.
-              </p>
-            </div>
-            {askPasswordAgain && (
-              <PasswordField
-                id="gs-pass-join"
-                value={password}
-                onChange={changePassword}
-                serverError={passwordRejected}
-              />
-            )}
-            {error && (
-              <p className="text-sm text-destructive">
-                {error}{" "}
-                <Link to="/auth" className="underline">
-                  Sign in instead
-                </Link>
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setInvited(false);
-                  setError(null);
-                  setPasswordRejected(null);
-                }}
-                disabled={busy}
-              >
-                Back
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={!displayName.trim() || !passwordOk || !!passwordRejected || busy}
-              >
-                {busy ? "Joining…" : "Create account and join"}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </PublicShell>
-    );
-  }
   const step1Valid = isValidOrgName(orgName) && displayName.trim().length > 0;
   // Once the account exists and this device is signed in to it, the last
   // step needs no password (#882): finishSignup does not sign in again.
@@ -477,7 +325,6 @@ function NewBusinessPage() {
             registerAccount({
               data: { ...a.data, inviteToken: pendingInviteToken() ?? undefined },
             } as never),
-          signIn: (e, p) => supabase.auth.signInWithPassword({ email: e, password: p }),
           acceptPendingInvite: () => acceptPendingInvite(),
           bootstrapOrganization: (a) => bootstrapOrganization(a as never),
           recordSmsConsent: (a) => recordSmsConsent(a),
@@ -502,7 +349,17 @@ function NewBusinessPage() {
             ),
         },
       );
-      // The kept draft (#785) is spent on both ways out, as before.
+      // The kept draft (#785) is spent on every way out.
+      if (outcome === "check-email") {
+        // The promo code and referral stay on this device for the first
+        // sign-in, which builds the workspace (lib/ensure-workspace.ts).
+        stashSignupPromoCode(promoCode.trim());
+        clearSignupDraft();
+        setPassword("");
+        setBusy(false);
+        setSentTo(email);
+        return;
+      }
       if (outcome === "joined-team") {
         clearSignupDraft();
         navigate({ to: "/auth" });
@@ -521,17 +378,23 @@ function NewBusinessPage() {
         setPasswordRejected(passwordRejectionMessage((err as Error).message));
         return;
       }
-      // Only before this page created the account: after that, a retry skips
-      // registerAccount (#795) and a taken address is not the problem.
-      if (!progress.current.registered && isTakenEmail(err)) return sendToSignIn(navigate, email);
       setError(signupErrorMessage(err, progress.current));
     }
   };
 
+  if (sentTo) {
+    return (
+      <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
+        <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
+          <CheckYourEmail email={sentTo} inviteToken={pendingInviteToken() ?? undefined} />
+        </div>
+      </PublicShell>
+    );
+  }
+
   return (
     <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
-      {/* Not on step 0: whether there is a business step at all is only
-            known once the address has been checked (#651). */}
+      {/* Not on step 0, which asks only for the sign-in details (#651). */}
       {step > 0 && (
         <div className="flex items-center gap-2">
           {STEPS.map((label, i) => (
@@ -776,6 +639,7 @@ function JoinTeamPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passwordRejected, setPasswordRejected] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   useEffect(() => {
     rememberInviteToken(token);
@@ -812,26 +676,17 @@ function JoinTeamPage({ token }: { token: string }) {
           inviteToken: token,
         },
       });
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInErr) throw signInErr;
-      const joined = await acceptPendingInvite(token);
-      if (!joined) {
-        throw new Error(
-          "Your account is created, but this invitation could not be used. Ask whoever invited you to send a new one.",
-        );
-      }
-      // /auth sees a signed-in teammate and lands them where their role works.
-      navigate({ to: "/auth" });
+      // The invitation is accepted at the first sign-in, after the address
+      // is confirmed: the link brings the token back, and this device keeps it.
+      setPassword("");
+      setBusy(false);
+      setSentTo(email);
     } catch (err) {
       setBusy(false);
       if (isPasswordRejection(err)) {
         setPasswordRejected(passwordRejectionMessage((err as Error).message));
         return;
       }
-      if (isTakenEmail(err)) return sendToSignIn(navigate, email);
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     }
   };
@@ -839,7 +694,9 @@ function JoinTeamPage({ token }: { token: string }) {
   return (
     <PublicShell tagline="Join your team on HoundStack." className="max-w-lg">
       <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
-        {q.isLoading ? (
+        {sentTo ? (
+          <CheckYourEmail email={sentTo} inviteToken={token} />
+        ) : q.isLoading ? (
           <p className="text-sm text-muted-foreground">Checking your invitation…</p>
         ) : !invite ? (
           <div className="space-y-3">

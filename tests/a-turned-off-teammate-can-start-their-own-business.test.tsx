@@ -148,11 +148,6 @@ describe("the way out on /access-off", () => {
     expect(start).toMatch(/navigate\(\{ to: "\/no-workspace"/);
     expect(src).toMatch(/onStartOwn=\{startOwn\}/);
   });
-
-  it("sign-in tells a taken address it can start its own business once in", () => {
-    const src = readFileSync(join(ROOT, "src/routes/auth.tsx"), "utf8");
-    expect(src).toContain("Once you're in, you can start your own business with it.");
-  });
 });
 
 const DB_URL =

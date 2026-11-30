@@ -112,7 +112,6 @@ const form = {
 function deps(over: Record<string, any> = {}) {
   return {
     registerAccount: vi.fn(async () => ({ ok: true })),
-    signIn: vi.fn(async () => ({ error: null })),
     acceptPendingInvite: vi.fn(async () => null),
     bootstrapOrganization: vi.fn(async () => ({ promoStored: null })),
     recordSmsConsent: vi.fn(async () => ({ ok: true })),
@@ -126,11 +125,25 @@ function deps(over: Record<string, any> = {}) {
   };
 }
 
+/** A person who is signed in and resuming: setup runs only for them. */
+const signedUp = () => ({ ...newSignupProgress(), registered: true });
+
 describe("finishSignup", () => {
+  it("a new sign-up stops at the check-your-email step, and does nothing else", async () => {
+    const d = deps();
+    const progress = newSignupProgress();
+    await expect(finishSignup(form, progress, d)).resolves.toBe("check-email");
+    expect(d.registerAccount).toHaveBeenCalledTimes(1);
+    for (const later of [d.acceptPendingInvite, d.bootstrapOrganization, d.recordSmsConsent]) {
+      expect(later).not.toHaveBeenCalled();
+    }
+    expect(progress.registered).toBe(false);
+  });
+
   it("sends the mobile number to bootstrapOrganization, consent box or not", async () => {
     for (const smsConsent of [true, false]) {
       const d = deps();
-      await finishSignup({ ...form, smsConsent }, newSignupProgress(), d);
+      await finishSignup({ ...form, smsConsent }, signedUp(), d);
       expect(d.bootstrapOrganization.mock.calls[0][0].data).toMatchObject({
         phone: "313-555-0142",
         timezone: "America/Detroit",
@@ -140,7 +153,7 @@ describe("finishSignup", () => {
 
   it("records consent only when the box was ticked", async () => {
     const d = deps();
-    await finishSignup({ ...form, smsConsent: false }, newSignupProgress(), d);
+    await finishSignup({ ...form, smsConsent: false }, signedUp(), d);
     expect(d.recordSmsConsent).not.toHaveBeenCalled();
   });
 
@@ -150,7 +163,7 @@ describe("finishSignup", () => {
         throw new Error("consent write refused");
       }),
     });
-    const progress = newSignupProgress();
+    const progress = signedUp();
     await expect(finishSignup(form, progress, d)).rejects.toThrow("consent write refused");
     expect(progress).toEqual({ registered: true, bootstrapped: true, consentSaved: false });
     expect(signupErrorMessage(new Error("consent write refused"), progress)).toMatch(
@@ -166,11 +179,11 @@ describe("finishSignup", () => {
         return { ok: true };
       }),
     });
-    const progress = newSignupProgress();
+    const progress = signedUp();
     await expect(finishSignup(form, progress, d)).rejects.toThrow();
     fail = false;
     await expect(finishSignup(form, progress, d)).resolves.toBe("workspace");
-    expect(d.registerAccount).toHaveBeenCalledTimes(1);
+    expect(d.registerAccount).not.toHaveBeenCalled();
     expect(d.bootstrapOrganization).toHaveBeenCalledTimes(1);
     expect(d.recordSmsConsent).toHaveBeenCalledTimes(2);
   });
@@ -183,16 +196,20 @@ describe("finishSignup", () => {
         return { promoStored: null };
       }),
     });
-    const progress = newSignupProgress();
+    const progress = signedUp();
     await expect(finishSignup(form, progress, d)).rejects.toThrow(/phone number was not saved/);
     fail = false;
     await finishSignup(form, progress, d);
-    expect(d.registerAccount).toHaveBeenCalledTimes(1);
+    expect(d.registerAccount).not.toHaveBeenCalled();
     expect(d.bootstrapOrganization).toHaveBeenCalledTimes(2);
   });
 
-  it("a failed sign-in is not counted as registered", async () => {
-    const d = deps({ signIn: vi.fn(async () => ({ error: new Error("bad") })) });
+  it("a failed registration is shown as it is, and nothing counts as registered", async () => {
+    const d = deps({
+      registerAccount: vi.fn(async () => {
+        throw new Error("bad");
+      }),
+    });
     const progress = newSignupProgress();
     await expect(finishSignup(form, progress, d)).rejects.toThrow("bad");
     expect(progress.registered).toBe(false);
@@ -201,7 +218,7 @@ describe("finishSignup", () => {
 
   it("a pending invitation joins the team and builds nothing", async () => {
     const d = deps({ acceptPendingInvite: vi.fn(async () => "org-x") });
-    await expect(finishSignup(form, newSignupProgress(), d)).resolves.toBe("joined-team");
+    await expect(finishSignup(form, signedUp(), d)).resolves.toBe("joined-team");
     expect(d.bootstrapOrganization).not.toHaveBeenCalled();
   });
 
@@ -212,7 +229,7 @@ describe("finishSignup", () => {
       }),
     });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(finishSignup(form, newSignupProgress(), d)).resolves.toBe("workspace");
+    await expect(finishSignup(form, signedUp(), d)).resolves.toBe("workspace");
     spy.mockRestore();
   });
 

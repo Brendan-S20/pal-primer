@@ -3,10 +3,10 @@
  * step 3 asked for the password again ("it is asked for again after the page
  * reloads"), for an account that already existed.
  *
- * "Create my workspace" registers the account and signs in before it builds
- * the business. A reload in between (the slow first submit #785 was about)
- * finds a session already stored on this device, and #785's restore asked
- * for the password anyway. Now the session is read back first
+ * A device can hold a draft and a session for the same address: the link in
+ * the confirmation email was opened here, or the person signed in on another
+ * tab. #785's restore asked for the password anyway. Now the session is read
+ * back first
  * (lib/signup-resume.ts): signed in as the draft's address, step 3 carries
  * on without a password and finishes from where it stopped.
  *
@@ -19,7 +19,7 @@
  */
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { installStubBackend } from "./fixtures/stub-backend";
-import { SWEEP_USER_EMAIL } from "./fixtures/session";
+import { installSignedInSession, SWEEP_USER_EMAIL } from "./fixtures/session";
 import { findControlsOffTheSide, findControlsUnder44px, measurePageOverflow } from "./rules";
 
 // The stub's sign-in answers with the sweep user's session, so the address
@@ -81,7 +81,7 @@ for (const size of WIDTHS) {
   test.describe(`${size.width}px`, () => {
     test.use({ viewport: size, hasTouch: size.width < 1280 });
 
-    test("a reload on step 3 after the account was made does not ask for the password", async ({
+    test("a reload on step 3 while signed in as that address does not ask for the password", async ({
       page,
       context,
     }) => {
@@ -89,8 +89,6 @@ for (const size of WIDTHS) {
       let passwordGrants = 0;
       await installStubBackend(context, {
         overrides: {
-          checkEmailAccount: { exists: false, pendingInvite: false },
-          registerAccount: { ok: true },
           bootstrapOrganization: { promoStored: null },
         },
       });
@@ -104,52 +102,60 @@ for (const size of WIDTHS) {
         }
         return route.fallback();
       });
-      // The first business build never answers: the account exists, the
-      // device is signed in, and the page is reloaded in that window.
       await context.route("**/_serverFn/**", (route) => {
-        const name = serverFnName(route);
-        calls.push(name);
-        if (name === "bootstrapOrganization" && calls.filter((c) => c === name).length === 1) {
-          return undefined;
-        }
+        calls.push(serverFnName(route));
         return route.fallback();
       });
 
       await toFinishStep(page);
-      await page.getByRole("button", { name: "Create my workspace" }).click();
-      await expect(page.getByRole("button", { name: "Creating your workspace…" })).toBeVisible();
-      await expect.poll(() => calls.includes("bootstrapOrganization")).toBe(true);
-
+      // Signed in as the draft's address while the page was on step 3.
+      await installSignedInSession(context);
       await page.reload();
 
-      await expect(
-        page.getByText(/your account is created and you are still signed in/i),
-      ).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(/is created and you are signed in/i)).toBeVisible({
+        timeout: 20_000,
+      });
       // Step 3, with no password prompt anywhere on it.
       await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
       await expect(page.locator("#gs-pass-again")).toHaveCount(0);
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await expect(page.getByText(/asked for again/i)).toHaveCount(0);
-      const go = page.getByRole("button", { name: "Try again" });
+      const go = page.getByRole("button", { name: "Finish setting up" });
       await expect(go).toBeEnabled();
       await nothingKept(page);
       await measured(page, "step 3, reloaded after the account was made");
 
       await go.click();
       await page.waitForURL(/\/onboarding/, { timeout: 20_000 });
-      // One account, one sign-in with the password: the resume used neither.
-      expect(calls.filter((c) => c === "registerAccount")).toHaveLength(1);
-      expect(passwordGrants).toBe(1);
-      expect(calls.filter((c) => c === "bootstrapOrganization")).toHaveLength(2);
+      // The resume made no account and used no password.
+      expect(calls.filter((c) => c === "registerAccount")).toHaveLength(0);
+      expect(passwordGrants).toBe(0);
+      expect(calls.filter((c) => c === "bootstrapOrganization")).toHaveLength(1);
+    });
+
+    test("a new sign-up ends on Check your email, with no password kept or asked", async ({
+      page,
+      context,
+    }) => {
+      await installStubBackend(context, {
+        overrides: { registerAccount: { ok: true, confirmEmail: true } },
+      });
+      await toFinishStep(page);
+      await page.getByRole("button", { name: "Create my workspace" }).click();
+      await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.locator("[data-check-email]")).toContainText(EMAIL);
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+      await nothingKept(page);
+      await measured(page, "check your email");
     });
 
     test("a reload on step 3 before anything was made asks once, and says why", async ({
       page,
       context,
     }) => {
-      await installStubBackend(context, {
-        overrides: { checkEmailAccount: { exists: false, pendingInvite: false } },
-      });
+      await installStubBackend(context);
       await toFinishStep(page);
       await page.reload();
 

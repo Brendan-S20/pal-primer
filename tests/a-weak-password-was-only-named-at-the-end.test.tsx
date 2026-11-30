@@ -226,7 +226,7 @@ describe("Get started, new business: the account step", () => {
     expect(problemText()).toBe("");
     expect(button(/^Continue$/).disabled).toBe(false);
     await press(/^Continue$/);
-    expect(h.checkEmailAccount).toHaveBeenCalledTimes(1);
+    expect(h.checkNewPassword).toHaveBeenCalledTimes(1);
     expect($("#gs-org")).not.toBeNull();
   });
 });
@@ -342,28 +342,15 @@ describe("Get started: the server's own password check is asked on the FIRST ste
     });
   }
 
-  it("a breached password still stops Continue when the email check itself fails", async () => {
-    h.checkEmailAccount.mockRejectedValue(new Error("offline"));
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
+  it("Continue never asks whether the address already has a login", async () => {
     mount(GetStartedPage);
     await settle();
     type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
+    type(input("gs-pass"), "correct horse");
     await press(/^Continue$/);
-    expect($("#gs-org")).toBeNull();
-    expect(serverText()).toBe(PREFIXED);
-  });
-
-  it("an address that already has an account goes to sign-in, whatever the password check says", async () => {
-    h.checkEmailAccount.mockResolvedValue({ exists: true, pendingInvite: false });
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    expect(h.navigate).toHaveBeenCalled();
-    expect(serverText()).toBe("");
+    expect(h.checkEmailAccount).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
+    expect($("#gs-org")).not.toBeNull();
   });
 });
 
@@ -409,7 +396,11 @@ describe("Get started: the auth server still refuses the password at the end", (
           displayName: "Jane Doe",
         }),
       });
-      expect(h.navigate).toHaveBeenCalledWith({ to: "/onboarding" });
+      // No session yet: the next step is the link in their inbox.
+      expect($("[data-check-email]")?.textContent).toContain("owner@acme.test");
+      expect(h.signInWithPassword).not.toHaveBeenCalled();
+      expect(h.bootstrapOrganization).not.toHaveBeenCalled();
+      expect(h.navigate).not.toHaveBeenCalled();
     });
   }
 
@@ -433,34 +424,10 @@ describe("Get started: the auth server still refuses the password at the end", (
 
   it("a refusal that is not about the password stays a form error, with no password field added", async () => {
     await throughToFinish();
-    // (A taken address is not this case: since #782 it goes to sign-in.)
     h.registerAccount.mockRejectedValueOnce(new Error("Could not create the account right now."));
     await press(/Create my workspace/);
     expect($("#gs-pass-again")).toBeNull();
     expect(host.textContent).toContain("Could not create the account right now.");
-  });
-});
-
-describe("Get started, an address with a pending invitation (#651)", () => {
-  it("a refused password shows a password field on the join form; name and email are kept", async () => {
-    h.checkEmailAccount.mockResolvedValue({ exists: false, pendingInvite: true });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "tech@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    type(input("gs-name"), "Sam Tech");
-    h.registerAccount.mockRejectedValueOnce(new Error(LEAKED));
-    await press(/Create account and join/);
-
-    expect(host.textContent).toContain("You have been invited");
-    expect(input("gs-name").value).toBe("Sam Tech");
-    expect(host.textContent).toContain("tech@acme.test");
-    expect(serverText()).toContain("known to be weak");
-    type(input("gs-pass-join"), "short");
-    expect(button(/Create account and join/).disabled).toBe(true);
-    type(input("gs-pass-join"), "a much better passphrase");
-    expect(button(/Create account and join/).disabled).toBe(false);
   });
 });
 
@@ -487,6 +454,22 @@ describe("Get started, joining from an invitation link (staff invite accept)", (
     expect(problemText()).toMatch(/at least 8 characters/i);
     type(input("gs-pass"), "correct horse");
     expect(button(/Create account and join/).disabled).toBe(false);
+  });
+
+  it("creating the account asks for the emailed link; nothing signs in or joins yet", async () => {
+    mount(GetStartedPage);
+    await settle();
+    type(input("gs-name"), "Dee Spatcher");
+    type(input("gs-pass"), "correct horse");
+    h.registerAccount.mockResolvedValueOnce({ ok: true, confirmEmail: true });
+    await press(/Create account and join/);
+    expect(h.registerAccount).toHaveBeenCalledWith({
+      data: expect.objectContaining({ email: "dispatch@acme.test", inviteToken: "tok-1" }),
+    });
+    expect($("[data-check-email]")?.textContent).toContain("dispatch@acme.test");
+    expect($('input[type="password"]')).toBeNull();
+    expect(h.signInWithPassword).not.toHaveBeenCalled();
+    expect(h.acceptPendingInvite).not.toHaveBeenCalled();
   });
 
   it("a server refusal stays on the form, beside the password, with email and name intact", async () => {

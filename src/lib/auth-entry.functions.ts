@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { appOrigin } from "@/lib/app-origin";
-import { EMAIL_ALREADY_REGISTERED } from "@/lib/signup-email";
+import { requestPasswordReset } from "@/lib/password-recovery";
 import { SIGNUP_ORG_PENDING } from "@/lib/signup-marker";
 import {
   isPasswordRejection,
@@ -15,41 +15,13 @@ function appUrl() {
   return appOrigin();
 }
 
-// Identifier-first sign-in: given an email, tell the auth screen whether to
-// show the password step (account exists) or hand off to the Get-started
-// walkthrough (new). Runs server-side with the service role — the underlying
-// RPC is not executable by anon/authenticated, so the browser can't probe it
-// except through this fn.
+// What an anonymous caller is told about an address: the same for every
+// address, with nothing looked up. It used to say whether the address had an
+// account or an open invitation. No page calls it any more. It stays,
+// answering "go to the password step", for tabs and app builds loaded before.
 export const checkEmailAccount = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ email: z.string().trim().email().max(255) }).parse(d))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: exists, error } = await (supabaseAdmin as any).rpc("email_has_account", {
-      _email: data.email,
-    });
-    if (error) throw new Error("Couldn't check that email. Try again.");
-    if (exists) return { exists: true, pendingInvite: false };
-
-    // A new address with a pending teammate invitation joins that business;
-    // Get started must not ask it for a business name (#651). A yes/no only:
-    // which business invited it is not said to an anonymous caller.
-    const { data: invites, error: invErr } = await (supabaseAdmin as any)
-      .from("org_invites")
-      .select("id")
-      .ilike("email", likeExactly(data.email))
-      .eq("status", "pending")
-      .gt("expires_at", new Date().toISOString())
-      .limit(1);
-    // A failed lookup is "no", and Get started's own accept after sign-up is
-    // still the backstop that joins rather than builds.
-    return { exists: false, pendingInvite: !invErr && (invites?.length ?? 0) > 0 };
-  });
-
-/** An ILIKE pattern that matches `value` and nothing else: `_` is common in
- *  email addresses and is a wildcard to LIKE. */
-export function likeExactly(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
+  .handler(async () => ({ exists: true, pendingInvite: false }));
 
 // The password half of Get started's first step (#807). The shared rules are
 // checked in the browser as the person types; this adds the one rule only a
@@ -73,47 +45,135 @@ export const checkNewPassword = createServerFn({ method: "POST" })
     return { ok: true, problem: null };
   });
 
-/** What registerAccount says to an address that has an open invitation and
- *  arrived without that invitation's link. */
-export const INVITATION_LINK_NEEDED =
-  "This email has a pending invitation. Open the link in that invitation email to set up your account.";
+export const SIGNUP_FAILED = "We couldn't create the account just now. Try again.";
+export const SIGNUP_EMAIL_LIMITED =
+  "Too many sign-up emails are going out just now. Try again in a few minutes.";
+
+/** The auth server allows one email to an address per second. */
+const RESEND_GAP_MS = 1100;
+/** An account whose confirmation was sent this long after it was created was
+ *  already waiting before this request. Under the one-second gap above, which
+ *  is the soonest a second email can be sent to the same address. */
+const SAME_REQUEST_MS = 900;
+
+export type SignupDetails = {
+  email: string;
+  password: string;
+  orgName?: string;
+  displayName: string;
+  phone?: string;
+  smsConsent?: boolean;
+  inviteToken?: string;
+};
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** A password nobody is told. Mixed so any character-class rule accepts it. */
+const unknowablePassword = () => `Aa1!${crypto.randomUUID()}${crypto.randomUUID()}`.slice(0, 72);
 
 /**
- * Whether a new account for `email` may be created already confirmed.
+ * Ask the auth server for a new account that only the inbox can confirm.
  *
- * registerAccount confirms the address itself. For an address with an open
- * teammate invitation it does so only with that invitation's own link token,
- * so the account is set up from the invitation email. Any token of an open
- * invitation for this same address will do. Platform invitations always
- * carry their token and are not looked at here. A lookup that fails refuses
- * rather than guessing.
+ * Returns nothing, and says nothing different for an address that has an
+ * account, an invitation, or neither.
+ *
+ * An address that was ALREADY waiting for confirmation has two people's
+ * claims on it and no way to tell which is the owner's. Keeping the first
+ * password lets whoever signed up first get in once the owner confirms;
+ * taking the latest lets whoever signs up last do the same. So neither is
+ * kept: the password is replaced with one nobody knows, the details typed at
+ * signup are dropped, and a set-password link goes to the inbox.
+ *
+ * @param auth a client holding the public key, so the project's own "confirm
+ *   email" setting, password rules and email limits apply.
+ * @param admin the service-role client.
  */
-export async function mayConfirmNewAddress(
+export async function signUpUnconfirmed(
+  auth: any,
   admin: any,
-  email: string,
-  inviteToken: string | undefined,
-): Promise<boolean> {
-  const pattern = likeExactly(email);
-  const now = new Date().toISOString();
-  const { data, error } = await admin
-    .from("org_invites")
-    .select("token")
-    .ilike("email", pattern)
-    .eq("status", "pending")
-    .gt("expires_at", now);
-  if (error) throw new Error("Couldn't check that email. Try again.");
-  const rows: Array<{ token?: string | null }> = data ?? [];
-  const tokens = rows
-    .map((r) => r.token)
-    .filter((t): t is string => typeof t === "string" && t.length > 0);
-  if (tokens.length === 0) return true;
-  return !!inviteToken && tokens.includes(inviteToken);
+  data: SignupDetails,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<void> {
+  const emailRedirectTo = data.inviteToken
+    ? `${appUrl()}/auth?invite=${encodeURIComponent(data.inviteToken)}`
+    : `${appUrl()}/auth`;
+  const { data: result, error } = await auth.auth.signUp({
+    email: data.email,
+    password: data.password,
+    options: {
+      emailRedirectTo,
+      data: {
+        org_name: data.orgName || null,
+        display_name: data.displayName,
+        phone: data.phone || null,
+        sms_consent: data.smsConsent && data.phone ? true : null,
+      },
+    },
+  });
+  if (error) {
+    // Said only when "confirm email" is off or by older auth servers; never
+    // passed on. Nor is the one-email-per-second answer, which only an
+    // address with something already waiting can get.
+    if (/already (been )?registered/i.test(error.message)) return;
+    if (/for security purposes/i.test(error.message)) return;
+    // A password the shared rules passed but the auth server still refused
+    // (its leaked-password check): shown on a password field.
+    if (isPasswordRejection(error)) throw new Error(passwordRejectionMessage(error.message));
+    if (error.status === 429) throw new Error(SIGNUP_EMAIL_LIMITED);
+    console.error("signup failed", error.code ?? error.status);
+    throw new Error(SIGNUP_FAILED);
+  }
+
+  const user = result?.user;
+  // A confirmed account comes back as a stand-in with no identities, and
+  // nothing about the real one has changed.
+  if (!user?.identities?.length) return;
+  if (user.email_confirmed_at) {
+    // The project is confirming addresses by itself. That is a production
+    // setting this code relies on being on.
+    console.error("signup: the auth server confirmed an address without an email");
+    return;
+  }
+
+  const waitingSinceBefore =
+    Date.parse(user.confirmation_sent_at ?? "") - Date.parse(user.created_at ?? "") >
+    SAME_REQUEST_MS;
+
+  // app_metadata, which the person cannot write. A business was named by the
+  // only signup this address has had: until it is built, an empty user_roles
+  // means "finish my signup" (#765).
+  const { error: updateErr } = await admin.auth.admin.updateUserById(
+    user.id,
+    waitingSinceBefore
+      ? {
+          password: unknowablePassword(),
+          user_metadata: { org_name: null, display_name: null, phone: null, sms_consent: null },
+          app_metadata: { [SIGNUP_ORG_PENDING]: null },
+        }
+      : { app_metadata: { [SIGNUP_ORG_PENDING]: data.orgName ? true : null } },
+  );
+  if (updateErr) {
+    console.error("signup account update failed", updateErr.code ?? updateErr.status);
+    // The marker only saves retyping a business name. An older password left
+    // in place is not something to report as done.
+    if (waitingSinceBefore) throw new Error(SIGNUP_FAILED);
+    return;
+  }
+  if (!waitingSinceBefore) return;
+
+  // Replacing the password ends the confirmation link just sent. This one
+  // confirms the address too, once its owner sets a password.
+  await wait(RESEND_GAP_MS);
+  const sent = await requestPasswordReset(auth, data.email, `${appUrl()}/reset-password`);
+  if (!sent.ok) {
+    console.error("signup set-password email failed");
+    throw new Error(SIGNUP_FAILED);
+  }
 }
 
-// Frictionless signup: create the user auto-confirmed so they can sign in
-// immediately — email verification is tracked as our own to-do (and gates
-// Stripe Express) instead of blocking the front door. The one exception is an
-// address with an open invitation (mayConfirmNewAddress).
+// Signup. The account cannot be signed in to until somebody opens the link
+// sent to its address, so nothing here can claim an inbox the caller does not
+// hold: not with an invitation to another business, and not without one.
 export const registerAccount = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
@@ -127,42 +187,21 @@ export const registerAccount = createServerFn({ method: "POST" })
         displayName: z.string().trim().min(1).max(120),
         phone: z.string().trim().max(40).optional(),
         smsConsent: z.boolean().optional(),
-        // The invitation link's token, when the person came from one.
+        // The invitation link's token, when the person came from one. Only
+        // carried back to the app in the confirmation link.
         inviteToken: z.string().min(10).max(200).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (!(await mayConfirmNewAddress(supabaseAdmin, data.email, data.inviteToken))) {
-      throw new Error(INVITATION_LINK_NEEDED);
-    }
-    const { error } = await (supabaseAdmin as any).auth.admin.createUser({
-      email: data.email,
-      password: data.password,
-      email_confirm: true,
-      // A business was named, and is about to be built. Until it is, an empty
-      // user_roles means "finish my signup"; after, it means "I was taken off
-      // a business" (#765). app_metadata: the person cannot write it.
-      app_metadata: data.orgName ? { [SIGNUP_ORG_PENDING]: true } : undefined,
-      user_metadata: {
-        org_name: data.orgName || undefined,
-        display_name: data.displayName,
-        phone: data.phone || undefined,
-        sms_consent: data.smsConsent && data.phone ? true : undefined,
-      },
+    const { createClient } = await import("@supabase/supabase-js");
+    const { resolveSupabaseUrl } = await import("@/lib/supabase-url");
+    const publicAuth = createClient(resolveSupabaseUrl(), process.env.SUPABASE_PUBLISHABLE_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
     });
-    if (error) {
-      if (/already/i.test(error.message)) {
-        throw new Error(EMAIL_ALREADY_REGISTERED);
-      }
-      // A password the shared rules passed but the auth server still refused
-      // (its leaked-password check): marked as being about the password, so
-      // Get started shows it on a password field rather than as a dead end.
-      if (isPasswordRejection(error)) throw new Error(passwordRejectionMessage(error.message));
-      throw new Error(error.message);
-    }
-    return { ok: true };
+    await signUpUnconfirmed(publicAuth, supabaseAdmin, data);
+    return { ok: true, confirmEmail: true };
   });
 
 /**

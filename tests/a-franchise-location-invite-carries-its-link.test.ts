@@ -151,26 +151,28 @@ describe("provisionFranchiseLocation", () => {
     expect(r.invited).toEqual([{ email: OWNER, role: "owner", emailed: false, link: null }]);
   });
 
-  it("the token in that email registers the invitee", async () => {
+  it("the token in that email travels with the invitee's signup", async () => {
     state.adminDb = admin({ data: [{ email: OWNER, token: TOKEN }], error: null }).db;
     await provision();
     const token = sent[0].text.match(/\/invite\/([0-9a-f]+)/)?.[1];
     expect(token).toBe(TOKEN);
 
-    const { registerAccount, INVITATION_LINK_NEEDED } = await import("@/lib/auth-entry.functions");
-    const form = { email: OWNER, password: "Correct-Horse-Battery-9", displayName: "Dana Reyes" };
-    const reg = admin({ data: [{ token: TOKEN }], error: null });
-    state.adminDb = reg.db;
-    // Without the link: refused, as #1103 intends.
-    await expect((registerAccount as unknown as CallServerFn)({ data: form })).rejects.toThrow(
-      INVITATION_LINK_NEEDED,
+    const { signUpUnconfirmed } = await import("@/lib/auth-entry.functions");
+    const signUp = vi.fn(async (_args: { options: { emailRedirectTo: string } }) => ({
+      data: { user: { id: "u-1", identities: [] } },
+      error: null,
+    }));
+    await signUpUnconfirmed(
+      { auth: { signUp } },
+      {},
+      {
+        email: OWNER,
+        password: "Correct-Horse-Battery-9",
+        displayName: "Dana Reyes",
+        inviteToken: token,
+      },
     );
-    expect(reg.seen.created).toHaveLength(0);
-    // With the token from the email: the account is made.
-    await expect(
-      (registerAccount as unknown as CallServerFn)({ data: { ...form, inviteToken: token } }),
-    ).resolves.toEqual({ ok: true });
-    expect(reg.seen.created).toHaveLength(1);
+    expect(signUp.mock.calls[0][0].options.emailRedirectTo).toContain(`/auth?invite=${token}`);
   });
 });
 

@@ -26,7 +26,7 @@ export const SIGNUP_DRAFT_KEY = "hs:signup-draft";
 export const SIGNUP_DRAFT_TTL_MS = 30 * 60_000;
 
 export const SIGNUP_INTERRUPTED_MESSAGE =
-  "Creating your workspace was interrupted before it finished. Your details are still here: enter your password and press Create my workspace again. If it says the email already has an account, sign in instead and we'll finish setting it up.";
+  "Creating your workspace was interrupted before it finished. Your details are still here: enter your password and press Create my workspace again. Then check your email: if the first try got through, we'll send a link to set your password.";
 
 export type SignupDraft = {
   step: number;

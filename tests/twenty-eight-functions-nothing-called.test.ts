@@ -114,8 +114,10 @@ const DELETED = [
 ];
 
 describe("the baseline is empty, and empty for the right reason", () => {
-  it("carries no unwired server functions at all", () => {
-    expect(Object.keys(baseline.unwired_server_fns)).toEqual([]);
+  it("carries one unwired server function: the one older app builds still call", () => {
+    // No page calls checkEmailAccount any more, but a tab or app build loaded
+    // before still does, and cannot reach the sign-in password step without it.
+    expect(Object.keys(baseline.unwired_server_fns)).toEqual(["checkEmailAccount"]);
   });
 
   it("says so in the readme, so the next person does not refill it", () => {

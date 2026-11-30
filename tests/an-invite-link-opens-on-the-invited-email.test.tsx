@@ -77,7 +77,7 @@ afterEach(() => {
 describe("an invitation link on a browser the owner used", () => {
   it("opens on the invited email, not the owner's remembered one", async () => {
     await mount("/auth?invite=tok-1");
-    expect(container.textContent).not.toContain("Welcome back");
+    expect(container.textContent).not.toContain("Forgot password?");
     expect(container.textContent).not.toContain("owner@example.com");
     expect(emailBox()!.value).toBe("tech@invited.test");
   });
@@ -91,7 +91,7 @@ describe("an invitation link on a browser the owner used", () => {
 
   it("without an invitation still returns to the remembered password step", async () => {
     await mount("/auth");
-    expect(container.textContent).toContain("Welcome back");
+    expect(container.textContent).toContain("Forgot password?");
     expect(container.textContent).toContain("owner@example.com");
   });
 });
