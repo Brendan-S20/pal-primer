@@ -10,6 +10,8 @@ import { Lock } from "lucide-react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { PageShell } from "@/components/PageShell";
 import { nativeTopBarStyle } from "@/lib/native-build";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { TRIAL_COPY } from "@/lib/trial";
 import { nonOwnerLockedNotice, type AccountLockReason } from "@/lib/account-lock";
 
@@ -27,6 +29,8 @@ export function AccountLockedShell({
   children: ReactNode;
 }) {
   const copy = reason === "plan_ended" ? TRIAL_COPY.lapsed : TRIAL_COPY.expired;
+  // In the iOS and Android apps, no purchase verb (app-store-billing).
+  const canBuySaas = saasPurchaseAllowed(platform());
   return (
     <div className="flex min-h-screen w-full flex-col bg-background" style={style}>
       <header
@@ -46,14 +50,14 @@ export function AccountLockedShell({
           {canChoosePlan ? (
             <>
               <p className="font-medium">{copy.headline({} as never)}</p>
-              <p>{copy.body}</p>
+              <p>{canBuySaas ? copy.body : copy.storeBody}</p>
             </>
           ) : (
             // Somebody who cannot subscribe gets one line that says whose move
             // it is (Brendan, 2026-11-09). Nothing of the workspace is drawn
             // beneath it: no routes, no visits, no Take payment.
             <p className="font-medium" data-testid="non-owner-locked-notice">
-              {nonOwnerLockedNotice(reason)}
+              {nonOwnerLockedNotice(reason, canBuySaas)}
             </p>
           )}
         </div>

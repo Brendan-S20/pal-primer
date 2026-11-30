@@ -251,7 +251,14 @@ export function aiAvailableFor(state: TrialState): boolean {
 
 export const TRIAL_COPY: Record<
   Exclude<TrialPhase, "paid" | "none">,
-  { headline: (s: TrialState) => string; body: string; tone: "info" | "warn" }
+  {
+    headline: (s: TrialState) => string;
+    body: string;
+    /** The same facts for the iOS and Android apps: no purchase verb and no
+     *  destination (app-store-billing, BILLING_MANAGED_OUTSIDE_APP). */
+    storeBody: string;
+    tone: "info" | "warn";
+  }
 > = {
   lapsed: {
     // Deliberately not the `expired` copy. Someone who cancelled a paid plan
@@ -259,6 +266,8 @@ export const TRIAL_COPY: Record<
     // product has lost track of what they paid for.
     headline: () => "Your plan has ended",
     body: "Your account is locked until you choose a plan. You can export your data for 30 days after canceling.",
+    storeBody:
+      "Your account is locked. HoundStack plan billing is managed outside the mobile app. You can export your data for 30 days after canceling.",
     tone: "warn",
   },
   trialing: {
@@ -271,6 +280,8 @@ export const TRIAL_COPY: Record<
     // until 2026-10-03, when everything a trial can reach stopped using AI:
     // the receptionist is an add-on and marketing posts are not live.)
     body: "Everything is unlocked. If you don't choose a plan by the end of the trial, the account is locked until you do, and your data is kept for 30 days. Nothing is charged automatically and no card is on file.",
+    storeBody:
+      "Everything is unlocked. When the trial ends the account is locked, and your data is kept for 30 days. Nothing is charged automatically and no card is on file.",
     tone: "info",
   },
   expired: {
@@ -279,6 +290,8 @@ export const TRIAL_COPY: Record<
     // account sees. Until then it said everything kept running, which was
     // true of the growth-only pause and is not true of the lock.
     body: "Your account is locked. Choose a plan to unlock it. Your data is kept for 30 days.",
+    storeBody:
+      "Your account is locked. HoundStack plan billing is managed outside the mobile app. Your data is kept for 30 days.",
     tone: "warn",
   },
 };

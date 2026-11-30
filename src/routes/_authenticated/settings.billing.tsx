@@ -1066,6 +1066,7 @@ function NextInvoice({
 // In-app billing history (punch list #10) - no portal round-trip needed just
 // to see or download an invoice.
 function InvoiceHistory() {
+  const canBuySaas = saasPurchaseAllowed(platform());
   const listFn = useServerFn(listPlatformInvoices);
   const invoicesQ = useQuery({
     queryKey: ["platform-invoices"],
@@ -1131,7 +1132,9 @@ function InvoiceHistory() {
                   <StatusChip status={inv.status === "open" ? "open" : inv.status} />
                 </td>
                 <td className="py-2 text-right">
-                  {inv.hosted_invoice_url && (
+                  {/* Stripe's page for an unpaid invoice has a Pay button: not
+                      from a store build (app-store-billing). The PDF stays. */}
+                  {inv.hosted_invoice_url && (canBuySaas || inv.status === "paid") && (
                     <a
                       href={inv.hosted_invoice_url}
                       target="_blank"

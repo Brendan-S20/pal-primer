@@ -7,6 +7,8 @@ import { useMyRole } from "@/hooks/useMyRole";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { useTextingState } from "@/hooks/useTextingState";
 import { consentGapCopy } from "@/lib/sms-consent-gap";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { useDismissed } from "@/lib/dismissible";
 import { DismissButton } from "@/components/DismissButton";
 
@@ -33,7 +35,12 @@ export function SmsConsentBanner() {
   const { orgId, role } = useMyRole();
   const texting = useClientTexting();
   const state = useTextingState();
-  const gap = consentGapCopy({ texting, state, role });
+  const gap = consentGapCopy({
+    texting,
+    state,
+    role,
+    purchaseAllowed: saasPurchaseAllowed(platform()),
+  });
   const d = q.data;
   const missing = d ? d.withPhone - d.consented : 0;
   const { dismissed, dismiss } = useDismissed(
