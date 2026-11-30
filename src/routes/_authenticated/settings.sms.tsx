@@ -52,6 +52,8 @@ import { TextingEinQuestion } from "@/components/settings/TextingEinQuestion";
 import { SettingsLoadGate, SettingsOwnerOnly } from "@/components/settings/SettingsLoadGate";
 import { TextingFilingReview } from "@/components/settings/TextingFilingReview";
 import { textingTermsShort } from "@/lib/sms-segments";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 
 // Settings → Texting (#538, BUILD-3).
 //
@@ -306,7 +308,9 @@ function AddonNeeded() {
         <div className="font-medium">Add Managed texting to submit</div>
         <div className="mt-1 text-xs text-muted-foreground">
           Your own registered number is the Managed texting add-on. Add it on Plan &amp; billing,
-          then submit your details here. You can save them now. It comes with {textingTermsShort()}.
+          then submit your details here. You can save them now.
+          {/* A price is a purchase prompt: never in a store build (app-store-billing). */}
+          {saasPurchaseAllowed(platform()) && <> It comes with {textingTermsShort()}.</>}
         </div>
       </div>
       <Button asChild size="sm" variant="outline">

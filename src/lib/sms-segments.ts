@@ -77,9 +77,12 @@ export const DEFAULT_TEXTING_TERMS: TextingTerms = {
 };
 
 /** The texting terms in words, the way houndstack.com/pricing states them
- *  (2026-11-30), built from the same numbers the bill uses so the two cannot
- *  drift apart. Shown wherever a business chooses a plan or adds texting.
- *  The add-on's own price comes from the catalog row, not from here. */
+ *  (2026-11-30). Built from DEFAULT_TEXTING_TERMS, which matches the
+ *  managed-sms catalog row the bill reads (the 20261123160000 migration
+ *  checks the row is 1000 / 500 / 1000). The screens do NOT read the row: if
+ *  the row's terms ever change, change DEFAULT_TEXTING_TERMS with it. Shown
+ *  wherever a business chooses a plan or adds texting, web only. The
+ *  add-on's own price comes from the catalog row, not from here. */
 const n = (x: number) => x.toLocaleString("en-US");
 const usd = (cents: number) =>
   `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;

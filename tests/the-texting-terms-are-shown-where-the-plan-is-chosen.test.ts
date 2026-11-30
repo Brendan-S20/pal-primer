@@ -51,7 +51,11 @@ describe("the texting overage terms are shown where the plan is chosen", () => {
   });
 
   it("Settings → Texting names the terms where it sends you to add texting", () => {
-    expect(read("src/routes/_authenticated/settings.sms.tsx")).toMatch(/\{textingTermsShort\(\)\}/);
+    const src = read("src/routes/_authenticated/settings.sms.tsx");
+    // A price is a purchase prompt, so a store build never shows it.
+    expect(src).toMatch(
+      /saasPurchaseAllowed\(platform\(\)\) && <> It comes with \{textingTermsShort\(\)\}\.<\/>/,
+    );
   });
 
   it("showing the terms does not switch usage billing on", () => {

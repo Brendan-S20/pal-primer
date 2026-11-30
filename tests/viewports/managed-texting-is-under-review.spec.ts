@@ -181,6 +181,35 @@ for (const width of WIDTHS) {
       await dialog.getByRole("button", { name: "Cancel" }).click();
     });
 
+    test("Settings → Texting in the iOS app: no texting price", async ({ page, context }) => {
+      // The store build never shows a price it could not sell (app-store-billing).
+      // Capacitor reads this bridge to answer getPlatform() === "ios".
+      await context.addInitScript(() => {
+        const w = window as unknown as Record<string, any>;
+        w.webkit = w.webkit ?? {};
+        w.webkit.messageHandlers = w.webkit.messageHandlers ?? {};
+        w.webkit.messageHandlers.bridge = { postMessage: () => {} };
+      });
+      await installSignedInSession(context);
+      await installStubBackend(context, {
+        overrides: {
+          getTextingRegistration: {
+            ...(BASE_STUBS.getTextingRegistration as any),
+            registration: null,
+            live: false,
+            subscribed: false,
+          },
+          getClientTextingAvailability: { available: false, state: "not_added" },
+        },
+      });
+      await page.goto("/settings/sms", { waitUntil: "domcontentloaded" });
+      const notice = page.getByTestId("texting-addon-needed");
+      await expect(notice).toBeVisible({ timeout: 45_000 });
+      await expect(notice.getByText("Add Managed texting to submit")).toBeVisible();
+      await expect(page.getByText(/per extra 500/)).toHaveCount(0);
+      await expect(page.getByText(/\$10/)).toHaveCount(0);
+    });
+
     test("Messages: the header and New message say Under review", async ({ page, context }) => {
       await installSignedInSession(context);
       await installStubBackend(context, {
