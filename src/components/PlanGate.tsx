@@ -5,6 +5,8 @@ import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { getMyEntitlements } from "@/lib/entitlements.functions";
 import {
   ENTITLEMENT_LABELS,
@@ -86,7 +88,9 @@ export function UpgradeRequired({
             <>{feature} is not available on any plan yet.</>
           )}
         </p>
-        {needed && (
+        {/* The iOS and Android apps sell nothing of HoundStack's
+            (app-store-billing), so the plan facts stay and the button goes. */}
+        {needed && saasPurchaseAllowed(platform()) && (
           <Button asChild className="mt-1">
             {/* Straight to the plan picker, not a generic "contact us" — the
                   upgrade is self-serve and the customer is one click from it. */}

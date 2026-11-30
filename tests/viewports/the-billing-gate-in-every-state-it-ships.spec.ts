@@ -178,26 +178,28 @@ test("a store build cannot reach a plan picker through onboarding either", async
   await page.goto("/onboarding");
   await page.waitForLoadState("networkidle");
 
-  // REACH THE PLAN STEP. /onboarding opens on "welcome" and only renders the
-  // picker after "Pick a plan" — so a test that loads the route and asserts
-  // absence passes whether or not the gate exists. The first version of this
-  // test did exactly that, and a mutation run with the gate REMOVED still
-  // passed it. That is the failure this whole file is about, reproduced by me
-  // while writing the file about it.
-  const pick = page.getByRole("button", { name: "Pick a plan" });
-  await expect(pick, "/onboarding did not render its welcome step").toBeVisible({
-    timeout: FIRST_PAINT_MS,
-  });
-  await pick.click();
-  await page.waitForTimeout(1500);
+  // REACH THE WELCOME STEP, AND PROVE IT RENDERED. /onboarding opens on
+  // "welcome", and its "Pick a plan" button is the only way into the plan
+  // step. A test that loads the route and asserts absence passes whether or
+  // not the gate exists (the first version of this test did exactly that), so
+  // the welcome step's own store-build button must be on screen first.
+  //
+  // #1113: in a store build the welcome step no longer offers "Pick a plan" at
+  // all, so the plan step, and its picker, cannot be reached from the app.
+  await expect(
+    page.getByRole("button", { name: "Set up your business" }),
+    "/onboarding did not render its welcome step",
+  ).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(page.getByRole("button", { name: "Pick a plan" })).toHaveCount(0);
 
   const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
-
-  // Proof of render: the plan STEP is on screen, so a picker would be too if
-  // one were going to be.
-  expect(body, "the plan step did not render, so its absence proves nothing").toMatch(/plan|Plan/);
-
-  for (const word of ["Payment happens right here", "Choose plan", "Pick the plan that fits"]) {
+  for (const word of [
+    "Pick a plan",
+    "Choose a plan",
+    "Payment happens right here",
+    "Choose plan",
+    "Pick the plan that fits",
+  ]) {
     expect(body, `/onboarding still offers a purchase in a store build: "${word}"`).not.toContain(
       word,
     );

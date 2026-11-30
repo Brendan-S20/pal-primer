@@ -1,5 +1,7 @@
 import { useLaunchCopy } from "@/lib/launch-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -115,7 +117,10 @@ function Page() {
           {/* Until launch the add-on cannot be bought (addon-launch.ts), so
             this must not send anyone to Billing to buy it. */}
           <p className="text-xs text-muted-foreground">
-            {RECEPTIONIST_LAUNCHED ? (
+            {RECEPTIONIST_LAUNCHED && !saasPurchaseAllowed(platform()) ? (
+              // The apps sell nothing of HoundStack's (app-store-billing).
+              "The AI Receptionist is a plan add-on. You can draft the persona and FAQ below either way."
+            ) : RECEPTIONIST_LAUNCHED ? (
               <>
                 The AI Receptionist is a plan add-on. If it isn't on your plan yet, add it in{" "}
                 <Link to="/settings/billing" className="underline">
