@@ -171,6 +171,7 @@ describe("provisionFranchiseLocation", () => {
         displayName: "Dana Reyes",
         inviteToken: token,
       },
+      { findAccount: async () => null, isBreached: async () => false },
     );
     expect(signUp.mock.calls[0][0].options.emailRedirectTo).toContain(`/auth?invite=${token}`);
   });

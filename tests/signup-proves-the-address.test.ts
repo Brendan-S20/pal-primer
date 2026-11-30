@@ -31,9 +31,15 @@ vi.mock("@tanstack/react-start", () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-const { SIGNUP_EMAIL_LIMITED, SIGNUP_FAILED, checkEmailAccount, signUpUnconfirmed } =
-  await import("@/lib/auth-entry.functions");
-const { SIGNUP_ORG_PENDING } = await import("@/lib/signup-marker");
+const {
+  SIGNUP_EMAIL_LIMITED,
+  SIGNUP_FAILED,
+  SIGNUP_LINK_QUIET_MS,
+  checkEmailAccount,
+  signUpUnconfirmed,
+} = await import("@/lib/auth-entry.functions");
+const { SIGNUP_LINK_SENT_AT, SIGNUP_ORG_PENDING } = await import("@/lib/signup-marker");
+const { findAccountByEmail } = await import("@/lib/signup-account.server");
 
 const FORM = {
   email: "new@example.com",
@@ -82,12 +88,20 @@ function clients(
   return { auth, admin };
 }
 
-const wait = vi.fn(async () => {});
-const run = (c: ReturnType<typeof clients>, over: Record<string, unknown> = {}) =>
-  signUpUnconfirmed(c.auth, c.admin, { ...FORM, ...over }, wait);
+const NOW = Date.parse("2026-11-30T12:00:05.000Z");
+const run = (
+  c: ReturnType<typeof clients>,
+  over: Record<string, unknown> = {},
+  checks: Record<string, unknown> = {},
+) =>
+  signUpUnconfirmed(
+    c.auth,
+    c.admin,
+    { ...FORM, ...over },
+    { findAccount: async () => null, isBreached: async () => false, now: () => NOW, ...checks },
+  );
 
 beforeEach(() => {
-  wait.mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -131,36 +145,172 @@ describe("a new address", () => {
 });
 
 describe("an address with two claims on it", () => {
-  it("keeps neither password nor the typed details, and sends the inbox a set-password link", async () => {
-    const c = clients({ user: WAITING });
-    await run(c);
-    const [, change] = c.admin.auth.admin.updateUserById.mock.calls[0];
-    expect(change.password).not.toBe(FORM.password);
-    expect(change.password.length).toBeGreaterThan(40);
-    expect(change.user_metadata).toEqual({
-      org_name: null,
-      display_name: null,
-      phone: null,
-      sms_consent: null,
+  const found =
+    (app_metadata: Record<string, unknown> = {}) =>
+    async () => ({
+      id: "u-1",
+      email: FORM.email,
+      email_confirmed_at: null,
+      app_metadata,
     });
-    expect(change.app_metadata).toEqual({ [SIGNUP_ORG_PENDING]: null });
-    expect(change).not.toHaveProperty("email_confirm");
-    expect(wait).toHaveBeenCalledTimes(1);
-    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-      FORM.email,
-      expect.objectContaining({ redirectTo: expect.stringMatching(/\/reset-password$/) }),
-    );
+  const sentAgo = (ms: number) => ({ [SIGNUP_LINK_SENT_AT]: new Date(NOW - ms).toISOString() });
+
+  it.each([
+    ["found before asking", { answer: {}, checks: { findAccount: found() } }],
+    ["appearing while this signup ran", { answer: { user: WAITING }, checks: {} }],
+  ])(
+    "%s: keeps neither password nor the typed details, and sends a set-password link",
+    async (_label, { answer, checks }) => {
+      const c = clients(answer);
+      await run(c, {}, checks);
+      const [, change] = c.admin.auth.admin.updateUserById.mock.calls[0];
+      expect(change.password).not.toBe(FORM.password);
+      expect(change.password.length).toBeGreaterThan(40);
+      expect(change.user_metadata).toEqual({
+        org_name: null,
+        display_name: null,
+        phone: null,
+        sms_consent: null,
+      });
+      expect(change.app_metadata).toEqual({
+        [SIGNUP_ORG_PENDING]: null,
+        [SIGNUP_LINK_SENT_AT]: new Date(NOW).toISOString(),
+      });
+      expect(change).not.toHaveProperty("email_confirm");
+      expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledWith(
+        FORM.email,
+        expect.objectContaining({ redirectTo: expect.stringMatching(/\/reset-password$/) }),
+      );
+    },
+  );
+
+  it("a waiting address is never signed up again, so no confirmation email goes", async () => {
+    const c = clients();
+    await run(c, { inviteToken: "tok-another-business-1234" }, { findAccount: found() });
+    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+    expect(JSON.stringify(c.auth.auth.resetPasswordForEmail.mock.calls)).not.toContain("tok-");
+  });
+
+  // An auth server that makes callers wait 60 s between emails refuses a
+  // repeat 5 s later. The first caller's password and link must not survive.
+  it("the wait-before-another-email answer still replaces the first password", async () => {
+    const c = clients({
+      error: { message: "For security purposes, you can only request this after 55 seconds." },
+    });
+    const findAccount = vi.fn().mockResolvedValueOnce(null).mockImplementation(found());
+    await expect(run(c, {}, { findAccount })).resolves.toBeUndefined();
+    expect(c.admin.auth.admin.updateUserById.mock.calls[0][1].password).toBeTruthy();
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  // Two signups creating one address at the same instant: the auth server
+  // makes one account and answers the other with a server error.
+  it("a server error that left an account waiting replaces its password too", async () => {
+    const c = clients({ error: { message: "Database error saving new user", status: 500 } });
+    const findAccount = vi.fn().mockResolvedValueOnce(null).mockImplementation(found());
+    await expect(run(c, {}, { findAccount })).resolves.toBeUndefined();
+    expect(c.admin.auth.admin.updateUserById.mock.calls[0][1].password).toBeTruthy();
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("repeats arriving together send one email", async () => {
+    const c = clients();
+    await Promise.all([1, 2, 3, 4].map(() => run(c, {}, { findAccount: found() })));
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenCalledTimes(1);
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([0, 5_000, 61_000, SIGNUP_LINK_QUIET_MS - 1])(
+    "%i ms after the link went, another signup changes nothing and sends nothing",
+    async (ago) => {
+      const c = clients();
+      await expect(run(c, {}, { findAccount: found(sentAgo(ago)) })).resolves.toBeUndefined();
+      expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+      expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+      expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends a new link once the quiet period is over", async () => {
+    const c = clients();
+    await run(c, {}, { findAccount: found(sentAgo(SIGNUP_LINK_QUIET_MS)) });
+    expect(c.auth.auth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
   });
 
   it("does not report success when the older password could not be replaced", async () => {
-    const c = clients({ user: WAITING }, { updateError: { status: 500 } });
-    await expect(run(c)).rejects.toThrow(SIGNUP_FAILED);
+    const c = clients({}, { updateError: { status: 500 } });
+    await expect(run(c, {}, { findAccount: found() })).rejects.toThrow(SIGNUP_FAILED);
     expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
   });
 
-  it("does not report success when the set-password email did not go", async () => {
-    const c = clients({ user: WAITING }, { resetError: { message: "smtp down", status: 500 } });
-    await expect(run(c)).rejects.toThrow(SIGNUP_FAILED);
+  it("a set-password email that did not go is not success, and can be retried", async () => {
+    const c = clients({}, { resetError: { message: "smtp down", status: 500 } });
+    await expect(run(c, {}, { findAccount: found() })).rejects.toThrow(SIGNUP_FAILED);
+    expect(c.admin.auth.admin.updateUserById).toHaveBeenLastCalledWith("u-1", {
+      app_metadata: { [SIGNUP_LINK_SENT_AT]: null },
+    });
+  });
+
+  it("does not sign anything up when it cannot tell whether the address is waiting", async () => {
+    const c = clients({ user: user() });
+    const findAccount = async () => {
+      throw new Error("account lookup answered 500");
+    };
+    await expect(run(c, {}, { findAccount })).rejects.toThrow(SIGNUP_FAILED);
+    expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(FORM.email);
+  });
+
+  it("refuses a leaked password the same way, waiting address or not", async () => {
+    for (const findAccount of [async () => null, found(), found(sentAgo(0))]) {
+      const c = clients({ user: user() });
+      await expect(run(c, {}, { findAccount, isBreached: async () => true })).rejects.toThrow();
+      expect(c.auth.auth.signUp).not.toHaveBeenCalled();
+      expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+    }
+  });
+
+  it("a confirmed account is left alone", async () => {
+    const c = clients({ user: user({ identities: [] }) });
+    const findAccount = async () => ({ id: "u-9", email_confirmed_at: CREATED });
+    await run(c, {}, { findAccount });
+    expect(c.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+    expect(c.auth.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("looking an address up", () => {
+  const page = (users: unknown[]) => new Response(JSON.stringify({ users }), { status: 200 });
+  beforeEach(() => {
+    vi.stubEnv("SERVICE_ROLE_KEY", "sb_secret_test");
+  });
+
+  it("counts only the exact address, and reads on past addresses that contain it", async () => {
+    const others = Array.from({ length: 200 }, (_, i) => ({
+      id: `x${i}`,
+      email: `x${i}new@example.com`,
+    }));
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(page(others))
+      .mockResolvedValueOnce(page([{ id: "u-1", email: "new@example.com" }]));
+    await expect(findAccountByEmail("New@Example.com", fetchImpl)).resolves.toMatchObject({
+      id: "u-1",
+    });
+    expect(String(fetchImpl.mock.calls[1][0])).toContain("page=2");
+    // A new-style secret key is not a bearer token.
+    expect(fetchImpl.mock.calls[0][1].headers).toEqual({ apikey: "sb_secret_test" });
+  });
+
+  it("is null only when the list ends without it", async () => {
+    const fetchImpl = vi.fn(async () => page([{ id: "x", email: "xnew@example.com" }]));
+    await expect(findAccountByEmail("new@example.com", fetchImpl)).resolves.toBeNull();
+  });
+
+  it("throws, without the address, when it cannot tell", async () => {
+    const fetchImpl = vi.fn(async () => new Response("no", { status: 500 }));
+    const error = await findAccountByEmail("new@example.com", fetchImpl).catch((e) => e);
+    expect(error.message).toBe("account lookup answered 500");
   });
 });
 
@@ -168,10 +318,6 @@ describe("every address gets the same answer", () => {
   it.each([
     ["a confirmed account (the auth server's stand-in)", { user: user({ identities: [] }) }],
     ["an older server saying it is registered", { error: { message: "User already registered" } }],
-    [
-      "the one-email-per-second answer",
-      { error: { message: "For security purposes, you can only request this after 1 second." } },
-    ],
   ])("%s: returns quietly and changes nothing", async (_label, answer) => {
     const c = clients(answer);
     await expect(run(c)).resolves.toBeUndefined();

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { appOrigin } from "@/lib/app-origin";
 import { requestPasswordReset } from "@/lib/password-recovery";
-import { SIGNUP_ORG_PENDING } from "@/lib/signup-marker";
+import { SIGNUP_LINK_SENT_AT, SIGNUP_ORG_PENDING } from "@/lib/signup-marker";
+import type { AccountAtAddress } from "@/lib/signup-account.server";
 import {
   isPasswordRejection,
   LEAKED_PASSWORD_REASON,
@@ -49,11 +50,8 @@ export const SIGNUP_FAILED = "We couldn't create the account just now. Try again
 export const SIGNUP_EMAIL_LIMITED =
   "Too many sign-up emails are going out just now. Try again in a few minutes.";
 
-/** The auth server allows one email to an address per second. */
-const RESEND_GAP_MS = 1100;
 /** An account whose confirmation was sent this long after it was created was
- *  already waiting before this request. Under the one-second gap above, which
- *  is the soonest a second email can be sent to the same address. */
+ *  already waiting before this request. */
 const SAME_REQUEST_MS = 900;
 
 export type SignupDetails = {
@@ -66,10 +64,95 @@ export type SignupDetails = {
   inviteToken?: string;
 };
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** After a set-password link goes to a waiting address, further signups for
+ *  it change nothing and send nothing for this long. Without it, each one
+ *  would end the link already in the inbox and spend the project's hourly
+ *  email limit. */
+export const SIGNUP_LINK_QUIET_MS = 10 * 60_000;
 
 /** A password nobody is told. Mixed so any character-class rule accepts it. */
 const unknowablePassword = () => `Aa1!${crypto.randomUUID()}${crypto.randomUUID()}`.slice(0, 72);
+
+export type SignupChecks = {
+  /** The account holding an address, null when there is none. Throws when it
+   *  cannot tell. */
+  findAccount: (email: string) => Promise<AccountAtAddress | null>;
+  /** True only when the password is known to be on the leaked list. */
+  isBreached: (password: string) => Promise<boolean | null>;
+  now?: () => number;
+};
+
+/** Addresses being taken back right now, so signups arriving together share
+ *  one email. This server instance only. */
+const takingBack = new Map<string, Promise<void>>();
+
+function takeBackOnce(
+  auth: any,
+  admin: any,
+  email: string,
+  account: AccountAtAddress,
+  now: number,
+): Promise<void> {
+  const running = takingBack.get(account.id);
+  if (running) return running;
+  const started = takeBackWaitingAccount(auth, admin, email, account, now).finally(() =>
+    takingBack.delete(account.id),
+  );
+  takingBack.set(account.id, started);
+  return started;
+}
+
+/**
+ * A second signup for an address still waiting for confirmation. It has two
+ * claims on it and no way to tell which is the owner's. Keeping the first
+ * password lets whoever signed up first get in once the owner confirms; taking
+ * the latest lets whoever signs up last do the same. So neither is kept: the
+ * password is replaced with one nobody knows, which also ends every link sent
+ * so far, the details typed at signup are dropped, and a set-password link
+ * goes to the inbox.
+ *
+ * Done once per quiet period. Within it the password is already one nobody
+ * knows, and doing it again would only end the link just sent.
+ */
+async function takeBackWaitingAccount(
+  auth: any,
+  admin: any,
+  email: string,
+  account: AccountAtAddress,
+  now: number,
+): Promise<void> {
+  const sentAt = Date.parse(String(account.app_metadata?.[SIGNUP_LINK_SENT_AT] ?? ""));
+  if (now - sentAt < SIGNUP_LINK_QUIET_MS) return;
+
+  const { error: updateErr } = await admin.auth.admin.updateUserById(account.id, {
+    password: unknowablePassword(),
+    user_metadata: { org_name: null, display_name: null, phone: null, sms_consent: null },
+    // Noted before the email goes, so a signup arriving meanwhile sends none.
+    app_metadata: {
+      [SIGNUP_ORG_PENDING]: null,
+      [SIGNUP_LINK_SENT_AT]: new Date(now).toISOString(),
+    },
+  });
+  if (updateErr) {
+    // An older password left in place is not something to report as done.
+    console.error("signup account update failed", updateErr.code ?? updateErr.status);
+    throw new Error(SIGNUP_FAILED);
+  }
+
+  // This link confirms the address too, once its owner sets a password. The
+  // password change above cleared the auth server's record of earlier emails,
+  // so its own gap between emails does not refuse this one.
+  const sent = await requestPasswordReset(auth, email, `${appUrl()}/reset-password`);
+  if (!sent.ok) {
+    console.error("signup set-password email failed");
+    // No email went: the next try must be able to send one.
+    const { error } = await admin.auth.admin.updateUserById(account.id, {
+      app_metadata: { [SIGNUP_LINK_SENT_AT]: null },
+    });
+    if (error) console.error("signup account update failed", error.code ?? error.status);
+    throw new Error(SIGNUP_FAILED);
+  }
+}
 
 /**
  * Ask the auth server for a new account that only the inbox can confirm.
@@ -77,12 +160,9 @@ const unknowablePassword = () => `Aa1!${crypto.randomUUID()}${crypto.randomUUID(
  * Returns nothing, and says nothing different for an address that has an
  * account, an invitation, or neither.
  *
- * An address that was ALREADY waiting for confirmation has two people's
- * claims on it and no way to tell which is the owner's. Keeping the first
- * password lets whoever signed up first get in once the owner confirms;
- * taking the latest lets whoever signs up last do the same. So neither is
- * kept: the password is replaced with one nobody knows, the details typed at
- * signup are dropped, and a set-password link goes to the inbox.
+ * Whether the address is already waiting for confirmation is looked up first,
+ * so that case never depends on how long the auth server makes callers wait
+ * between emails (see takeBackWaitingAccount).
  *
  * @param auth a client holding the public key, so the project's own "confirm
  *   email" setting, password rules and email limits apply.
@@ -92,8 +172,28 @@ export async function signUpUnconfirmed(
   auth: any,
   admin: any,
   data: SignupDetails,
-  wait: (ms: number) => Promise<void> = pause,
+  { findAccount, isBreached, now = Date.now }: SignupChecks,
 ): Promise<void> {
+  // Asked here, for every address: the path for a waiting address never gives
+  // the auth server the password, so its refusal alone would tell them apart.
+  if ((await isBreached(data.password)) === true) {
+    throw new Error(passwordRejectionMessage(LEAKED_PASSWORD_REASON));
+  }
+
+  const waitingAccount = async () => {
+    let account: AccountAtAddress | null;
+    try {
+      account = await findAccount(data.email);
+    } catch (e) {
+      console.error("signup account lookup failed", (e as Error).message);
+      throw new Error(SIGNUP_FAILED);
+    }
+    return account && !account.email_confirmed_at ? account : null;
+  };
+
+  const before = await waitingAccount();
+  if (before) return takeBackOnce(auth, admin, data.email, before, now());
+
   const emailRedirectTo = data.inviteToken
     ? `${appUrl()}/auth?invite=${encodeURIComponent(data.inviteToken)}`
     : `${appUrl()}/auth`;
@@ -112,13 +212,17 @@ export async function signUpUnconfirmed(
   });
   if (error) {
     // Said only when "confirm email" is off or by older auth servers; never
-    // passed on. Nor is the one-email-per-second answer, which only an
-    // address with something already waiting can get.
+    // passed on.
     if (/already (been )?registered/i.test(error.message)) return;
-    if (/for security purposes/i.test(error.message)) return;
     // A password the shared rules passed but the auth server still refused
     // (its leaked-password check): shown on a password field.
     if (isPasswordRejection(error)) throw new Error(passwordRejectionMessage(error.message));
+    // Whatever else was said, an account may have appeared at the address
+    // since the look above: "wait before another email to this address", or
+    // two signups creating it at once. Its password and link must not survive.
+    const since = await waitingAccount();
+    if (since) return takeBackOnce(auth, admin, data.email, since, now());
+    if (/for security purposes/i.test(error.message)) return;
     if (error.status === 429) throw new Error(SIGNUP_EMAIL_LIMITED);
     console.error("signup failed", error.code ?? error.status);
     throw new Error(SIGNUP_FAILED);
@@ -135,39 +239,21 @@ export async function signUpUnconfirmed(
     return;
   }
 
+  // Another signup got in between the look above and this one.
   const waitingSinceBefore =
     Date.parse(user.confirmation_sent_at ?? "") - Date.parse(user.created_at ?? "") >
     SAME_REQUEST_MS;
+  if (waitingSinceBefore) return takeBackOnce(auth, admin, data.email, user, now());
 
   // app_metadata, which the person cannot write. A business was named by the
   // only signup this address has had: until it is built, an empty user_roles
   // means "finish my signup" (#765).
-  const { error: updateErr } = await admin.auth.admin.updateUserById(
-    user.id,
-    waitingSinceBefore
-      ? {
-          password: unknowablePassword(),
-          user_metadata: { org_name: null, display_name: null, phone: null, sms_consent: null },
-          app_metadata: { [SIGNUP_ORG_PENDING]: null },
-        }
-      : { app_metadata: { [SIGNUP_ORG_PENDING]: data.orgName ? true : null } },
-  );
+  const { error: updateErr } = await admin.auth.admin.updateUserById(user.id, {
+    app_metadata: { [SIGNUP_ORG_PENDING]: data.orgName ? true : null },
+  });
+  // The marker only saves retyping a business name.
   if (updateErr) {
     console.error("signup account update failed", updateErr.code ?? updateErr.status);
-    // The marker only saves retyping a business name. An older password left
-    // in place is not something to report as done.
-    if (waitingSinceBefore) throw new Error(SIGNUP_FAILED);
-    return;
-  }
-  if (!waitingSinceBefore) return;
-
-  // Replacing the password ends the confirmation link just sent. This one
-  // confirms the address too, once its owner sets a password.
-  await wait(RESEND_GAP_MS);
-  const sent = await requestPasswordReset(auth, data.email, `${appUrl()}/reset-password`);
-  if (!sent.ok) {
-    console.error("signup set-password email failed");
-    throw new Error(SIGNUP_FAILED);
   }
 }
 
@@ -200,7 +286,12 @@ export const registerAccount = createServerFn({ method: "POST" })
     const publicAuth = createClient(resolveSupabaseUrl(), process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    await signUpUnconfirmed(publicAuth, supabaseAdmin, data);
+    const { findAccountByEmail } = await import("@/lib/signup-account.server");
+    const { isPasswordBreached } = await import("@/lib/password-breach");
+    await signUpUnconfirmed(publicAuth, supabaseAdmin, data, {
+      findAccount: (email) => findAccountByEmail(email),
+      isBreached: (password) => isPasswordBreached(password),
+    });
     return { ok: true, confirmEmail: true };
   });
 

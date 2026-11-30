@@ -26,6 +26,11 @@
  */
 export const SIGNUP_ORG_PENDING = "signup_org_pending" as const;
 
+/** When a set-password link last went to an address that was signed up again
+ *  while still waiting for confirmation. app_metadata, like the marker above,
+ *  so only the server can write it. */
+export const SIGNUP_LINK_SENT_AT = "signup_link_sent_at" as const;
+
 export function isUnfinishedSignup(user: {
   app_metadata?: Record<string, unknown> | null;
 }): boolean {

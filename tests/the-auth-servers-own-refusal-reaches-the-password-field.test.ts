@@ -66,6 +66,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 // The public-key client registerAccount signs the address up with.
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { signUp: h.signUp } }) }));
 vi.mock("@/lib/supabase-url", () => ({ resolveSupabaseUrl: () => "http://auth.test" }));
+// A new address: nothing waiting at it, and the app's own breach check cannot
+// tell, which leaves the refusal to the auth server.
+vi.mock("@/lib/signup-account.server", () => ({ findAccountByEmail: async () => null }));
+vi.mock("@/lib/password-breach", () => ({ isPasswordBreached: async () => null }));
 
 import { registerAccount } from "@/lib/auth-entry.functions";
 import {
