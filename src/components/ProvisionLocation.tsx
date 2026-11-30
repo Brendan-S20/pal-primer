@@ -14,7 +14,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
-import { provisionFranchiseLocation, type ProvisionedInvite } from "@/lib/franchise-provision.functions";
+import {
+  provisionFranchiseLocation,
+  type ProvisionedInvite,
+} from "@/lib/franchise-provision.functions";
 import {
   LOCATION_MEMBER_ROLES,
   MAX_LOCATION_MEMBERS,
@@ -69,6 +72,15 @@ export function ProvisionLocation() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // The same copy the Team page uses for an invite link: the link is how
+  // an invitee joins, so when the email did not go out it is the thing to send.
+  const copyLink = (link: string) => {
+    navigator.clipboard.writeText(link).then(
+      () => toast.success("Invite link copied"),
+      () => toast.error(`Couldn't copy. The link is ${link}`),
+    );
+  };
+
   const setRow = (i: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -120,16 +132,26 @@ export function ProvisionLocation() {
             {done.invited.map((i) => (
               <li key={i.email} className="flex items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-words">
-                  {i.email}{" "}
-                  <span className="text-muted-foreground">— {ROLE_LABEL[i.role]}</span>
+                  {i.email} <span className="text-muted-foreground">— {ROLE_LABEL[i.role]}</span>
                 </span>
                 {/* "Email not sent" is the whole point of the row — it must not
                     be the part that gets pushed off the edge by a long
                     address. */}
-                <span
-                  className={`shrink-0 ${i.emailed ? "text-muted-foreground" : "text-amber-600"}`}
-                >
-                  {i.emailed ? "Invited" : "Email not sent"}
+                <span className="flex shrink-0 items-center gap-3">
+                  <span
+                    className={`shrink-0 ${i.emailed ? "text-muted-foreground" : "text-amber-600"}`}
+                  >
+                    {i.emailed ? "Invited" : "Email not sent"}
+                  </span>
+                  {i.link && (
+                    <button
+                      type="button"
+                      className="text-xs underline touch:min-h-11"
+                      onClick={() => copyLink(i.link!)}
+                    >
+                      Copy link
+                    </button>
+                  )}
                 </span>
               </li>
             ))}
@@ -138,22 +160,22 @@ export function ProvisionLocation() {
             <div className="flex gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-3">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <div>
-                {/* Worth saying plainly: the invitation is a database row, not a
-                    link. Someone who never receives the mail still gets into the
-                    right organization by signing up with the invited address. */}
+                {/* The link is how they join: signing up with the invited
+                    address alone is refused, so the link is what to send. */}
                 <p className="font-medium">
                   We couldn&apos;t email {failed.length === 1 ? "one address" : "some addresses"}.
                 </p>
                 <p className="text-muted-foreground">
-                  Their invitation is still active. Tell them to sign up at the HoundStack app with
-                  that exact address and they&apos;ll join {done.name} with the role you gave them.
+                  {failed.every((i) => i.link)
+                    ? `Their invitation is still active. Copy their link and send it to them yourself. It opens ${done.name} with the role you gave them.`
+                    : "Their invitation is still active, but its link couldn't be read. Contact support so we can send it."}
                 </p>
               </div>
             </div>
           )}
           <p className="text-muted-foreground">
-            They set their own password when they sign up. Nothing else is needed from you. The
-            location appears in the table above once they start working.
+            They join from the link in their invitation and set up their own sign-in. The location
+            appears in the table above once they start working.
           </p>
           <Button variant="outline" size="sm" onClick={() => setDone(null)}>
             Open another location
@@ -172,9 +194,9 @@ export function ProvisionLocation() {
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           For a location you&apos;re starting. We create the organization, link it to your
-          franchise, and email everyone you name, and they sign themselves in and start working. If
-          the location already runs on HoundStack, use an invitation code below instead so their
-          existing clients and history come with them.
+          franchise, and email everyone you name a link to join, and they set up their sign-in and
+          start working. If the location already runs on HoundStack, use an invitation code below
+          instead so their existing clients and history come with them.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">

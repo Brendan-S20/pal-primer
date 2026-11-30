@@ -7,24 +7,24 @@
 // invite emails that drift — one saying "your role is assigned automatically",
 // the other saying whatever the second author remembered.
 //
-// WHAT THE EMAIL IS AND IS NOT. It is a convenience, not the mechanism. Nobody
-// clicks a token link to accept: ensureBootstrapped in auth.tsx calls
-// accept_org_invite_for_current_user, which matches on the signed-in EMAIL
-// ADDRESS against pending invites and joins that org *before* it would
-// otherwise bootstrap a new one. So an invited person who never gets the mail
-// and simply signs up at the app with the invited address still lands in the
-// right organization with the right role.
+// WHAT THE EMAIL CARRIES. Each invitation's own link, /invite/<token>. The
+// link is how an invitee joins: registerAccount creates an account for an
+// address with an open invitation only with that invitation's token (#1103),
+// and the email path in accept_org_invite_for_current_user only accepts an
+// invitation older than the account (20260825160000), so somebody who already
+// had an account needs the link too. Every caller passes the token: the
+// teammate invite and the franchise-location invite alike.
 //
-// #568: the paragraph above held for an invited person who signed in, and
-// not for one who signed UP. /auth sent a new address to /get-started without
-// the token, and Get started built a business without asking about invites,
-// so the invitee became the owner of an empty business. Get started now joins
-// the invitation (by token, or by the email path), and bootstrapOrganization
-// refuses an address with a pending invitation.
+// #568: /auth used to send a new address to /get-started without the token,
+// and Get started built a business without asking about invites, so the
+// invitee became the owner of an empty business. Get started now joins the
+// invitation by its token, and bootstrapOrganization refuses an address with
+// a pending invitation.
 //
-// That is why a send failure is logged rather than thrown — but callers should
-// still tell the user which addresses failed, because "we emailed them" and "we
-// tried to email them" are different promises.
+// A send failure is logged rather than thrown, because the invitation and its
+// link exist either way. Callers return the link and tell the user which
+// addresses failed, because "we emailed them" and "we tried to email them" are
+// different promises.
 
 import { appUrl } from "@/lib/app-origin";
 import { humanizeRole } from "@/lib/humanize";
@@ -41,15 +41,9 @@ export async function sendInviteEmail(
   orgName: string,
   email: string,
   role: string,
-  // The invite's token. Optional so the franchise-provisioning caller, which
-  // writes org_invites in SQL, can keep working without one.
-  //
-  // It exists because the note at the top of this file is no longer the whole
-  // truth. Email-matching still works, but as of 20260825160000 it only accepts
-  // an invitation OLDER than the account -- which is what stops an address
-  // being claimed before it is invited. Somebody who already had an account
-  // when they were invited therefore needs this link, and before now the email
-  // carried no token at all to give them.
+  // The invitation's token. Every caller has one; see the note at the top.
+  // Without it the email falls back to a bare /auth link, which lets an
+  // invitee in only by an account they made before being invited.
   token?: string,
 ): Promise<boolean> {
   try {

@@ -472,10 +472,11 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       .select("name")
       .eq("id", orgId)
       .maybeSingle();
-    // The token travels with the email now. Without it, an invitee who already
-    // had an account when they were invited cannot join at all: the email path
-    // in accept_org_invite_for_current_user only accepts invitations older than
-    // the account, which is what closes the pre-claim.
+    // The token travels with the email. Without it the invitee cannot join:
+    // registerAccount refuses a new account for an invited address that has
+    // no token (#1103), and the email path in accept_org_invite_for_current_user
+    // only accepts invitations older than the account, which is what closes
+    // the pre-claim.
     // Reported, not assumed: "Invite sent" when the provider is off or
     // refused the address left owners waiting on an email that never left
     // (#568). The link works either way.
