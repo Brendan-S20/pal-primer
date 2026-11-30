@@ -54,8 +54,6 @@ import { TextingEinQuestion } from "@/components/settings/TextingEinQuestion";
 import { SettingsLoadGate, SettingsOwnerOnly } from "@/components/settings/SettingsLoadGate";
 import { TextingFilingReview } from "@/components/settings/TextingFilingReview";
 import { textingTermsShort } from "@/lib/sms-segments";
-import { saasPurchaseAllowed } from "@/lib/app-store-billing";
-import { platform } from "@/lib/native";
 
 // Settings → Texting (#538, BUILD-3).
 //
