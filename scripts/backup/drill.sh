@@ -28,6 +28,15 @@
 # development machine they usually are not (see supabase/config.toml: another
 # project's stack holds 543xx here, this repo's holds 544xx, CI's 545xx).
 # DRILL_PORT_PREFIX=547 moves the drill's whole stack to 547xx.
+#
+# ── THE AUTH SERVICE'S VERSION ────────────────────────────────────────────
+#
+# data.sql names every column of every auth table, even an empty one, so the
+# drill's auth schema must be at least as new as production's. The CLI's own
+# pin can trail it, `latest` CLI included: on 2026-11-29 production had two
+# columns from auth v2.199.0 and CLI v3.4.0 still started v2.198.0, so the
+# restore was refused. DRILL_AUTH_VERSION=v2.199.0 starts that release
+# instead. The workflows set it to the newest one published.
 
 set -euo pipefail
 
@@ -41,6 +50,12 @@ opened="$work/opened"
 # for the self-test (scripts/restore-drill-selftest.sh), so a self-test on a
 # machine where a person is mid-drill cannot stop their stack.
 stackdir="$work/${DRILL_PROJECT_ID:-houndstack-restore-drill}"
+
+auth_version="${DRILL_AUTH_VERSION:-}"
+if [ -n "$auth_version" ] && ! [[ "$auth_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "::error::DRILL_AUTH_VERSION must look like v2.199.0"
+  exit 1
+fi
 
 for tool in supabase psql gpg node docker; do
   command -v "$tool" >/dev/null || { echo "::error::$tool is not on PATH"; exit 1; }
@@ -84,6 +99,12 @@ fi
 cd "$stackdir"
 supabase init --force >/dev/null
 node "$here/patch-drill-config.mjs" "$stackdir" "$prefix" "$major"
+# The file `supabase link` writes to pin a service's image. After init, which
+# rewrites the directory.
+if [ -n "$auth_version" ]; then
+  mkdir -p supabase/.temp
+  printf '%s' "$auth_version" > supabase/.temp/gotrue-version
+fi
 
 # Only what a restore needs: Postgres, plus the auth and storage services
 # whose own migrations create the schemas data.sql writes into. Kong stays
@@ -103,6 +124,17 @@ if ! start_stack; then
   supabase stop --no-backup >/dev/null 2>&1 || true
   sleep 10
   start_stack
+fi
+
+# A CLI that stopped reading that file would start its own older auth and say
+# nothing, so ask Docker what is really running.
+if [ -n "$auth_version" ]; then
+  running="$(docker inspect --format '{{.Config.Image}}' "supabase_auth_$(basename "$stackdir")" 2>/dev/null || true)"
+  if [[ "$running" != *":$auth_version" ]]; then
+    echo "::error::asked for auth $auth_version but the drill stack's auth image is '${running:-not found}'"
+    exit 1
+  fi
+  echo "drill stack auth: $auth_version"
 fi
 
 db_url="$(supabase status -o env 2>/dev/null | sed -n 's/^DB_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')"
