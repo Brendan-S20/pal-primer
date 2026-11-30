@@ -22,10 +22,21 @@ import { requirePermission } from "@/lib/authz.server";
 // ONLY THE INVITES THE FRANCHISE SENT. A location's own owner invites their
 // staff, and a business that joined through a link code had invites of its own
 // before it did. Those are that business's, not the franchise's, and their
-// tokens must not reach the parent. provision_franchise_location writes
-// invited_by = the parent owner's auth.uid(), so an invite counts only if its
-// invited_by is a member of the caller's organization (user_roles). A null
-// invited_by, or anyone else's, is left out and reads as "not found".
+// tokens must not reach the parent. An invite counts only if
+// provision_franchise_location itself wrote it, which three facts prove:
+//   1. Its created_at equals its location's created_at, to the microsecond.
+//      That function inserts the location and its invites in one transaction,
+//      and both columns default to now(), the transaction's start time
+//      (20260701160430 organizations, 20260710190000 org_invites). An invite
+//      made later, in any other transaction, has a later created_at.
+//   2. Its invited_by is a member of the caller's organization (user_roles):
+//      that function writes invited_by = auth.uid() of the parent owner.
+//   3. That member's user_roles row for the caller's organization is not newer
+//      than the invite. So someone who made a staff invite at a location and
+//      only later moved to the parent (#1106 review, Rigel) never brings that
+//      invite with them, even if its created_at were rewritten.
+// A null invited_by, or anything else, is left out and reads as "not found".
+// A location that has been deleted (deleted_at) is left out the same way.
 //
 // TOKENS. The list returns no token and no link. A link leaves the server only
 // from getFranchiseLocationInviteLink, for one invitation the caller may act on.
@@ -60,18 +71,44 @@ function isExpired(expiresAt: string | null | undefined, now = Date.now()): bool
   return !expiresAt || new Date(expiresAt).getTime() <= now;
 }
 
-/** The caller's organization's members: whose invites the franchise sent. */
-async function parentMembers(db: any, parentOrgId: string): Promise<Set<string>> {
+function time(at: string | null | undefined): number {
+  const t = at ? new Date(at).getTime() : NaN;
+  return Number.isFinite(t) ? t : NaN;
+}
+
+/**
+ * The caller's organization's members, each with when they joined it: whose
+ * invites the franchise sent, and since when.
+ */
+async function parentMembers(db: any, parentOrgId: string): Promise<Map<string, number>> {
   const { data, error } = await db
     .from("user_roles")
-    .select("user_id")
+    .select("user_id, created_at")
     .eq("organization_id", parentOrgId);
   if (error) throw new Error(FRANCHISE_INVITE_NOT_FOUND);
-  return new Set(
-    ((data ?? []) as Array<{ user_id?: string | null }>)
-      .map((r) => r.user_id)
-      .filter((id): id is string => !!id),
-  );
+  const since = new Map<string, number>();
+  for (const r of (data ?? []) as Array<{ user_id?: string | null; created_at?: string | null }>) {
+    const t = time(r.created_at);
+    if (!r.user_id || Number.isNaN(t)) continue;
+    // More than one role row: the earliest is when they joined.
+    const was = since.get(r.user_id);
+    since.set(r.user_id, was === undefined ? t : Math.min(was, t));
+  }
+  return since;
+}
+
+/** Written by provision_franchise_location for this location: see the header. */
+function sentWhenOpened(
+  inv: { created_at?: string | null; invited_by?: string | null },
+  locationCreatedAt: string | null | undefined,
+  members: Map<string, number>,
+): boolean {
+  if (!inv.created_at || !locationCreatedAt || !inv.invited_by) return false;
+  // The exact stored value, not a parsed one: a Date keeps milliseconds only.
+  if (inv.created_at !== locationCreatedAt) return false;
+  const joined = members.get(inv.invited_by);
+  const made = time(inv.created_at);
+  return joined !== undefined && !Number.isNaN(made) && joined <= made;
 }
 
 type ScopedInvite = {
@@ -91,19 +128,20 @@ async function scopedInvite(
 ): Promise<ScopedInvite> {
   const { data: loc, error: locError } = await db
     .from("organizations")
-    .select("id")
+    .select("id, created_at, deleted_at")
     .eq("id", locationId)
     .eq("parent_organization_id", parentOrgId)
+    .is("deleted_at", null)
     .maybeSingle();
   if (locError) throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   // A location that is not this franchise's own is "not found", the same as
   // one that does not exist, and the parent's own org is never its own child.
-  if (!loc || loc.id !== locationId || locationId === parentOrgId) {
+  if (!loc || loc.id !== locationId || locationId === parentOrgId || loc.deleted_at) {
     throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   }
   const { data: inv, error } = await db
     .from("org_invites")
-    .select("id, organization_id, email, role, status, token, expires_at, invited_by")
+    .select("id, organization_id, email, role, status, token, expires_at, invited_by, created_at")
     .eq("id", inviteId)
     .eq("organization_id", locationId)
     .eq("status", "pending")
@@ -113,8 +151,9 @@ async function scopedInvite(
   if (inv.organization_id !== locationId || inv.status !== "pending" || !inv.token) {
     throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   }
-  // Sent by the franchise, or not ours to hand out: see the header.
-  if (!inv.invited_by || !(await parentMembers(db, parentOrgId)).has(inv.invited_by)) {
+  // Sent by the franchise when it opened the location, or not ours to hand
+  // out: see the header.
+  if (!sentWhenOpened(inv, loc.created_at, await parentMembers(db, parentOrgId))) {
     throw new Error(FRANCHISE_INVITE_NOT_FOUND);
   }
   return {
@@ -124,6 +163,21 @@ async function scopedInvite(
     token: inv.token,
     expires_at: inv.expires_at,
   };
+}
+
+/**
+ * The demo rule resendOrgInvite applies (users.functions requireDemoInviteAddress):
+ * a demo business only invites @demo.test addresses. Checked against the
+ * location and, since a location opened from the demo org has its own slug,
+ * against the parent too.
+ */
+async function requireDemoInviteAddress(db: any, orgIds: string[], email: string): Promise<void> {
+  const { data, error } = await db.from("organizations").select("id, slug").in("id", orgIds);
+  if (error) throw new Error(FRANCHISE_INVITE_NOT_FOUND);
+  const demo = ((data ?? []) as Array<{ slug?: string | null }>).some((o) => o.slug === "demo");
+  if (demo && !email.toLowerCase().endsWith("@demo.test")) {
+    throw new Error("Demo organization invites must use an @demo.test address");
+  }
 }
 
 const oneInvite = z.object({
@@ -139,14 +193,21 @@ export const listFranchiseLocationInvites = createServerFn({ method: "GET" })
     const db = await admin();
     const { data: locs, error: locError } = await db
       .from("organizations")
-      .select("id, name")
-      .eq("parent_organization_id", orgId);
+      .select("id, name, created_at, deleted_at")
+      .eq("parent_organization_id", orgId)
+      .is("deleted_at", null);
     if (locError) throw new Error("Couldn't load your locations' invitations.");
-    const children = ((locs ?? []) as Array<{ id: string; name: string | null }>).filter(
-      (l) => l.id && l.id !== orgId,
-    );
+    const children = (
+      (locs ?? []) as Array<{
+        id: string;
+        name: string | null;
+        created_at: string | null;
+        deleted_at: string | null;
+      }>
+    ).filter((l) => l.id && l.id !== orgId && !l.deleted_at);
     if (children.length === 0) return { invites: [] as FranchiseLocationInvite[] };
     const names = new Map(children.map((l) => [l.id, l.name ?? "Location"]));
+    const opened = new Map(children.map((l) => [l.id, l.created_at]));
     const senders = await parentMembers(db, orgId);
     if (senders.size === 0) return { invites: [] as FranchiseLocationInvite[] };
 
@@ -155,7 +216,7 @@ export const listFranchiseLocationInvites = createServerFn({ method: "GET" })
       // Named columns, token NOT among them: the list never carries one.
       .select("id, organization_id, email, role, status, created_at, expires_at, invited_by")
       .in("organization_id", [...names.keys()])
-      .in("invited_by", [...senders])
+      .in("invited_by", [...senders.keys()])
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(200);
@@ -166,8 +227,7 @@ export const listFranchiseLocationInvites = createServerFn({ method: "GET" })
         (r) =>
           names.has(r.organization_id) &&
           r.status === "pending" &&
-          !!r.invited_by &&
-          senders.has(r.invited_by),
+          sentWhenOpened(r, opened.get(r.organization_id), senders),
       )
       .map((r) => ({
         id: r.id,
@@ -204,6 +264,7 @@ export const resendFranchiseLocationInvite = createServerFn({ method: "POST" })
     const orgId = await franchiseCaller(ctx);
     const db = await admin();
     const inv = await scopedInvite(db, orgId, data.locationId, data.inviteId);
+    await requireDemoInviteAddress(db, [data.locationId, orgId], inv.email);
     const { renewAndResend } = await import("@/lib/invite-resend.server");
     // The service-role client, scoped by the location the check above proved
     // is this franchise's: renewAndResend updates by invite id AND that org.

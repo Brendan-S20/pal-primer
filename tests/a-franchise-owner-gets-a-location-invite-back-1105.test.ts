@@ -26,6 +26,12 @@ const CHILD_OWNER = "child-owner";
 const STAFF_TOKEN = "c".repeat(48);
 const NULL_TOKEN = "d".repeat(48);
 const TOKEN = "deadbeefcafef00d0123456789abcdef0123456789abcdef";
+// provision_franchise_location writes a location and its invites in one
+// transaction, so they share now(): the same created_at, to the microsecond.
+const PARENT_JOINED = "2026-01-05T09:00:00.000001+00:00";
+const OPENED = "2026-03-01T15:04:05.123456+00:00";
+const STRANGER_OPENED = "2026-03-02T08:00:00.654321+00:00";
+const LATER = "2026-04-10T12:00:00.5+00:00";
 
 type Row = Record<string, any>;
 type Tables = Record<string, Row[]>;
@@ -93,6 +99,7 @@ function fakeDb(tables: Tables) {
       select: (c: string) => ((cols = c === "*" ? null : c.split(",").map((s) => s.trim())), q),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), q),
+      is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
       order: () => q,
       limit: () => q,
       update: (p: Row) => ((patch = p), q),
@@ -111,14 +118,40 @@ const past = () => new Date(Date.now() - 86400_000).toISOString();
 function world() {
   return fakeDb({
     organizations: [
-      { id: PARENT, name: "Scoop Troop", parent_organization_id: null },
-      { id: CHILD, name: "North Austin", parent_organization_id: PARENT },
-      { id: STRANGER, name: "Someone Else", parent_organization_id: OTHER_PARENT },
+      {
+        id: PARENT,
+        name: "Scoop Troop",
+        slug: "scoop-troop",
+        parent_organization_id: null,
+        created_at: PARENT_JOINED,
+        deleted_at: null,
+      },
+      {
+        id: CHILD,
+        name: "North Austin",
+        slug: "north-austin",
+        parent_organization_id: PARENT,
+        created_at: OPENED,
+        deleted_at: null,
+      },
+      {
+        id: STRANGER,
+        name: "Someone Else",
+        slug: "someone-else",
+        parent_organization_id: OTHER_PARENT,
+        created_at: STRANGER_OPENED,
+        deleted_at: null,
+      },
     ],
     user_roles: [
-      { user_id: PARENT_OWNER, organization_id: PARENT, role: "owner" },
-      { user_id: OTHER_OWNER, organization_id: OTHER_PARENT, role: "owner" },
-      { user_id: CHILD_OWNER, organization_id: CHILD, role: "owner" },
+      { user_id: PARENT_OWNER, organization_id: PARENT, role: "owner", created_at: PARENT_JOINED },
+      {
+        user_id: OTHER_OWNER,
+        organization_id: OTHER_PARENT,
+        role: "owner",
+        created_at: PARENT_JOINED,
+      },
+      { user_id: CHILD_OWNER, organization_id: CHILD, role: "owner", created_at: OPENED },
     ],
     org_invites: [
       {
@@ -129,7 +162,7 @@ function world() {
         status: "pending",
         invited_by: PARENT_OWNER,
         token: TOKEN,
-        created_at: past(),
+        created_at: OPENED,
         expires_at: future(),
       },
       {
@@ -140,7 +173,7 @@ function world() {
         status: "pending",
         invited_by: OTHER_OWNER,
         token: "f".repeat(48),
-        created_at: past(),
+        created_at: STRANGER_OPENED,
         expires_at: future(),
       },
       {
@@ -151,7 +184,7 @@ function world() {
         status: "accepted",
         invited_by: PARENT_OWNER,
         token: "a".repeat(48),
-        created_at: past(),
+        created_at: OPENED,
         expires_at: future(),
       },
       {
@@ -162,7 +195,7 @@ function world() {
         status: "pending",
         invited_by: PARENT_OWNER,
         token: "b".repeat(48),
-        created_at: past(),
+        created_at: OPENED,
         expires_at: past(),
       },
       // The location's own owner invited a tech later: not the franchise's.
@@ -174,7 +207,7 @@ function world() {
         status: "pending",
         invited_by: CHILD_OWNER,
         token: STAFF_TOKEN,
-        created_at: past(),
+        created_at: LATER,
         expires_at: future(),
       },
       // Nobody recorded as the sender.
@@ -186,7 +219,7 @@ function world() {
         status: "pending",
         invited_by: null,
         token: NULL_TOKEN,
-        created_at: past(),
+        created_at: OPENED,
         expires_at: future(),
       },
     ],
@@ -423,7 +456,7 @@ describe("only the invitations the franchise sent (#1106 review)", () => {
       status: "pending",
       invited_by: OTHER_OWNER,
       token: "e".repeat(48),
-      created_at: past(),
+      created_at: OPENED,
       expires_at: future(),
     });
     state.db = w.db;
@@ -434,4 +467,105 @@ describe("only the invitations the franchise sent (#1106 review)", () => {
       link({ data: { locationId: CHILD, inviteId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" } }),
     ).rejects.toThrow(NOT_FOUND);
   });
+});
+
+describe("only invitations written when the franchise opened the location (#1106 Rigel)", () => {
+  const MOVED = "moved-office-manager";
+  const INV_MOVED = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const MOVED_TOKEN = "9".repeat(48);
+  const MOVED_TO_PARENT = "2026-05-01T10:00:00+00:00";
+
+  // An office manager at the location made a staff invite there, was turned
+  // off at the location, then joined the parent: their only role is now there.
+  function movedSender(createdAt: string) {
+    const w = world();
+    w.tables.user_roles.push({
+      user_id: MOVED,
+      organization_id: PARENT,
+      role: "tech",
+      created_at: MOVED_TO_PARENT,
+    });
+    w.tables.org_invites.push({
+      id: INV_MOVED,
+      organization_id: CHILD,
+      email: "hire@north.test",
+      role: "tech",
+      status: "pending",
+      invited_by: MOVED,
+      token: MOVED_TOKEN,
+      created_at: createdAt,
+      expires_at: future(),
+    });
+    return w;
+  }
+
+  for (const [label, createdAt] of [
+    ["made at the location later", LATER],
+    // Even with created_at rewritten to the location's: they joined the parent after.
+    ["created_at rewritten to the opening", OPENED],
+  ] as const) {
+    it(`a sender who moved to the parent does not bring the location's invite (${label})`, async () => {
+      const w = movedSender(createdAt);
+      state.db = w.db;
+      const { list, link, resend, NOT_FOUND } = await fns();
+      const { invites } = await list();
+      expect(invites.map((i: any) => i.id)).not.toContain(INV_MOVED);
+      const json = JSON.stringify(invites);
+      expect(json).not.toContain("hire@north.test");
+      expect(json).not.toContain(MOVED_TOKEN);
+      await expect(link({ data: { locationId: CHILD, inviteId: INV_MOVED } })).rejects.toThrow(
+        NOT_FOUND,
+      );
+      await expect(resend({ data: { locationId: CHILD, inviteId: INV_MOVED } })).rejects.toThrow(
+        NOT_FOUND,
+      );
+      expect(sent).toHaveLength(0);
+      expect(w.writes.updates).toHaveLength(0);
+      expect(w.writes.inserts).toHaveLength(0);
+    });
+  }
+
+  it("a parent owner's invite made after the opening, in another transaction, is left out", async () => {
+    const w = world();
+    w.tables.org_invites.find((r) => r.id === INV)!.created_at = LATER;
+    state.db = w.db;
+    const { list, link, resend, NOT_FOUND } = await fns();
+    expect((await list()).invites.map((i: any) => i.id)).not.toContain(INV);
+    await expect(link({ data: { locationId: CHILD, inviteId: INV } })).rejects.toThrow(NOT_FOUND);
+    await expect(resend({ data: { locationId: CHILD, inviteId: INV } })).rejects.toThrow(NOT_FOUND);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("a deleted location is left out of the list and refused", async () => {
+    const w = world();
+    w.tables.organizations.find((o) => o.id === CHILD)!.deleted_at = LATER;
+    state.db = w.db;
+    const { list, link, resend, NOT_FOUND } = await fns();
+    expect((await list()).invites).toEqual([]);
+    await expect(link({ data: { locationId: CHILD, inviteId: INV } })).rejects.toThrow(NOT_FOUND);
+    await expect(resend({ data: { locationId: CHILD, inviteId: INV } })).rejects.toThrow(NOT_FOUND);
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("the demo rule on resend (#1106 Rigel, low)", () => {
+  for (const demoOrg of [CHILD, PARENT]) {
+    it(`a demo ${demoOrg === CHILD ? "location" : "franchise"} resends only to @demo.test`, async () => {
+      const w = world();
+      w.tables.organizations.find((o) => o.id === demoOrg)!.slug = "demo";
+      state.db = w.db;
+      const { resend } = await fns();
+      await expect(resend({ data: { locationId: CHILD, inviteId: INV } })).rejects.toThrow(
+        "Demo organization invites must use an @demo.test address",
+      );
+      expect(sent).toHaveLength(0);
+      expect(w.writes.updates).toHaveLength(0);
+      expect(w.writes.inserts).toHaveLength(0);
+
+      w.tables.org_invites.find((r) => r.id === INV)!.email = "owner@demo.test";
+      const r = await resend({ data: { locationId: CHILD, inviteId: INV } });
+      expect(r.emailSent).toBe(true);
+      expect(sent[0].to).toEqual(["owner@demo.test"]);
+    });
+  }
 });
