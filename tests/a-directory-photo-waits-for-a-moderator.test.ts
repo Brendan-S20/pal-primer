@@ -140,6 +140,7 @@ describe("the migration", () => {
       "20261128120100_an-invite-may-carry-a-name.sql", // does not touch the directory view
       "20261130120000_an-invitation-is-accepted-through-its-link.sql", // does not touch the directory view
       "20261130130000_owner-invites-come-from-an-owner.sql", // does not touch the directory view
+      "20261130150000_owner-invites-are-read-by-an-owner.sql", // does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
       expect(read(`supabase/migrations/${f}`)).not.toMatch(/directory/i);
