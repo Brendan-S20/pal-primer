@@ -86,16 +86,26 @@ BEGIN
   IF NOT _ok THEN RAISE NOTICE '1 PASS  pre-claim returned NULL and granted nothing'; END IF;
 END $$;
 
--- ── 2. THE CONVENIENCE SURVIVES: invited, then signed up ─────────────────
+-- ── 2. INVITED, THEN SIGNED UP: joins through the link ──────────────────
+-- Since 20261130120000 an account that was never on the staff accepts with
+-- its invitation's token; without it the function points to the link.
 DO $$
-DECLARE _org uuid;
+DECLARE _org uuid; _sent boolean := false;
 BEGIN
   PERFORM pg_temp.be('hire');
-  _org := public.accept_org_invite_for_current_user();
-  IF _org IS NULL THEN
-    RAISE EXCEPTION '2 FAIL  a genuine invitee could not join without a token';
+  BEGIN
+    _org := public.accept_org_invite_for_current_user();
+  EXCEPTION WHEN raise_exception THEN
+    _sent := SQLERRM LIKE 'This email has a pending invitation. Open the link%';
+  END;
+  IF NOT _sent THEN
+    RAISE EXCEPTION '2 FAIL  without its link the invitee got org % instead of the link message', _org;
   END IF;
-  RAISE NOTICE '2 PASS  invited-then-signed-up still joins with no token (org %)', _org;
+  _org := public.accept_org_invite_for_current_user('tok_genuine');
+  IF _org IS NULL THEN
+    RAISE EXCEPTION '2 FAIL  a genuine invitee could not join with its link';
+  END IF;
+  RAISE NOTICE '2 PASS  invited-then-signed-up joins with its link (org %)', _org;
 END $$;
 
 -- ── 3. THE TOKEN LETS A PRE-EXISTING ACCOUNT IN ──────────────────────────

@@ -33,7 +33,7 @@ describe("accept_org_invite_for_current_user lets a former member back in", () =
   it("the email path accepts an older account that is already on the inviting staff", () => {
     const { file, body } = newest();
     expect(body, file).toMatch(
-      /i\.created_at < _created\s*OR EXISTS \(SELECT 1 FROM public\.staff s\s*WHERE s\.user_id = _uid\s*AND s\.organization_id = i\.organization_id\)/,
+      /EXISTS \(SELECT 1 FROM public\.staff s\s*WHERE s\.user_id = _uid\s*AND s\.organization_id = i\.organization_id\)/,
     );
   });
 

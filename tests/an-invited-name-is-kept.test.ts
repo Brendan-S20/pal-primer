@@ -251,7 +251,10 @@ describe("accept_org_invite_for_current_user keeps the typed name (R2-10)", () =
 
   it("still keeps the pre-claim guard and the accepted-invitation-is-a-seat rule", () => {
     const { file, body } = newest();
-    expect(body, file).toMatch(/created_at < _created/);
+    // Since 20261130120000 the email path is for a former member only, which
+    // is stricter than the account-age rule it replaced.
+    expect(body, file).toMatch(/AND EXISTS \(SELECT 1 FROM public\.staff s/);
+    expect(body, file).not.toMatch(/OR EXISTS \(SELECT 1 FROM public\.staff s/);
     expect(body, file).toMatch(/token = _token/);
     expect(body, file).toMatch(/_name, _email, true\)/);
   });
