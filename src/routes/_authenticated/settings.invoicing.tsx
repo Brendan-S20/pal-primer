@@ -19,6 +19,7 @@ import {
 } from "@/lib/sales-tax";
 import { pageTitle } from "@/lib/page-title";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
 
 const key = ["automation"] as const;
 const taxKey = ["sales-tax-settings"] as const;
@@ -57,6 +58,7 @@ function InvoicingPage() {
   // Sales tax saves on its own button, so it says for itself what is unsaved.
   const [taxDirty, setTaxDirty] = useState(false);
   const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty || taxDirty);
+  const { saved, markSaved } = useSaveStatus(dirty);
 
   const mut = useMutation({
     mutationFn: () =>
@@ -67,9 +69,10 @@ function InvoicingPage() {
           invoiceGraceDays: graceDays,
         },
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Invoicing settings saved");
-      refetch();
+      await refetch();
+      markSaved();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -182,7 +185,7 @@ function InvoicingPage() {
         <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
           {mut.isPending ? "Saving…" : "Save invoicing settings"}
         </Button>
-        {dirty && <UnsavedNote />}
+        <SaveStatus dirty={dirty} saved={saved} />
       </div>
 
       <SalesTaxCard onDirtyChange={setTaxDirty} />
@@ -198,14 +201,6 @@ function percentText(bps: number): string {
 
 // Its own card with its own Save: the rate is a separate decision from the
 // payment terms above, and it moves every invoice made after it is saved.
-function UnsavedNote() {
-  return (
-    <p role="status" className="text-sm text-muted-foreground">
-      Unsaved changes
-    </p>
-  );
-}
-
 function SalesTaxCard({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const load = useServerFn(getSalesTaxSettings);
   const save = useServerFn(updateSalesTaxSettings);
@@ -226,15 +221,17 @@ function SalesTaxCard({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => vo
   const dirty =
     rateBps !== data.rateBps || (label.trim() || DEFAULT_SALES_TAX_LABEL) !== data.label;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const { saved, markSaved } = useSaveStatus(dirty);
 
   const mut = useMutation({
     mutationFn: () => {
       if (rateBps === null) throw new Error("Enter a rate between 0 and 25, like 8.25.");
       return save({ data: { rateBps, label: label.trim() || DEFAULT_SALES_TAX_LABEL } });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Sales tax saved");
-      refetch();
+      await refetch();
+      markSaved();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -294,7 +291,7 @@ function SalesTaxCard({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => vo
           <Button onClick={() => mut.mutate()} disabled={mut.isPending || rateBps === null}>
             {mut.isPending ? "Saving…" : "Save sales tax"}
           </Button>
-          {dirty && <UnsavedNote />}
+          <SaveStatus dirty={dirty} saved={saved} />
         </div>
       </CardContent>
     </Card>
