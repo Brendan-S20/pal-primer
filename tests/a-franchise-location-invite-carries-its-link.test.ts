@@ -151,26 +151,13 @@ describe("provisionFranchiseLocation", () => {
     expect(r.invited).toEqual([{ email: OWNER, role: "owner", emailed: false, link: null }]);
   });
 
-  it("the token in that email registers the invitee", async () => {
+  it("the browser that opens that link keeps the token for the invitee's first sign-in", async () => {
     state.adminDb = admin({ data: [{ email: OWNER, token: TOKEN }], error: null }).db;
     await provision();
-    const token = sent[0].text.match(/\/invite\/([0-9a-f]+)/)?.[1];
-    expect(token).toBe(TOKEN);
-
-    const { registerAccount, INVITATION_LINK_NEEDED } = await import("@/lib/auth-entry.functions");
-    const form = { email: OWNER, password: "Correct-Horse-Battery-9", displayName: "Dana Reyes" };
-    const reg = admin({ data: [{ token: TOKEN }], error: null });
-    state.adminDb = reg.db;
-    // Without the link: refused, as #1103 intends.
-    await expect((registerAccount as unknown as CallServerFn)({ data: form })).rejects.toThrow(
-      INVITATION_LINK_NEEDED,
-    );
-    expect(reg.seen.created).toHaveLength(0);
-    // With the token from the email: the account is made.
-    await expect(
-      (registerAccount as unknown as CallServerFn)({ data: { ...form, inviteToken: token } }),
-    ).resolves.toEqual({ ok: true });
-    expect(reg.seen.created).toHaveLength(1);
+    expect(sent[0].text.match(/\/invite\/([0-9a-f]+)/)?.[1]).toBe(TOKEN);
+    // Sign-up emails carry no invitation token: Get started keeps it here, and
+    // the first sign-in joins with it (lib/ensure-workspace.ts).
+    expect(read("src/routes/get-started.tsx")).toMatch(/rememberInviteToken\(token\)/);
   });
 });
 

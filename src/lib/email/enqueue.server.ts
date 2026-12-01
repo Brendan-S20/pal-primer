@@ -4,6 +4,7 @@
 // directly to the pgmq queue via supabaseAdmin. Do NOT import from route
 // files; import inside handlers with `await import(...)`.
 
+import { errorTag } from "@/lib/error-tag";
 import * as React from "react";
 import { render } from "react-email";
 import { EMAIL_TEXT_OPTIONS } from "@/lib/email/plain-text";
@@ -279,7 +280,7 @@ export async function enqueueAppEmail(params: EnqueueParams): Promise<EnqueueRes
     try {
       attachments = (await params.attachments()) ?? [];
     } catch (e) {
-      console.error("email attachment failed", params.templateName, e);
+      console.error("email attachment failed", params.templateName, errorTag(e));
       attachments = [];
     }
   }
@@ -318,7 +319,7 @@ export async function enqueueAppEmail(params: EnqueueParams): Promise<EnqueueRes
     html = await render(element);
     text = await render(element, EMAIL_TEXT_OPTIONS);
   } catch (e) {
-    console.error("email render failed", params.templateName, e);
+    console.error("email render failed", params.templateName, errorTag(e));
     return { ok: false, reason: "render_failed" };
   }
   const subject = typeof entry.subject === "function" ? entry.subject(mergedData) : entry.subject;
@@ -397,7 +398,7 @@ export async function enqueueAppEmail(params: EnqueueParams): Promise<EnqueueRes
     },
   });
   if (enqueueError) {
-    console.error("enqueue_email failed", enqueueError);
+    console.error("enqueue_email failed", errorTag(enqueueError));
     if (keyedMessageId) {
       // The pending row above claims a message that never reached the queue.
       // Turn it into the failure, so the once-per-key check lets the next

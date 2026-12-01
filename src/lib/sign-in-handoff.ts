@@ -237,5 +237,8 @@ export function signInFailureMessage(
   if (noise || (status !== null && status >= 500) || err.name === "AuthRetryableFetchError") {
     return `We couldn't ${what} just now. ${retry}`;
   }
+  // Only somebody with the right password is told this.
+  if (/email not confirmed/i.test(message))
+    return "Confirm your email first: open the link we sent you. If it has expired, use Forgot password? to get a new one.";
   return message;
 }

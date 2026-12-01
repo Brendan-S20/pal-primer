@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
@@ -18,13 +19,6 @@ import { resolveSupabaseUrl } from "@/lib/supabase-url";
 // The address-wide table is asked first because it is the older and larger;
 // the tokens are 64 random hex characters in both, so they cannot collide.
 type ClientTokenState = "ready" | "already" | "invalid";
-
-function redactEmail(email: string | null | undefined): string {
-  if (!email) return "***";
-  const [localPart, domain] = email.split("@");
-  if (!localPart || !domain) return "***";
-  return `${localPart[0]}***@${domain}`;
-}
 
 export const Route = createFileRoute("/email/unsubscribe")({
   server: {
@@ -149,7 +143,9 @@ export const Route = createFileRoute("/email/unsubscribe")({
             { _token: token },
           );
           if (redeemError) {
-            console.error("Failed to redeem client unsubscribe token", { error: redeemError });
+            console.error("Failed to redeem client unsubscribe token", {
+              code: errorTag(redeemError),
+            });
             return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
           }
           if (outcome === "unsubscribed") {
@@ -176,7 +172,7 @@ export const Route = createFileRoute("/email/unsubscribe")({
           .maybeSingle();
 
         if (updateError) {
-          console.error("Failed to mark token as used", { error: updateError, token });
+          console.error("Failed to mark token as used", { code: errorTag(updateError) });
           return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
         }
 
@@ -193,16 +189,11 @@ export const Route = createFileRoute("/email/unsubscribe")({
           );
 
         if (suppressError) {
-          console.error("Failed to suppress email", {
-            error: suppressError,
-            email_redacted: redactEmail(tokenRecord.email),
-          });
+          console.error("Failed to suppress email", { code: errorTag(suppressError) });
           return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
         }
 
-        console.log("Email unsubscribed", {
-          email_redacted: redactEmail(tokenRecord.email),
-        });
+        console.log("Email unsubscribed");
 
         return Response.json({ success: true });
       },

@@ -122,9 +122,7 @@ describe("messaging consent cannot be a condition of service", () => {
     // retried; the screen hands it the box's own state.
     const finish = readFileSync(join(root, "src/lib/finish-signup.ts"), "utf8");
     expect(finish).toMatch(/if \(form\.smsConsent && phone && !progress\.consentSaved\)/);
-    expect(getStarted).toMatch(
-      /\{ email, password, orgName, displayName, phone, smsConsent, promoCode \}/,
-    );
+    expect(getStarted).toMatch(/\{ email, orgName, displayName, phone, smsConsent, promoCode \}/);
   });
 
   // ── Twilio's SECOND rejection: "Consent for Messaging Cannot Be Part of

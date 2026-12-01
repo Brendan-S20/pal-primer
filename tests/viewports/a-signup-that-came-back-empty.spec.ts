@@ -18,7 +18,6 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { installStubBackend } from "./fixtures/stub-backend";
 
 const EMAIL = "new.owner@houndstack-sweep.test";
-const PASSWORD = "a-long-enough-password";
 const BUSINESS = "Great Lakes Yard Patrol";
 const NAME = "Robin Okafor-Lindqvist";
 
@@ -38,7 +37,6 @@ async function toFinishStep(page: Page) {
     Object.keys(document.querySelector("#gs-email") ?? {}).some((k) => k.startsWith("__react")),
   );
   await page.locator("#gs-email").fill(EMAIL);
-  await page.locator("#gs-pass").fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#gs-org").fill(BUSINESS);
   await page.locator("#gs-name").fill(NAME);
@@ -74,14 +72,9 @@ test("a create interrupted by a fresh page comes back where it was, and says so"
   // Not the blank first step QA saw.
   await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create my workspace" })).toBeVisible();
-  // The password is never kept, so it is asked for once more, here.
-  await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();
-  await page.locator("#gs-pass-again").fill(PASSWORD);
+  // Sign-up takes no password, so nothing has to be typed again.
   await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled();
-  expect(
-    await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage))),
-    "the password is never written to storage",
-  ).not.toContain(PASSWORD);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
   // And the earlier steps still hold what was typed.
   await page.getByRole("button", { name: "Back" }).click();

@@ -10,9 +10,8 @@ import {
   pendingInviteToken,
   rememberInviteToken,
 } from "@/lib/ensure-workspace";
-import { checkEmailAccount } from "@/lib/auth-entry.functions";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
-import { handOffSignupEmail, takeExistingAccount } from "@/lib/signup-email";
+import { handOffSignupEmail } from "@/lib/signup-email";
 import {
   forgetSignInStep,
   handOffSignIn,
@@ -171,25 +170,8 @@ function AuthPage() {
     setStage("email");
   };
   const setInfo = (text: string) => setAlert({ kind: "info", text });
-  // Set when the person came from a sign-up form whose address already has an
-  // account (#765): the reset is offered as a button in the message, not only
-  // as the small link beside the password label.
-  const [offerReset, setOfferReset] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const taken = takeExistingAccount();
-    if (taken) {
-      setEmail(taken);
-      setStage("password");
-      setOfferReset(true);
-      setAlert({
-        kind: "info",
-        // Said for a teammate who was taken off a business too (#765): once
-        // signed in, /no-workspace or /access-off is where they start their own.
-        text: "That email already has a HoundStack login. Sign in with its password, or reset it if you don't know it. Once you're in, you can start your own business with it.",
-      });
-      return;
-    }
     // A STALE FILL (#785, 2026-11-11). This page is server-rendered, and a
     // sign-out is a full load of it: in a cold window the form is on screen,
     // and takes typing and autofill, for seconds before React attaches. That
@@ -570,48 +552,47 @@ function AuthPage() {
     }
   };
 
-  // Identifier-first (ERP-style rework): email first; if the account exists
-  // we reveal the password step, otherwise we hand off to the Get-started
-  // walkthrough with the email carried over.
-  const checkFn = useServerFn(checkEmailAccount);
+  // Identifier-first (ERP-style rework): email first, then the password step,
+  // for every address. The page does not ask the server whether an address has
+  // an account: any answer to that is an answer to anybody. Somebody new takes
+  // "Create an account", offered on both steps.
   const emailValid = /.+@.+\..+/.test(email);
 
-  const continueWithEmail = async (e: React.FormEvent) => {
+  const continueWithEmail = (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailValid) return;
     setError(null);
-    setLoading(true);
-    try {
-      const r = await checkFn({ data: { email: email.trim() } });
-      setLoading(false);
-      if (r.exists) {
-        rememberSignInStep(email);
-        setStage("password");
-      } else {
-        // The invitation goes with them. Without it /get-started asks for a
-        // business name and builds a new one, and the invite stays pending.
-        // The address does not ride in the URL (#651): it is handed over in
-        // this tab's sessionStorage.
-        handOffSignupEmail(email);
-        navigate({
-          to: "/get-started",
-          search: { ...(inviteToken ? { invite: inviteToken } : {}) } as never,
-        });
-      }
-    } catch (err) {
-      setLoading(false);
-      setError(signInFailureMessage(err, "email-check"));
-    }
+    rememberSignInStep(email);
+    setStage("password");
   };
 
   /** Straight to the Get-started walkthrough (#791). An address already typed
-   *  goes with it the same way Continue hands it on (#651), and one that turns
-   *  out to have an account comes back here on the password step (#765). */
+   *  goes with it in this tab, never in the URL (#651). So does an
+   *  invitation: without it /get-started asks for a business name and builds a
+   *  new one, and the invite stays pending (#568). */
   const createAccount = () => {
     setAlert(null);
     if (emailValid) handOffSignupEmail(email);
-    navigate({ to: "/get-started", search: {} as never });
+    navigate({
+      to: "/get-started",
+      search: { ...(inviteToken ? { invite: inviteToken } : {}) } as never,
+    });
   };
+
+  const newHere = (
+    <div className="space-y-2 pt-1">
+      <p className="text-center text-sm text-muted-foreground">New to {APP_NAME}?</p>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        onClick={createAccount}
+        disabled={loading}
+      >
+        {inviteToken ? "Create your account to join" : "Create an account"}
+      </Button>
+    </div>
+  );
 
   // Asks nothing about memberships, and must not: an account with no business
   // is exactly who needs this most (#765).
@@ -621,7 +602,6 @@ function AuthPage() {
   // email" for a message that is never coming.
   const forgotPassword = async () => {
     setAlert(null);
-    setOfferReset(false);
     if (!emailValid) return setError("Enter your email address first.");
     setLoading(true);
     const r = await requestPasswordReset(supabase, email, await passwordResetRedirectHere());
@@ -634,7 +614,7 @@ function AuthPage() {
     <PublicShell tagline={APP_DESCRIPTION}>
       <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
         <h1 className="text-lg font-semibold">
-          {stage === "email" ? "Sign in or create your account" : "Welcome back"}
+          {stage === "email" ? "Sign in or create your account" : "Sign in"}
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {stage === "email"
@@ -673,26 +653,11 @@ function AuthPage() {
                 </p>
               )}
             <Button type="submit" disabled={loading || !emailValid} className="w-full">
-              {loading ? "Checking…" : "Continue"}
+              Continue
             </Button>
             {/* A new owner's way in, as a control rather than a line of footer
-                copy (#791). The screen read as sign-in only. Not offered on an
-                invitation: an invited teammate joins a business, and the email
-                step above already carries the invite to /get-started. */}
-            {!inviteToken && (
-              <div className="space-y-2 pt-1">
-                <p className="text-center text-sm text-muted-foreground">New to {APP_NAME}?</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={createAccount}
-                  disabled={loading}
-                >
-                  Create an account
-                </Button>
-              </div>
-            )}
+                copy (#791). The screen read as sign-in only. */}
+            {newHere}
           </form>
         ) : (
           <form onSubmit={handleSignIn} className="mt-4 space-y-3">
@@ -734,12 +699,12 @@ function AuthPage() {
                 if (inviteToken && invitedEmail) setEmail(invitedEmail);
                 setPassword("");
                 setAlert(null);
-                setOfferReset(false);
               }}
               className="w-full text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-primary"
             >
               Use a different email
             </button>
+            {newHere}
           </form>
         )}
 
@@ -880,21 +845,6 @@ function AuthPage() {
             {inviteRefused && (
               <Button type="button" variant="outline" size="sm" onClick={switchAccounts}>
                 Sign out and switch accounts
-              </Button>
-            )}
-            {offerReset && stage === "password" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setResetting(true);
-                  void forgotPassword().finally(() => setResetting(false));
-                }}
-                disabled={loading}
-                aria-busy={resetting || undefined}
-              >
-                {resetting ? "Sending reset link…" : "Email me a reset link"}
               </Button>
             )}
           </div>

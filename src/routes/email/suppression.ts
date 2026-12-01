@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 import { createClient } from "@supabase/supabase-js";
 import { Webhook, WebhookVerificationError } from "svix";
 import { createFileRoute } from "@tanstack/react-router";
@@ -114,7 +115,7 @@ export const Route = createFileRoute("/email/suppression")({
             console.error("Resend webhook signature verification failed", { message: err.message });
             return Response.json({ error: "Invalid signature" }, { status: 401 });
           }
-          console.error("Unexpected error verifying Resend webhook", { err });
+          console.error("Unexpected error verifying Resend webhook", { code: errorTag(err) });
           return Response.json({ error: "Internal error" }, { status: 500 });
         }
 
@@ -130,7 +131,6 @@ export const Route = createFileRoute("/email/suppression")({
         if (!reason) {
           console.log("Resend non-suppression event", {
             type: event.type,
-            email_redacted: recipient ? recipient[0] + "***@" + recipient.split("@")[1] : null,
             provider_message_id: providerMessageId,
           });
           return Response.json({ success: true, handled: false, event: event.type });
@@ -160,8 +160,7 @@ export const Route = createFileRoute("/email/suppression")({
 
         if (suppressError) {
           console.error("Failed to upsert suppressed email", {
-            error: suppressError,
-            email_redacted: normalizedEmail[0] + "***@" + normalizedEmail.split("@")[1],
+            code: errorTag(suppressError),
           });
           return Response.json({ error: "Failed to write suppression" }, { status: 500 });
         }
@@ -177,11 +176,12 @@ export const Route = createFileRoute("/email/suppression")({
         });
 
         if (insertError) {
-          console.warn("Failed to insert email_send_log for suppression", { error: insertError });
+          console.warn("Failed to insert email_send_log for suppression", {
+            code: errorTag(insertError),
+          });
         }
 
         console.log("Resend suppression processed", {
-          email_redacted: normalizedEmail[0] + "***@" + normalizedEmail.split("@")[1],
           reason,
           event: event.type,
           has_provider_id: !!providerMessageId,

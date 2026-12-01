@@ -137,15 +137,22 @@ export async function requestPasswordReset(
   client: ResetClient,
   email: string,
   redirectTo: string,
+  /** Told what refused the send, for a caller that has to act on which refusal
+   *  it was (lib/auth-entry.functions.ts). Never shown to anybody. */
+  onRefused?: (error: ResetErrorLike) => void,
 ): Promise<ResetRequestResult> {
   const trimmed = email.trim();
   if (!/.+@.+\..+/.test(trimmed)) return { ok: false, message: RESET_BAD_EMAIL };
   try {
     const { error } = await client.auth.resetPasswordForEmail(trimmed, { redirectTo });
-    if (error) return { ok: false, message: describeResetError(error) };
+    if (error) {
+      onRefused?.(error);
+      return { ok: false, message: describeResetError(error) };
+    }
     return { ok: true, sentTo: trimmed };
   } catch (err) {
     // A network failure rejects rather than returning { error }.
+    onRefused?.(err as ResetErrorLike);
     return { ok: false, message: describeResetError(err as ResetErrorLike) };
   }
 }

@@ -13,13 +13,17 @@
 //      console.error and the page moved on to /onboarding, so the record the
 //      business is required to keep, and was told it was keeping, was lost.
 //
+// A new account has no password and no session until its owner opens the
+// emailed link, so the first press stops at "check-email" and the first sign-in finishes setup
+// (lib/ensure-workspace.ts). The rest of this runs for a page resumed while
+// already signed in.
+//
 // So each step is marked done on `progress` as it lands, a retry starts from
 // the first one that has not, and a failed consent stops here like any other
 // failed save. The verification email stays best-effort: it is not a setting.
 
 export type SignupForm = {
   email: string;
-  password: string;
   orgName: string;
   displayName: string;
   phone: string;
@@ -37,7 +41,6 @@ export const newSignupProgress = (): SignupProgress => ({
 
 export type SignupDeps = {
   registerAccount: (a: { data: Record<string, unknown> }) => Promise<unknown>;
-  signIn: (email: string, password: string) => Promise<{ error: unknown }>;
   acceptPendingInvite: () => Promise<unknown>;
   bootstrapOrganization: (a: {
     data: Record<string, unknown>;
@@ -57,7 +60,10 @@ export type SignupDeps = {
   onVerificationSettled?: (sent: boolean) => void;
 };
 
-export type SignupOutcome = "joined-team" | "workspace";
+/** "check-email": the account was asked for and nothing else can happen until
+ *  the address is confirmed. The other two are for a page that is already
+ *  signed in to the account it was creating (#882). */
+export type SignupOutcome = "check-email" | "joined-team" | "workspace";
 
 export async function finishSignup(
   form: SignupForm,
@@ -68,22 +74,20 @@ export async function finishSignup(
   const phone = form.phone.trim();
 
   if (!progress.registered) {
-    // Frictionless signup: the account is created server-side auto-confirmed
-    // so there's no email-confirmation wall. Verifying the address is a to-do
-    // afterwards (and gates Stripe Express until done).
+    // The account cannot be signed in to until its address is confirmed, so
+    // this stops here. The business, the texting consent and the invitation
+    // are taken care of at the first sign-in (lib/ensure-workspace.ts), from
+    // what registerAccount kept.
     await deps.registerAccount({
       data: {
         email,
-        password: form.password,
         orgName: form.orgName.trim(),
         displayName: form.displayName.trim(),
         phone: phone || undefined,
         smsConsent: form.smsConsent && !!phone,
       },
     });
-    const { error } = await deps.signIn(email, form.password);
-    if (error) throw error;
-    progress.registered = true;
+    return "check-email";
   }
 
   if (!progress.bootstrapped) {

@@ -153,9 +153,10 @@ describe("Create my workspace does not wait for the verification email", () => {
     smsConsent: false,
     promoCode: "",
   };
+  /** Setup runs for a person who is signed in and resuming. */
+  const signedUp = () => ({ ...newSignupProgress(), registered: true });
   const deps = (sendEmailVerification: () => Promise<unknown>) => ({
     registerAccount: vi.fn(async () => ({ ok: true })),
-    signIn: vi.fn(async () => ({ error: null })),
     acceptPendingInvite: vi.fn(async () => null),
     bootstrapOrganization: vi.fn(async () => ({ promoStored: null })),
     recordSmsConsent: vi.fn(async () => ({ ok: true })),
@@ -171,7 +172,7 @@ describe("Create my workspace does not wait for the verification email", () => {
     // A send that never answers. Before #786 finishSignup never resolved.
     const d = deps(() => new Promise(() => {}));
     const outcome = await Promise.race([
-      finishSignup(form, newSignupProgress(), d),
+      finishSignup(form, signedUp(), d),
       new Promise((r) => setTimeout(() => r("still waiting on the email"), 50)),
     ]);
     expect(outcome).toBe("workspace");
@@ -184,7 +185,7 @@ describe("Create my workspace does not wait for the verification email", () => {
     const d = deps(async () => {
       throw new Error("mail provider down");
     });
-    await expect(finishSignup(form, newSignupProgress(), d)).resolves.toBe("workspace");
+    await expect(finishSignup(form, signedUp(), d)).resolves.toBe("workspace");
     await new Promise((r) => setTimeout(r, 0));
     expect(logged).toHaveBeenCalledWith("verification email send failed", expect.any(Error));
   });
@@ -200,7 +201,7 @@ describe("Create my workspace does not wait for the verification email", () => {
       ...deps(() => new Promise<void>((r) => (release = r))),
       onVerificationSettled: (sent: boolean) => settled.push(sent),
     };
-    await expect(finishSignup(form, newSignupProgress(), d)).resolves.toBe("workspace");
+    await expect(finishSignup(form, signedUp(), d)).resolves.toBe("workspace");
     expect(settled).toEqual([]);
     release();
     await new Promise((r) => setTimeout(r, 0));
@@ -216,7 +217,7 @@ describe("Create my workspace does not wait for the verification email", () => {
       }),
       onVerificationSettled: (sent: boolean) => settled.push(sent),
     };
-    await finishSignup(form, newSignupProgress(), d);
+    await finishSignup(form, signedUp(), d);
     await new Promise((r) => setTimeout(r, 0));
     expect(settled).toEqual([false]);
   });
@@ -228,7 +229,7 @@ describe("Create my workspace does not wait for the verification email", () => {
       acceptPendingInvite: vi.fn(async () => "org-1"),
       onVerificationSettled: (sent: boolean) => settled.push(sent),
     };
-    await expect(finishSignup(form, newSignupProgress(), d)).resolves.toBe("joined-team");
+    await expect(finishSignup(form, signedUp(), d)).resolves.toBe("joined-team");
     await new Promise((r) => setTimeout(r, 0));
     expect(settled).toEqual([]);
     expect(d.sendEmailVerification).not.toHaveBeenCalled();

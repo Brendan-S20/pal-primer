@@ -1,3 +1,5 @@
+import { errorTag } from "@/lib/error-tag";
+
 /**
  * Whether an account with no business is a signup that has not finished, or a
  * person who used to belong to one.
@@ -26,6 +28,11 @@
  */
 export const SIGNUP_ORG_PENDING = "signup_org_pending" as const;
 
+/** When a set-password link last went to an address that was signed up again
+ *  while still waiting for confirmation. app_metadata, like the marker above,
+ *  so only the server can write it. */
+export const SIGNUP_LINK_SENT_AT = "signup_link_sent_at" as const;
+
 export function isUnfinishedSignup(user: {
   app_metadata?: Record<string, unknown> | null;
 }): boolean {
@@ -40,8 +47,8 @@ export async function clearSignupMarker(admin: any, userId: string): Promise<voi
     const { error } = await admin.auth.admin.updateUserById(userId, {
       app_metadata: { [SIGNUP_ORG_PENDING]: false },
     });
-    if (error) console.error("clearing the signup marker failed", error.message);
+    if (error) console.error("clearing the signup marker failed", errorTag(error));
   } catch (e) {
-    console.error("clearing the signup marker failed", (e as Error).message);
+    console.error("clearing the signup marker failed", errorTag(e));
   }
 }

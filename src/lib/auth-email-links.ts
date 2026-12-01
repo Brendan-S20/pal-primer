@@ -43,8 +43,50 @@ function originOf(url: string | null | undefined): string | null {
   }
 }
 
+/** The pages on the app that an auth email may send its reader to. */
+const EMAIL_DESTINATIONS = ["", "/", "/auth", "/reset-password"];
+
+/**
+ * Where an auth email's link may take its reader. Whoever asks the auth server
+ * for an email chooses `redirect_to`, and needs no right to the inbox to do
+ * it, so an invitation page reached that way would join the reader to the
+ * asker's business. A path can be spelled too many ways to filter ("//invite",
+ * "/%69nvite"), so nothing is filtered: only these addresses, written exactly
+ * like this on this app or Supabase's site URL, and the iOS hand-back are kept.
+ * Anything else becomes the app's /auth.
+ */
+export function emailDestination(
+  asked: string,
+  appOrigin: string,
+  siteUrl: string | null | undefined,
+): string {
+  if (asked === NATIVE_OAUTH_REDIRECT) return asked;
+  const canonical = appOrigin.replace(/\/+$/, "");
+  const origins = [canonical, originOf(siteUrl)];
+  const known = origins.some(
+    (origin) => origin && EMAIL_DESTINATIONS.some((path) => asked === `${origin}${path}`),
+  );
+  return known ? asked : `${canonical}/auth`;
+}
+
+/** Where a sign-up confirmation email goes. It carries no token: opening it
+ *  confirms nothing and signs nobody in. The page offers to send a
+ *  set-password link, and that link is what confirms the address, after the
+ *  auth server has removed whatever password the account held. */
+export function finishSignupUrl(appOrigin: string): string {
+  return `${appOrigin.replace(/\/+$/, "")}/reset-password?${FINISH_SIGNUP_QUERY}`;
+}
+
+export const FINISH_SIGNUP_QUERY = "finish=signup";
+
+/** The two email types that confirm an address and keep the password the
+ *  account already holds, which its reader may never have chosen. */
+export function confirmsKeepingPassword(type: string): boolean {
+  return type === "signup" || type === "email";
+}
+
 export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
-  const back = i.redirectTo || i.siteUrl || i.appOrigin;
+  const back = emailDestination(i.redirectTo || i.siteUrl || i.appOrigin, i.appOrigin, i.siteUrl);
   return (
     `${i.supabaseUrl.replace(/\/+$/, "")}/auth/v1/verify` +
     `?token=${encodeURIComponent(i.tokenHash)}` +
@@ -54,15 +96,17 @@ export function hostedVerifyUrl(i: AuthEmailLinkInput): string {
 }
 
 /**
- * The URL the email's button opens. A recovery goes straight to
+ * The URL the email's button opens. A sign-up confirmation gets no working
+ * confirmation link (finishSignupUrl). A recovery goes straight to
  * /reset-password on the app (on the origin it was requested from when that
  * is this app or Supabase's site URL, otherwise the canonical one); every
  * other type, and a recovery for the iOS app, goes through Supabase's hosted
  * verify endpoint as before.
  */
 export function authEmailLink(i: AuthEmailLinkInput): string {
+  if (confirmsKeepingPassword(i.type)) return finishSignupUrl(i.appOrigin);
   if (i.type !== "recovery") return hostedVerifyUrl(i);
-  if (i.redirectTo && i.redirectTo.startsWith(NATIVE_OAUTH_REDIRECT)) return hostedVerifyUrl(i);
+  if (i.redirectTo === NATIVE_OAUTH_REDIRECT) return hostedVerifyUrl(i);
 
   const canonical = i.appOrigin.replace(/\/+$/, "");
   const trusted = new Set([canonical, originOf(i.siteUrl)].filter(Boolean) as string[]);

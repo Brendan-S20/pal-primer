@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { PublicShell } from "@/components/PublicShell";
 import { PasswordField } from "@/components/PasswordField";
 import { isPasswordAcceptable, isPasswordRejection } from "@/lib/password-policy";
 import { pageTitle } from "@/lib/page-title";
+import { FINISH_SIGNUP_QUERY } from "@/lib/auth-email-links";
 import {
   RESET_PASSWORD_PATH,
   abandonRecovery,
@@ -27,13 +28,15 @@ export const Route = createFileRoute("/reset-password")({
   // No hydration timer for a client-only route; see _authenticated/route.tsx.
   pendingMinMs: 0,
   head: () => ({
-    meta: [{ title: pageTitle("Reset your password") }, { name: "robots", content: "noindex" }],
+    meta: [{ title: pageTitle("Set your password") }, { name: "robots", content: "noindex" }],
   }),
   component: ResetPasswordPage,
 });
 
 type Phase =
   | { kind: "verifying" }
+  /** Opened from a sign-up email, which carries no token. */
+  | { kind: "finish" }
   | { kind: "ready" }
   | { kind: "invalid"; message: string }
   | { kind: "done" };
@@ -44,7 +47,15 @@ type Phase =
 // checks is cleared only on success.
 function ResetPasswordPage() {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<Phase>({ kind: "verifying" });
+  const [phase, setPhase] = useState<Phase>(() =>
+    window.location.search === `?${FINISH_SIGNUP_QUERY}`
+      ? { kind: "finish" }
+      : { kind: "verifying" },
+  );
+  // Fixed for the page's life: no link is read and no session is used. One
+  // already signed in on this device may be somebody else's, and with no
+  // link to check, the code below would offer to change its password.
+  const finishing = useRef(phase.kind === "finish");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -64,6 +75,7 @@ function ResetPasswordPage() {
   const heldCheck = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    if (finishing.current) return;
     let cancelled = false;
     // PASSWORD_RECOVERY fires when supabase-js reads a recovery hash itself.
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
@@ -153,10 +165,11 @@ function ResetPasswordPage() {
   return (
     <PublicShell>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold">Set a new password</h1>
+        <h1 className="text-2xl font-semibold">Set your password</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {phase.kind === "verifying" && "Checking your reset link…"}
-          {phase.kind === "ready" && "Choose a strong password to finish resetting."}
+          {phase.kind === "finish" && "One more step."}
+          {phase.kind === "ready" && "Choose a strong password to finish."}
           {phase.kind === "invalid" && "This link can't be used."}
           {phase.kind === "done" && "All set."}
         </p>
@@ -215,6 +228,7 @@ function ResetPasswordPage() {
       )}
 
       {phase.kind === "invalid" && <ResendResetLink message={phase.message} />}
+      {phase.kind === "finish" && <ResendResetLink finishing />}
 
       {phase.kind === "done" && (
         <div
@@ -239,7 +253,7 @@ function ResetPasswordPage() {
 
 /** The expired/used-link state: say so, and offer a fresh link right here
  *  rather than sending the person back through sign-in to find the button. */
-function ResendResetLink({ message }: { message: string }) {
+function ResendResetLink({ message, finishing }: { message?: string; finishing?: boolean }) {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -252,19 +266,25 @@ function ResendResetLink({ message }: { message: string }) {
     setSending(false);
     setResult(
       r.ok
-        ? { ok: true, text: `If ${r.sentTo} has an account, a new reset link is on its way.` }
+        ? { ok: true, text: `If ${r.sentTo} has an account, a link is on its way.` }
         : { ok: false, text: r.message },
     );
   };
 
   return (
     <div className="space-y-4">
-      <div
-        role="alert"
-        className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
-      >
-        {message}
-      </div>
+      {finishing ? (
+        <p className="text-center text-sm text-muted-foreground">
+          To finish creating your account, send yourself a link to set your password.
+        </p>
+      ) : (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          {message}
+        </div>
+      )}
       <form onSubmit={send} className="space-y-3 rounded-lg border bg-card p-(--card-pad)">
         <div className="space-y-2">
           <Label htmlFor="reset-email">Email</Label>
@@ -279,7 +299,7 @@ function ResendResetLink({ message }: { message: string }) {
           />
         </div>
         <Button type="submit" disabled={sending || !email.trim()} className="w-full">
-          {sending ? "Sending…" : "Send a new reset link"}
+          {sending ? "Sending…" : finishing ? "Email me the link" : "Send a new reset link"}
         </Button>
         {result && (
           <p
@@ -290,7 +310,16 @@ function ResendResetLink({ message }: { message: string }) {
           </p>
         )}
       </form>
-      <BackToSignIn label="Back to sign in" />
+      {finishing ? (
+        // A plain link: leaving this page must not sign anybody out.
+        <p className="text-center text-sm">
+          <Link to="/auth" className="underline">
+            Back to sign in
+          </Link>
+        </p>
+      ) : (
+        <BackToSignIn label="Back to sign in" />
+      )}
     </div>
   );
 }

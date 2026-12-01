@@ -11,12 +11,7 @@ import {
 } from "@/lib/signup-attribution";
 import { supabase } from "@/integrations/supabase/client";
 import { bootstrapOrganization, recordSmsConsent, validateSignupCode } from "@/lib/org.functions";
-import {
-  checkEmailAccount,
-  checkNewPassword,
-  registerAccount,
-  sendEmailVerification,
-} from "@/lib/auth-entry.functions";
+import { registerAccount, sendEmailVerification } from "@/lib/auth-entry.functions";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
 import {
   acceptPendingInvite,
@@ -31,23 +26,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PublicShell } from "@/components/PublicShell";
-import { PasswordField } from "@/components/PasswordField";
-import {
-  isPasswordAcceptable,
-  isPasswordRejection,
-  passwordRejectionMessage,
-} from "@/lib/password-policy";
 import { SMS_CONSENT_TEXT, SmsOptInFields, SmsOptInHeading } from "@/components/SmsOptInFields";
 import { APP_NAME } from "@/lib/scoop";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { pageTitle } from "@/lib/page-title";
 import { deviceTimezone } from "@/lib/org-timezone";
-import {
-  EMAIL_ALREADY_REGISTERED,
-  handOffExistingAccount,
-  handOffSignupEmail,
-  takeSignupEmail,
-} from "@/lib/signup-email";
+import { handOffSignupEmail, takeSignupEmail } from "@/lib/signup-email";
+import { CheckYourEmail } from "@/components/CheckYourEmail";
 import { finishSignup, newSignupProgress, signupErrorMessage } from "@/lib/finish-signup";
 import {
   clearSignupDraft,
@@ -106,26 +91,6 @@ export { SMS_CONSENT_TEXT } from "@/components/SmsOptInFields";
 // rejected the toll-free verification for it (30475).
 const STEPS = ["Your account", "Your business", "Finish"] as const;
 
-/**
- * A taken address goes to sign-in, never to an error on a sign-up form (#765).
- *
- * "That email already has an account. Sign in instead." was true and left the
- * person on a form that could not proceed, with a password they may not know.
- * A teammate who was taken off a business and tries to start again lands here
- * first. /auth opens on the password step with the address filled in and
- * "Forgot password?" beside it. An invitation token, if there is one, is
- * already kept (rememberInviteToken) and is accepted after that sign-in.
- */
-function sendToSignIn(navigate: ReturnType<typeof useNavigate>, email: string) {
-  handOffExistingAccount(email);
-  navigate({ to: "/auth" });
-}
-
-/** True when a thrown error is registerAccount's "already has an account". */
-function isTakenEmail(err: unknown): boolean {
-  return err instanceof Error && err.message === EMAIL_ALREADY_REGISTERED;
-}
-
 function GetStartedPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -147,65 +112,26 @@ function NewBusinessPage() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // This address has a pending teammate invitation (#651). Then the page is a
-  // join: it asks for a name, never for a business, and never says
-  // "workspace". Decided on step 0, before the business step can be seen.
-  const [invited, setInvited] = useState(false);
-  const [checking, setChecking] = useState(false);
+  // The account has been asked for: nothing more happens here until the
+  // link sent to the address is opened.
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
+  // No password is asked for here: it is set from the emailed link, once the
+  // inbox is proved (lib/auth-entry.functions.ts).
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [orgName, setOrgName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
   // How far "Create my workspace" got, so a retry resumes rather than
-  // repeats (src/lib/finish-signup.ts). Above the `invited` early
+  // repeats (src/lib/finish-signup.ts). Above the `sentTo` early
   // return, so it is called on every render.
   const progress = useRef(newSignupProgress());
-  // Drawn again partway through, with no password to hand (it is never kept):
-  // the last step asks for it once more (#785 (a)).
-  const [askPasswordAgain, setAskPasswordAgain] = useState(false);
   // A restored draft is checked against the session on this device before
-  // the last step decides whether it needs the password (#882): a reload
+  // the last step decides what to say (#882): a reload
   // after "Create my workspace" made the account is already signed in.
   const [resuming, setResuming] = useState(false);
   const [resumedSignedIn, setResumedSignedIn] = useState(false);
-  // The auth server refused a password the rules passed (its leaked-password
-  // check, #807). Said on a password field on the step the person is on, so
-  // nothing else they typed has to be walked back through or typed again.
-  const [passwordRejected, setPasswordRejected] = useState<string | null>(null);
-  // What is in the field right now, for an answer that arrives after the
-  // person has typed on.
-  const passwordNow = useRef("");
-  const changePassword = (value: string) => {
-    passwordNow.current = value;
-    setPassword(value);
-    setPasswordRejected(null);
-  };
-  // The leaked-password check, asked of the server on the FIRST step (#807):
-  // when the person leaves the field, and again (the same answer, not a
-  // second request) when they press Continue. Only a password the shared
-  // rules already pass is sent; "couldn't tell" lets them carry on, and
-  // registerAccount at the end is still the check that decides.
-  const earlyCheck = useRef<{ value: string; answer: Promise<string | null> } | null>(null);
-  const passwordServerProblem = (value: string): Promise<string | null> => {
-    if (!isPasswordAcceptable(value)) return Promise.resolve(null);
-    if (earlyCheck.current?.value !== value) {
-      const answer = Promise.resolve()
-        .then(() => checkNewPassword({ data: { password: value } }))
-        .then((r) => (r && r.ok === false && r.problem ? r.problem : null))
-        .catch(() => null);
-      earlyCheck.current = { value, answer };
-    }
-    return earlyCheck.current.answer;
-  };
-  const checkPasswordOnLeave = () => {
-    const value = passwordNow.current;
-    void passwordServerProblem(value).then((problem) => {
-      if (problem && passwordNow.current === value) setPasswordRejected(problem);
-    });
-  };
   // Nothing is written until what was kept has been read back, so the first,
   // empty render can never overwrite a draft it was about to restore.
   const draftRead = useRef(false);
@@ -248,7 +174,6 @@ function NewBusinessPage() {
             progress.current.registered = true;
             setResumedSignedIn(true);
           }
-          setAskPasswordAgain(resume.askPassword);
           if (draft.creating) {
             setError(
               resume.signedIn ? SIGNUP_RESUMED_SIGNED_IN_MESSAGE : SIGNUP_INTERRUPTED_MESSAGE,
@@ -265,7 +190,7 @@ function NewBusinessPage() {
   }, []);
 
   useEffect(() => {
-    if (!draftRead.current || invited) return;
+    if (!draftRead.current || sentTo) return;
     saveSignupDraft({
       step,
       email,
@@ -276,7 +201,7 @@ function NewBusinessPage() {
       promoCode,
       creating: busy && step === 2,
     });
-  }, [step, email, orgName, displayName, phone, smsConsent, promoCode, busy, invited]);
+  }, [step, email, orgName, displayName, phone, smsConsent, promoCode, busy, sentTo]);
 
   const checkPromo = async (value: string) => {
     const code = value.trim();
@@ -310,176 +235,22 @@ function NewBusinessPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const step0Valid = /.+@.+\..+/.test(email) && isPasswordAcceptable(password);
-  const passwordOk = isPasswordAcceptable(password);
+  const step0Valid = /.+@.+\..+/.test(email);
 
-  const continueFromAccount = async () => {
-    setError(null);
-    setChecking(true);
-    const typed = password;
-    const passwordProblem = passwordServerProblem(typed);
-    // A new address: the password is about to be this account's, so a refusal
-    // the auth server would give at the end is given here, on the field it is
-    // about, and Continue stays put. Never rejects.
-    const passwordRefused = async () => {
-      const problem = await passwordProblem;
-      if (!problem) return false;
-      if (passwordNow.current === typed) setPasswordRejected(problem);
-      document.getElementById("gs-pass")?.focus();
-      return true;
-    };
-    try {
-      const r = await checkEmailAccount({ data: { email: email.trim() } });
-      if (r.exists) {
-        sendToSignIn(navigate, email);
-        return;
-      }
-      if (await passwordRefused()) return;
-      if (r.pendingInvite) {
-        setInvited(true);
-        return;
-      }
-    } catch {
-      // The check is a courtesy. finish() still joins a pending invitation
-      // before it would build anything.
-      if (await passwordRefused()) return;
-    } finally {
-      setChecking(false);
-    }
-    setStep(1);
-  };
-
-  const join = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      await registerAccount({
-        data: {
-          email: email.trim(),
-          password,
-          displayName: displayName.trim(),
-          inviteToken: pendingInviteToken() ?? undefined,
-        },
-      });
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInErr) throw signInErr;
-      if (!(await acceptPendingInvite())) {
-        throw new Error(
-          "Your account is created, but the invitation could not be used. Open the link in the invitation email, or ask for a new one.",
-        );
-      }
-      clearSignupAttribution();
-      clearSignupDraft();
-      navigate({ to: "/auth" });
-    } catch (err) {
-      setBusy(false);
-      if (isPasswordRejection(err)) {
-        // The join form has no password field of its own (it was typed on
-        // the first step); one appears and stays while a new one is typed.
-        setAskPasswordAgain(true);
-        setPasswordRejected(passwordRejectionMessage((err as Error).message));
-        return;
-      }
-      if (isTakenEmail(err)) return sendToSignIn(navigate, email);
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
-    }
-  };
-
-  if (invited) {
-    return (
-      <PublicShell tagline="Join your team on HoundStack." className="max-w-lg">
-        <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (displayName.trim() && passwordOk && !passwordRejected) join();
-            }}
-          >
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold">You have been invited</h1>
-              <p className="text-sm text-muted-foreground">
-                <span className="break-words">{email.trim()}</span> has an invitation to join a
-                team. Add your name to finish.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="gs-name">Your name</Label>
-              <Input
-                id="gs-name"
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Jane Doe"
-                maxLength={80}
-              />
-              <p className="text-xs text-muted-foreground">
-                This is how your team and customers will see you.
-              </p>
-            </div>
-            {askPasswordAgain && (
-              <PasswordField
-                id="gs-pass-join"
-                value={password}
-                onChange={changePassword}
-                serverError={passwordRejected}
-              />
-            )}
-            {error && (
-              <p className="text-sm text-destructive">
-                {error}{" "}
-                <Link to="/auth" className="underline">
-                  Sign in instead
-                </Link>
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setInvited(false);
-                  setError(null);
-                  setPasswordRejected(null);
-                }}
-                disabled={busy}
-              >
-                Back
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={!displayName.trim() || !passwordOk || !!passwordRejected || busy}
-              >
-                {busy ? "Joining…" : "Create account and join"}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </PublicShell>
-    );
-  }
   const step1Valid = isValidOrgName(orgName) && displayName.trim().length > 0;
-  // Once the account exists and this device is signed in to it, the last
-  // step needs no password (#882): finishSignup does not sign in again.
-  const canFinish = !resuming && (progress.current.registered || (passwordOk && !passwordRejected));
+  // Not while a restored draft is still being checked against the session:
+  // that decides whether the account is asked for or already there (#882).
+  const canFinish = !resuming;
 
   const finish = async () => {
     setError(null);
     setBusy(true);
     try {
       const outcome = await finishSignup(
-        { email, password, orgName, displayName, phone, smsConsent, promoCode },
+        { email, orgName, displayName, phone, smsConsent, promoCode },
         progress.current,
         {
-          registerAccount: (a) =>
-            registerAccount({
-              data: { ...a.data, inviteToken: pendingInviteToken() ?? undefined },
-            } as never),
-          signIn: (e, p) => supabase.auth.signInWithPassword({ email: e, password: p }),
+          registerAccount: (a) => registerAccount(a as never),
           acceptPendingInvite: () => acceptPendingInvite(),
           bootstrapOrganization: (a) => bootstrapOrganization(a as never),
           recordSmsConsent: (a) => recordSmsConsent(a),
@@ -504,7 +275,16 @@ function NewBusinessPage() {
             ),
         },
       );
-      // The kept draft (#785) is spent on both ways out, as before.
+      // The kept draft (#785) is spent on every way out.
+      if (outcome === "check-email") {
+        // The promo code and referral stay on this device for the first
+        // sign-in, which builds the workspace (lib/ensure-workspace.ts).
+        stashSignupPromoCode(promoCode.trim());
+        clearSignupDraft();
+        setBusy(false);
+        setSentTo(email);
+        return;
+      }
       if (outcome === "joined-team") {
         clearSignupDraft();
         navigate({ to: "/auth" });
@@ -514,26 +294,23 @@ function NewBusinessPage() {
       navigate({ to: "/onboarding" });
     } catch (err) {
       setBusy(false);
-      // A refused password, before any account exists: put the password
-      // field on this step with the server's reason beside it (#807). Not a
-      // line at the foot of a step with no password on it, and never back to
-      // the first step (#785).
-      if (!progress.current.registered && isPasswordRejection(err)) {
-        setAskPasswordAgain(true);
-        setPasswordRejected(passwordRejectionMessage((err as Error).message));
-        return;
-      }
-      // Only before this page created the account: after that, a retry skips
-      // registerAccount (#795) and a taken address is not the problem.
-      if (!progress.current.registered && isTakenEmail(err)) return sendToSignIn(navigate, email);
       setError(signupErrorMessage(err, progress.current));
     }
   };
 
+  if (sentTo) {
+    return (
+      <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
+        <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
+          <CheckYourEmail email={sentTo} inviteToken={pendingInviteToken() ?? undefined} />
+        </div>
+      </PublicShell>
+    );
+  }
+
   return (
     <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
-      {/* Not on step 0: whether there is a business step at all is only
-            known once the address has been checked (#651). */}
+      {/* Not on step 0, which asks only for the sign-in details (#651). */}
       {step > 0 && (
         <div className="flex items-center gap-2">
           {STEPS.map((label, i) => (
@@ -564,12 +341,16 @@ function NewBusinessPage() {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (step0Valid && !passwordRejected && !checking) void continueFromAccount();
+              if (!step0Valid) return;
+              setError(null);
+              setStep(1);
             }}
           >
             <div>
               <h1 className="text-lg font-semibold">Create your account</h1>
-              <p className="text-sm text-muted-foreground">You'll use this to sign in.</p>
+              <p className="text-sm text-muted-foreground">
+                You'll use this to sign in. We'll email you a link to set your password.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="gs-email">Work email</Label>
@@ -582,20 +363,9 @@ function NewBusinessPage() {
                 placeholder="you@yourbusiness.com"
               />
             </div>
-            <PasswordField
-              id="gs-pass"
-              value={password}
-              onChange={changePassword}
-              onBlur={checkPasswordOnLeave}
-              serverError={passwordRejected}
-            />
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!step0Valid || !!passwordRejected || checking}
-            >
-              {checking ? "Checking…" : "Continue"}
+            <Button type="submit" className="w-full" disabled={!step0Valid}>
+              Continue
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               Already have an account?{" "}
@@ -692,22 +462,6 @@ function NewBusinessPage() {
               if (canFinish) finish();
             }}
           >
-            {askPasswordAgain && (
-              <PasswordField
-                id="gs-pass-again"
-                label="Your password"
-                value={password}
-                onChange={changePassword}
-                serverError={passwordRejected}
-                hint={
-                  <p className="break-words text-xs text-muted-foreground">
-                    {passwordRejected
-                      ? `Choose a different password for ${email.trim() || "your account"}. Everything else you entered is kept.`
-                      : `Your account for ${email.trim() || "this email"} is not created yet. We never keep your password on this device, so enter it again to create it.`}
-                  </p>
-                }
-              />
-            )}
             {resumedSignedIn && !error && (
               <p className="break-words text-sm text-muted-foreground" data-signup-resumed>
                 Your account for {email.trim()} is created and you are signed in. Press Finish
@@ -776,11 +530,10 @@ function JoinTeamPage({ token }: { token: string }) {
 
   // Prefilled from the invitation itself, not from the URL (#651).
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [passwordRejected, setPasswordRejected] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   useEffect(() => {
     rememberInviteToken(token);
@@ -799,44 +552,22 @@ function JoinTeamPage({ token }: { token: string }) {
   }, [invite?.invitee_name]);
 
   const emailMatches = !!invite?.email && email.trim().toLowerCase() === invite.email.toLowerCase();
-  const valid =
-    emailMatches &&
-    isPasswordAcceptable(password) &&
-    !passwordRejected &&
-    displayName.trim().length > 0;
+  const valid = emailMatches && displayName.trim().length > 0;
 
   const join = async () => {
     setError(null);
     setBusy(true);
     try {
       await registerAccount({
-        data: {
-          email: email.trim(),
-          password,
-          displayName: displayName.trim(),
-          inviteToken: token,
-        },
+        data: { email: email.trim(), displayName: displayName.trim() },
       });
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInErr) throw signInErr;
-      const joined = await acceptPendingInvite(token);
-      if (!joined) {
-        throw new Error(
-          "Your account is created, but this invitation could not be used. Ask whoever invited you to send a new one.",
-        );
-      }
-      // /auth sees a signed-in teammate and lands them where their role works.
-      navigate({ to: "/auth" });
+      // The invitation is accepted at the first sign-in, after the address
+      // is confirmed. No email carries the token: this device keeps it, and
+      // anywhere else the invitation link is opened again.
+      setBusy(false);
+      setSentTo(email);
     } catch (err) {
       setBusy(false);
-      if (isPasswordRejection(err)) {
-        setPasswordRejected(passwordRejectionMessage((err as Error).message));
-        return;
-      }
-      if (isTakenEmail(err)) return sendToSignIn(navigate, email);
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     }
   };
@@ -844,7 +575,9 @@ function JoinTeamPage({ token }: { token: string }) {
   return (
     <PublicShell tagline="Join your team on HoundStack." className="max-w-lg">
       <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
-        {q.isLoading ? (
+        {sentTo ? (
+          <CheckYourEmail email={sentTo} inviteToken={token} />
+        ) : q.isLoading ? (
           <p className="text-sm text-muted-foreground">Checking your invitation…</p>
         ) : !invite ? (
           <div className="space-y-3">
@@ -877,7 +610,7 @@ function JoinTeamPage({ token }: { token: string }) {
               </h1>
               <p className="text-sm text-muted-foreground">
                 You were invited as {invite.role_label ?? humanizeRole(invite.role ?? "")}. Create
-                your account to join.
+                your account to join. We'll email you a link to set your password.
               </p>
             </div>
             <div className="space-y-2">
@@ -907,15 +640,6 @@ function JoinTeamPage({ token }: { token: string }) {
                 maxLength={80}
               />
             </div>
-            <PasswordField
-              id="gs-pass"
-              value={password}
-              onChange={(v) => {
-                setPassword(v);
-                setPasswordRejected(null);
-              }}
-              serverError={passwordRejected}
-            />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={!valid || busy}>
               {busy ? "Joining…" : "Create account and join"}

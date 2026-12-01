@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 import * as React from "react";
 import { render } from "react-email";
 import { EMAIL_TEXT_OPTIONS } from "@/lib/email/plain-text";
@@ -14,13 +15,6 @@ const SENDER_DOMAIN = "notify.houndstack.com";
 // FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
 // Can be the root domain when display_from_root is enabled — this is cosmetic only.
 const FROM_DOMAIN = "notify.houndstack.com";
-
-function redactEmail(email: string | null | undefined): string {
-  if (!email) return "***";
-  const [localPart, domain] = email.split("@");
-  if (!localPart || !domain) return "***";
-  return `${localPart[0]}***@${domain}`;
-}
 
 // Generate a cryptographically random 32-byte hex token
 function generateToken(): string {
@@ -140,8 +134,7 @@ export const Route = createFileRoute("/email/transactional/send")({
 
         if (suppressionError) {
           console.error("Suppression check failed, refusing to send", {
-            error: suppressionError,
-            recipient_redacted: redactEmail(effectiveRecipient),
+            code: errorTag(suppressionError),
           });
           return Response.json({ error: "Failed to verify suppression status" }, { status: 500 });
         }
@@ -155,10 +148,7 @@ export const Route = createFileRoute("/email/transactional/send")({
             status: "suppressed",
           });
 
-          console.log("Email suppressed", {
-            templateName,
-            recipient_redacted: redactEmail(effectiveRecipient),
-          });
+          console.log("Email suppressed", { templateName });
           return Response.json({ success: false, reason: "email_suppressed" });
         }
 
@@ -175,8 +165,7 @@ export const Route = createFileRoute("/email/transactional/send")({
 
         if (tokenLookupError) {
           console.error("Token lookup failed", {
-            error: tokenLookupError,
-            email_redacted: redactEmail(normalizedEmail),
+            code: errorTag(tokenLookupError),
           });
           await supabase.from("email_send_log").insert({
             message_id: messageId,
@@ -203,7 +192,7 @@ export const Route = createFileRoute("/email/transactional/send")({
 
           if (tokenError) {
             console.error("Failed to create unsubscribe token", {
-              error: tokenError,
+              code: errorTag(tokenError),
             });
             await supabase.from("email_send_log").insert({
               message_id: messageId,
@@ -225,8 +214,7 @@ export const Route = createFileRoute("/email/transactional/send")({
 
           if (reReadError || !storedToken) {
             console.error("Failed to read back unsubscribe token after upsert", {
-              error: reReadError,
-              email_redacted: redactEmail(normalizedEmail),
+              code: errorTag(reReadError),
             });
             await supabase.from("email_send_log").insert({
               message_id: messageId,
@@ -242,7 +230,7 @@ export const Route = createFileRoute("/email/transactional/send")({
           // Token exists but is already used — email should have been caught by suppression check above.
           // This is a safety fallback; log and skip sending.
           console.warn("Unsubscribe token already used but email not suppressed", {
-            email_redacted: redactEmail(normalizedEmail),
+            templateName,
           });
           await supabase.from("email_send_log").insert({
             message_id: messageId,
@@ -296,9 +284,8 @@ export const Route = createFileRoute("/email/transactional/send")({
 
         if (enqueueError) {
           console.error("Failed to enqueue email", {
-            error: enqueueError,
+            code: errorTag(enqueueError),
             templateName,
-            recipient_redacted: redactEmail(effectiveRecipient),
           });
 
           await supabase.from("email_send_log").insert({
@@ -312,10 +299,7 @@ export const Route = createFileRoute("/email/transactional/send")({
           return Response.json({ error: "Failed to enqueue email" }, { status: 500 });
         }
 
-        console.log("Transactional email enqueued", {
-          templateName,
-          recipient_redacted: redactEmail(effectiveRecipient),
-        });
+        console.log("Transactional email enqueued", { templateName });
 
         return Response.json({ success: true, queued: true });
       },

@@ -361,9 +361,7 @@ describe("/auth wiring", () => {
   });
 
   it("remembers the password step on Continue, and forgets it on Use a different email", () => {
-    expect(src).toMatch(
-      /if \(r\.exists\) \{\s+rememberSignInStep\(email\);\s+setStage\("password"\)/,
-    );
+    expect(src).toMatch(/rememberSignInStep\(email\);\s+setStage\("password"\)/);
     expect(src).toMatch(/onClick=\{\(\) => \{\s+forgetSignInStep\(\);\s+setStage\("email"\)/);
   });
 

@@ -5,22 +5,18 @@
 // til you're all the way through, it should tell you as you try to move from
 // then."
 //
-// Every form that sets a password is driven here the way a person drives it:
-// keystrokes into the field, a blur, a press on Continue. For each one:
+// Sign-up no longer takes a password: it is chosen on /reset-password, from
+// the emailed link. So the form that sets one is driven here the way a person
+// drives it:
 //
 //   - the rules are on screen before anything is typed;
-//   - a password that breaks a rule leaves Continue disabled and names the
+//   - a password that breaks a rule leaves the button disabled and names the
 //     rule beside the field;
 //   - a password that meets every rule in lib/password-policy.ts lets it go;
 //   - an auth-server refusal of a password the list passed (the leaked-
-//     password check) puts the person back on a password field with the
-//     server's reason beside it, and nothing else they typed is lost (#785's
-//     "never silently wipe the form", for this cause).
+//     password check) stays beside the field, and nothing typed is lost.
 //
-// Before the fix, Get started's last step showed the refusal with no password
-// field on the step at all; the only way to change it was Back, Back. And
-// "        " (eight spaces) passed Get started's first step, because the only
-// check there was `password.length >= 8`.
+// And Get started asks for no password anywhere.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
@@ -33,7 +29,7 @@ const h = vi.hoisted(() => ({
   search: {} as Record<string, unknown>,
   navigate: vi.fn(),
   checkEmailAccount: vi.fn(),
-  checkNewPassword: vi.fn(),
+  establishRecoverySession: vi.fn(),
   registerAccount: vi.fn(),
   sendEmailVerification: vi.fn(),
   bootstrapOrganization: vi.fn(),
@@ -58,7 +54,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/auth-entry.functions", () => ({
   checkEmailAccount: h.checkEmailAccount,
-  checkNewPassword: h.checkNewPassword,
   registerAccount: h.registerAccount,
   sendEmailVerification: h.sendEmailVerification,
 }));
@@ -89,7 +84,7 @@ vi.mock("@/lib/password-recovery", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/password-recovery")>();
   return {
     ...real,
-    establishRecoverySession: async () => ({ ok: true }),
+    establishRecoverySession: h.establishRecoverySession,
     passwordResetRedirectHere: async () => "https://app.example/reset-password",
   };
 });
@@ -164,7 +159,8 @@ beforeEach(() => {
   h.search = {};
   sessionStorage.clear();
   h.checkEmailAccount.mockResolvedValue({ exists: false, pendingInvite: false });
-  h.checkNewPassword.mockResolvedValue({ ok: true, problem: null });
+  h.establishRecoverySession.mockResolvedValue({ ok: true });
+  window.history.replaceState({}, "", "/reset-password");
   h.signInWithPassword.mockResolvedValue({ error: null });
   h.acceptPendingInvite.mockResolvedValue(false);
   h.bootstrapOrganization.mockResolvedValue({ promoStored: null });
@@ -181,286 +177,57 @@ const GetStartedPage = (GetStarted as unknown as { options: { component: () => R
 const ResetPasswordPage = (ResetPassword as unknown as { options: { component: () => ReactNode } })
   .options.component;
 
-describe("Get started, new business: the account step", () => {
-  it("lists the rules under the password field before anything is typed", async () => {
-    mount(GetStartedPage);
-    await settle();
-    const rules = $("[data-password-rules]");
-    expect(rules?.textContent).toContain("At least 8 characters");
-    expect(rules?.textContent).toContain("Not only spaces");
-    // Nothing is called a problem before the person has done anything.
-    expect(problemText()).toBe("");
-  });
-
-  it("a weak password blocks Continue and names the rule beside the field, live and on blur", async () => {
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "short");
-    expect(button(/^Continue$/).disabled).toBe(true);
-    expect(problemText()).toMatch(/at least 8 characters/i);
-    expect(input("gs-pass").getAttribute("aria-invalid")).toBe("true");
-
-    // Eight spaces is eight characters, and was enough for this step before.
-    type(input("gs-pass"), "        ");
-    blur(input("gs-pass"));
-    expect(button(/^Continue$/).disabled).toBe(true);
-    expect(problemText()).toMatch(/only spaces/i);
-
-    await press(/^Continue$/);
-    expect(h.checkEmailAccount).not.toHaveBeenCalled();
-  });
-
-  it("names the rule on blur even when the field was left empty", async () => {
-    mount(GetStartedPage);
-    await settle();
-    blur(input("gs-pass"));
-    expect(problemText()).toMatch(/at least 8 characters/i);
-  });
-
-  it("a password that meets every rule lets Continue go", async () => {
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "correct horse");
-    expect(problemText()).toBe("");
-    expect(button(/^Continue$/).disabled).toBe(false);
-    await press(/^Continue$/);
-    expect(h.checkEmailAccount).toHaveBeenCalledTimes(1);
-    expect($("#gs-org")).not.toBeNull();
-  });
-});
-
-describe("Get started: the server's own password check is asked on the FIRST step", () => {
-  // The one rule the browser cannot check, the leaked-password list, used to
-  // arrive only from registerAccount on the last step. checkNewPassword asks
-  // it when the person leaves the field or presses Continue.
-  const PREFIXED = `That password can't be used: ${LEAKED}`;
-
-  it("leaving the field names a breached password there, and Continue stays put", async () => {
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    blur(input("gs-pass"));
-    await settle();
-    expect(h.checkNewPassword).toHaveBeenCalledWith({ data: { password: "password1" } });
-    expect(serverText()).toBe(PREFIXED);
-    const field = input("gs-pass");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
-    const said = $("[data-password-server-error]")!;
-    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(said.id);
-    expect(button(/^Continue$/).disabled).toBe(true);
-    // Nothing typed was cleared.
-    expect(field.value).toBe("password1");
-    expect(input("gs-email").value).toBe("owner@acme.test");
-  });
-
-  it("pressing Continue without leaving the field asks too, and stays on the account step", async () => {
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    expect(h.checkNewPassword).toHaveBeenCalledTimes(1);
-    expect($("#gs-org")).toBeNull();
-    expect(host.textContent).toContain("Create your account");
-    expect(serverText()).toBe(PREFIXED);
-    expect(input("gs-pass").value).toBe("password1");
-    expect(input("gs-email").value).toBe("owner@acme.test");
-  });
-
-  it("blur then Continue asks the server once, not twice", async () => {
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "correct horse");
-    blur(input("gs-pass"));
-    await press(/^Continue$/);
-    expect(h.checkNewPassword).toHaveBeenCalledTimes(1);
-    expect($("#gs-org")).not.toBeNull();
-  });
-
-  it("typing a new password clears the refusal and lets Continue go", async () => {
-    h.checkNewPassword.mockImplementation(async ({ data }: { data: { password: string } }) =>
-      data.password === "password1"
-        ? { ok: false, problem: PREFIXED }
-        : { ok: true, problem: null },
-    );
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    expect(serverText()).toBe(PREFIXED);
-    type(input("gs-pass"), "a much better passphrase");
-    expect(serverText()).toBe("");
-    expect(button(/^Continue$/).disabled).toBe(false);
-    await press(/^Continue$/);
-    expect($("#gs-org")).not.toBeNull();
-  });
-
-  it("an answer for a password that has since been changed is not shown", async () => {
-    let answer!: (v: unknown) => void;
-    h.checkNewPassword.mockImplementationOnce(() => new Promise((r) => (answer = r)));
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-pass"), "password1");
-    blur(input("gs-pass"));
-    await settle();
-    expect(h.checkNewPassword).toHaveBeenCalledTimes(1);
-    type(input("gs-pass"), "a much better passphrase");
-    await act(async () => answer({ ok: false, problem: PREFIXED }));
-    await settle();
-    expect(serverText()).toBe("");
-  });
-
-  it("a password the shared rules already refuse is not sent", async () => {
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-pass"), "short");
-    blur(input("gs-pass"));
-    await settle();
-    expect(h.checkNewPassword).not.toHaveBeenCalled();
-  });
-
-  for (const [label, fail] of [
-    ["fails", () => h.checkNewPassword.mockRejectedValue(new Error("offline"))],
-    ["answers nothing", () => h.checkNewPassword.mockResolvedValue(null)],
-  ] as const) {
-    it(`when the check ${label}, the person carries on (the end check still decides)`, async () => {
-      fail();
-      mount(GetStartedPage);
-      await settle();
-      type(input("gs-email"), "owner@acme.test");
-      type(input("gs-pass"), "correct horse");
-      await press(/^Continue$/);
-      expect(serverText()).toBe("");
-      expect($("#gs-org")).not.toBeNull();
-    });
-  }
-
-  it("a breached password still stops Continue when the email check itself fails", async () => {
-    h.checkEmailAccount.mockRejectedValue(new Error("offline"));
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    expect($("#gs-org")).toBeNull();
-    expect(serverText()).toBe(PREFIXED);
-  });
-
-  it("an address that already has an account goes to sign-in, whatever the password check says", async () => {
-    h.checkEmailAccount.mockResolvedValue({ exists: true, pendingInvite: false });
-    h.checkNewPassword.mockResolvedValue({ ok: false, problem: PREFIXED });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    expect(h.navigate).toHaveBeenCalled();
-    expect(serverText()).toBe("");
-  });
-});
-
-describe("Get started: the auth server still refuses the password at the end", () => {
+describe("Get started, new business: no password anywhere", () => {
   async function throughToFinish() {
     mount(GetStartedPage);
     await settle();
+    expect($('input[type="password"]')).toBeNull();
+    expect(host.textContent).toContain("We'll email you a link to set your password.");
     type(input("gs-email"), "owner@acme.test");
-    type(input("gs-pass"), "password1");
     await press(/^Continue$/);
     type(input("gs-org"), "Acme Pet Waste Removal");
     type(input("gs-name"), "Jane Doe");
     await press(/^Continue$/);
+    expect($('input[type="password"]')).toBeNull();
   }
 
-  for (const [label, refusal] of [
-    ["the raw auth-server message", new Error(LEAKED)],
-    ["registerAccount's prefixed message", new Error(`That password can't be used: ${LEAKED}`)],
-  ] as const) {
-    it(`puts a password field on the step with the reason beside it (${label})`, async () => {
-      await throughToFinish();
-      h.registerAccount.mockRejectedValueOnce(refusal);
-      await press(/Create my workspace/);
+  it("the first step needs only an address, and asks the server nothing about it", async () => {
+    mount(GetStartedPage);
+    await settle();
+    expect(button(/^Continue$/).disabled).toBe(true);
+    type(input("gs-email"), "owner@acme");
+    expect(button(/^Continue$/).disabled).toBe(true);
+    type(input("gs-email"), "owner@acme.test");
+    await press(/^Continue$/);
+    expect(h.checkEmailAccount).not.toHaveBeenCalled();
+    expect($("#gs-org")).not.toBeNull();
+  });
 
-      // Still on Finish: not bounced to "Create your account", nothing wiped.
-      expect(host.textContent).not.toContain("Create your account");
-      const field = input("gs-pass-again");
-      expect(serverText()).toContain("known to be weak");
-      expect(field.getAttribute("aria-invalid")).toBe("true");
-      // The password they typed is still there to edit, not cleared.
-      expect(field.value).toBe("password1");
-
-      // A new password clears the old refusal and finishes.
-      type(field, "a much better passphrase");
-      expect(serverText()).toBe("");
-      h.registerAccount.mockResolvedValueOnce({ ok: true });
-      await press(/Create my workspace/);
-      expect(h.registerAccount).toHaveBeenLastCalledWith({
-        data: expect.objectContaining({
-          email: "owner@acme.test",
-          password: "a much better passphrase",
-          orgName: "Acme Pet Waste Removal",
-          displayName: "Jane Doe",
-        }),
-      });
-      expect(h.navigate).toHaveBeenCalledWith({ to: "/onboarding" });
-    });
-  }
-
-  it("keeps everything else that was typed: Back still shows the business step filled in", async () => {
+  it("creating the account sends no password, and stops at the inbox", async () => {
     await throughToFinish();
-    h.registerAccount.mockRejectedValueOnce(new Error(LEAKED));
+    h.registerAccount.mockResolvedValueOnce({ ok: true, confirmEmail: true });
     await press(/Create my workspace/);
+    const sent = h.registerAccount.mock.calls[0][0].data;
+    expect(sent).toMatchObject({
+      email: "owner@acme.test",
+      orgName: "Acme Pet Waste Removal",
+      displayName: "Jane Doe",
+    });
+    expect(sent).not.toHaveProperty("password");
+    expect($("[data-check-email]")?.textContent).toMatch(/set your password/);
+    expect(h.signInWithPassword).not.toHaveBeenCalled();
+    expect(h.bootstrapOrganization).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it("a failure stays on the form with everything typed still there", async () => {
+    await throughToFinish();
+    h.registerAccount.mockRejectedValueOnce(new Error("Could not create the account right now."));
+    await press(/Create my workspace/);
+    expect(host.textContent).toContain("Could not create the account right now.");
     await press(/^Back$/);
     expect(input("gs-org").value).toBe("Acme Pet Waste Removal");
     expect(input("gs-name").value).toBe("Jane Doe");
-  });
-
-  it("a weak replacement keeps Create my workspace disabled", async () => {
-    await throughToFinish();
-    h.registerAccount.mockRejectedValueOnce(new Error(LEAKED));
-    await press(/Create my workspace/);
-    type(input("gs-pass-again"), "short");
-    expect(button(/Create my workspace/).disabled).toBe(true);
-    expect(problemText()).toMatch(/at least 8 characters/i);
-  });
-
-  it("a refusal that is not about the password stays a form error, with no password field added", async () => {
-    await throughToFinish();
-    // (A taken address is not this case: since #782 it goes to sign-in.)
-    h.registerAccount.mockRejectedValueOnce(new Error("Could not create the account right now."));
-    await press(/Create my workspace/);
-    expect($("#gs-pass-again")).toBeNull();
-    expect(host.textContent).toContain("Could not create the account right now.");
-  });
-});
-
-describe("Get started, an address with a pending invitation (#651)", () => {
-  it("a refused password shows a password field on the join form; name and email are kept", async () => {
-    h.checkEmailAccount.mockResolvedValue({ exists: false, pendingInvite: true });
-    mount(GetStartedPage);
-    await settle();
-    type(input("gs-email"), "tech@acme.test");
-    type(input("gs-pass"), "password1");
-    await press(/^Continue$/);
-    type(input("gs-name"), "Sam Tech");
-    h.registerAccount.mockRejectedValueOnce(new Error(LEAKED));
-    await press(/Create account and join/);
-
-    expect(host.textContent).toContain("You have been invited");
-    expect(input("gs-name").value).toBe("Sam Tech");
-    expect(host.textContent).toContain("tech@acme.test");
-    expect(serverText()).toContain("known to be weak");
-    type(input("gs-pass-join"), "short");
-    expect(button(/Create account and join/).disabled).toBe(true);
-    type(input("gs-pass-join"), "a much better passphrase");
-    expect(button(/Create account and join/).disabled).toBe(false);
   });
 });
 
@@ -477,30 +244,47 @@ describe("Get started, joining from an invitation link (staff invite accept)", (
     });
   });
 
-  it("lists the rules, blocks a weak password with the rule named, and lets a strong one go", async () => {
+  it("asks for the emailed link, with no password and no token; nothing joins yet", async () => {
     mount(GetStartedPage);
     await settle();
-    expect($("[data-password-rules]")?.textContent).toContain("At least 8 characters");
+    expect($('input[type="password"]')).toBeNull();
     type(input("gs-name"), "Dee Spatcher");
-    type(input("gs-pass"), "short");
-    expect(button(/Create account and join/).disabled).toBe(true);
-    expect(problemText()).toMatch(/at least 8 characters/i);
-    type(input("gs-pass"), "correct horse");
-    expect(button(/Create account and join/).disabled).toBe(false);
+    h.registerAccount.mockResolvedValueOnce({ ok: true, confirmEmail: true });
+    await press(/Create account and join/);
+    expect(h.registerAccount).toHaveBeenCalledWith({
+      data: { email: "dispatch@acme.test", displayName: "Dee Spatcher" },
+    });
+    expect($("[data-check-email]")?.textContent).toContain("dispatch@acme.test");
+    expect(h.signInWithPassword).not.toHaveBeenCalled();
+    expect(h.acceptPendingInvite).not.toHaveBeenCalled();
   });
 
-  it("a server refusal stays on the form, beside the password, with email and name intact", async () => {
+  it("a failure stays on the form, with email and name intact", async () => {
     mount(GetStartedPage);
     await settle();
     type(input("gs-name"), "Dee Spatcher");
-    type(input("gs-pass"), "password1");
-    h.registerAccount.mockRejectedValueOnce(new Error(LEAKED));
+    h.registerAccount.mockRejectedValueOnce(new Error("Could not create the account right now."));
     await press(/Create account and join/);
-    expect(serverText()).toContain("known to be weak");
+    expect(host.textContent).toContain("Could not create the account right now.");
     expect(input("gs-email").value).toBe("dispatch@acme.test");
     expect(input("gs-name").value).toBe("Dee Spatcher");
-    expect(input("gs-pass").value).toBe("password1");
     expect(h.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("the link in a sign-up confirmation email (?finish=signup)", () => {
+  beforeEach(() => window.history.replaceState({}, "", "/reset-password?finish=signup"));
+
+  it("offers to send a set-password link, and uses no session already on the device", async () => {
+    // A session is there (the mock's getSession answers with one), as on a
+    // device signed in to some other account.
+    mount(ResetPasswordPage);
+    await settle();
+    expect(host.textContent).toContain("To finish creating your account");
+    expect(button(/^Email me the link$/)).toBeTruthy();
+    expect($('input[type="password"]')).toBeNull();
+    expect(h.establishRecoverySession).not.toHaveBeenCalled();
+    expect(h.updateUser).not.toHaveBeenCalled();
   });
 });
 

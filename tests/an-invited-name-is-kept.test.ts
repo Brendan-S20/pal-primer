@@ -11,7 +11,9 @@
 //   3. /auth?invite= made the person type the invited address again, and the
 //      address rode to /get-started in the URL.
 //   4. /sign-up with a pending invitation asked for a business and said
-//      "Create my workspace", then joined anyway.
+//      "Create my workspace", then joined anyway. (The address lookup that
+//      fixed this is gone: it told anybody which addresses were invited. The
+//      invitation link opens the join page instead.)
 //
 // This file pins each. The SQL half runs tests/sql/an-invited-name-is-kept.proof.sql
 // against the local stack when one answers.
@@ -118,75 +120,6 @@ describe("a tech's rename is saved, or the page says it was not (F-26)", () => {
     const save = src.slice(src.indexOf("const save = useMutation"), src.indexOf("const upload"));
     expect(save).toMatch(/mutationFn: \(\) => saveFn\(/);
     expect(save).toMatch(/onSuccess: \(\) => \{\s*toast\.success\("Profile saved"\)/);
-  });
-});
-
-describe("an address with a pending invitation is told so (sign-up never asks for a business)", () => {
-  function adminWith(opts: { exists: boolean; invites: unknown[] }) {
-    const seen: Record<string, unknown> = {};
-    const chain: Record<string, (...args: string[]) => unknown> = {
-      select: () => chain,
-      ilike: (col: string, v: string) => ((seen.ilike = [col, v]), chain),
-      eq: (col: string, v: string) => ((seen[`eq:${col}`] = v), chain),
-      gt: () => chain,
-      limit: async () => ({ data: opts.invites, error: null }),
-    };
-    return {
-      seen,
-      db: {
-        rpc: async () => ({ data: opts.exists, error: null }),
-        from: (t: string) => {
-          seen.table = t;
-          return chain;
-        },
-      },
-    };
-  }
-
-  it("says pendingInvite for a new address that has one", async () => {
-    const a = adminWith({ exists: false, invites: [{ id: "inv-1" }] });
-    state.adminDb = a.db;
-    const { checkEmailAccount } = await import("@/lib/auth-entry.functions");
-    await expect(
-      (checkEmailAccount as unknown as CallServerFn)({ data: { email: "tech1_walk@x.test" } }),
-    ).resolves.toEqual({ exists: false, pendingInvite: true });
-    expect(a.seen.table).toBe("org_invites");
-    expect(a.seen["eq:status"]).toBe("pending");
-    // `_` is a LIKE wildcard; the address is matched exactly.
-    expect(a.seen.ilike).toEqual(["email", "tech1\\_walk@x.test"]);
-  });
-
-  it("says no invitation when there is none", async () => {
-    state.adminDb = adminWith({ exists: false, invites: [] }).db;
-    const { checkEmailAccount } = await import("@/lib/auth-entry.functions");
-    await expect(
-      (checkEmailAccount as unknown as CallServerFn)({ data: { email: "owner@x.test" } }),
-    ).resolves.toEqual({
-      exists: false,
-      pendingInvite: false,
-    });
-  });
-
-  it("Get started checks the address before the business step, and joins instead", () => {
-    const src = read("src/routes/get-started.tsx");
-    const page = src.slice(
-      src.indexOf("function NewBusinessPage"),
-      src.indexOf("function JoinTeamPage"),
-    );
-    // Step 0 no longer jumps to the business step on its own.
-    expect(page).not.toMatch(/if \(step0Valid\) setStep\(1\)/);
-    expect(page).toMatch(/checkEmailAccount\(/);
-    expect(page).toMatch(/if \(r\.pendingInvite\)/);
-    // The invited branch returns before the stepper ("Your business") and the
-    // "Create my workspace" button are rendered.
-    const invitedBranch = page.slice(
-      page.indexOf("if (invited) {"),
-      page.indexOf("const step1Valid"),
-    );
-    expect(invitedBranch).toMatch(/acceptPendingInvite\(null\)|<form/);
-    expect(invitedBranch).not.toMatch(/Your business|Business name|workspace/i);
-    expect(page.indexOf("if (invited) {")).toBeLessThan(page.indexOf("STEPS.map"));
-    expect(page).toMatch(/\{step > 0 && \(/);
   });
 });
 

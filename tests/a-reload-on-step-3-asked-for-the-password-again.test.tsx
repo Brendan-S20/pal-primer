@@ -14,6 +14,9 @@
 // lib/signup-resume.ts decides from the session: signed in as the draft's
 // address means carry on with no password. Anything else asks, and says the
 // account is not created yet. The password is never written anywhere.
+//
+// Sign-up has since stopped taking a password at all (it is chosen from the
+// emailed link), so a reload before the account exists asks for nothing either.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
@@ -107,6 +110,7 @@ vi.mock("@/lib/platform-onboarding.functions", () => ({ lookupInviteByToken: vi.
 vi.mock("@/lib/ensure-workspace", () => ({
   acceptPendingInvite: h.acceptPendingInvite,
   rememberInviteToken: () => {},
+  pendingInviteToken: () => null,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -217,24 +221,34 @@ describe("Get started, reloaded on step 3 (#882)", () => {
     expect(button(/^Finish setting up$/).disabled).toBe(false);
   });
 
-  it("before any account exists: asks once, and says the account is not created yet", async () => {
+  it("before any account exists: no password to ask for, and it sends none", async () => {
     draftOnStep3(true);
     h.getSession.mockResolvedValue({ data: { session: null } });
+    h.registerAccount.mockResolvedValue({ ok: true, confirmEmail: true });
     mount();
     await settle();
-    expect(host!.querySelector("#gs-pass-again")).not.toBeNull();
-    expect(host!.textContent).toContain(`Your account for ${EMAIL} is not created yet.`);
+    expect(host!.querySelector('input[type="password"]')).toBeNull();
     expect(host!.textContent).toContain(SIGNUP_INTERRUPTED_MESSAGE);
-    expect(button(/^Create my workspace$/).disabled).toBe(true);
+    const go = button(/^Create my workspace$/);
+    expect(go.disabled).toBe(false);
+    await act(async () => go.form!.requestSubmit(go));
+    await settle();
+    expect(h.registerAccount.mock.calls[0][0].data).not.toHaveProperty("password");
+    expect(host!.querySelector("[data-check-email]")?.textContent).toContain(EMAIL);
+    expect(h.bootstrapOrganization).not.toHaveBeenCalled();
   });
 
-  it("signed in as a different address: asks, and never finishes as them", async () => {
+  it("signed in as a different address: never finishes as them", async () => {
     draftOnStep3(false);
     h.getSession.mockResolvedValue({ data: { session: { user: { email: "x@other.test" } } } });
+    h.registerAccount.mockResolvedValue({ ok: true, confirmEmail: true });
     mount();
     await settle();
-    expect(host!.querySelector("#gs-pass-again")).not.toBeNull();
-    expect(button(/^Create my workspace$/).disabled).toBe(true);
+    const go = button(/^Create my workspace$/);
+    await act(async () => go.form!.requestSubmit(go));
+    await settle();
+    expect(h.registerAccount).toHaveBeenCalledTimes(1);
+    expect(h.bootstrapOrganization).not.toHaveBeenCalled();
   });
 
   it("keeps nothing that looks like a password", async () => {

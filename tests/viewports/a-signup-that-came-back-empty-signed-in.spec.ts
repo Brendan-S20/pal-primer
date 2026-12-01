@@ -3,29 +3,29 @@
  * step 3 asked for the password again ("it is asked for again after the page
  * reloads"), for an account that already existed.
  *
- * "Create my workspace" registers the account and signs in before it builds
- * the business. A reload in between (the slow first submit #785 was about)
- * finds a session already stored on this device, and #785's restore asked
- * for the password anyway. Now the session is read back first
+ * A device can hold a draft and a session for the same address: the link in
+ * the confirmation email was opened here, or the person signed in on another
+ * tab. #785's restore asked for the password anyway. Now the session is read
+ * back first
  * (lib/signup-resume.ts): signed in as the draft's address, step 3 carries
  * on without a password and finishes from where it stopped.
  *
  * Named so the `a-signup-that-came-back-empty` pattern in test:viewports:cases
  * selects it alongside #785's spec, the one it extends.
  *
- * Also pinned: a reload before anything was created still asks, and says why;
- * the password is never written to storage; and both states measure clean at
- * phone, tablet and desktop widths.
+ * Sign-up has since stopped taking a password. Also pinned: a reload before
+ * anything was created asks for nothing more, and says what happened; no
+ * password is asked or kept; and the states measure clean at phone, tablet
+ * and desktop widths.
  */
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { installStubBackend } from "./fixtures/stub-backend";
-import { SWEEP_USER_EMAIL } from "./fixtures/session";
+import { installSignedInSession, SWEEP_USER_EMAIL } from "./fixtures/session";
 import { findControlsOffTheSide, findControlsUnder44px, measurePageOverflow } from "./rules";
 
 // The stub's sign-in answers with the sweep user's session, so the address
 // typed is that user's: the session on the device belongs to this sign-up.
 const EMAIL = SWEEP_USER_EMAIL;
-const PASSWORD = "a-long-enough-password";
 const BUSINESS = "Great Lakes Yard Patrol";
 const NAME = "Robin Okafor-Lindqvist";
 
@@ -62,7 +62,6 @@ async function toFinishStep(page: Page) {
     Object.keys(document.querySelector("#gs-email") ?? {}).some((k) => k.startsWith("__react")),
   );
   await page.locator("#gs-email").fill(EMAIL);
-  await page.locator("#gs-pass").fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#gs-org").fill(BUSINESS);
   await page.locator("#gs-name").fill(NAME);
@@ -71,17 +70,15 @@ async function toFinishStep(page: Page) {
 }
 
 async function nothingKept(page: Page) {
-  const stored = await page.evaluate(() =>
-    JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]),
-  );
-  expect(stored, "the password is never written to storage").not.toContain(PASSWORD);
+  const stored = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
+  expect(stored, "no password is written to the draft").not.toMatch(/password"/i);
 }
 
 for (const size of WIDTHS) {
   test.describe(`${size.width}px`, () => {
     test.use({ viewport: size, hasTouch: size.width < 1280 });
 
-    test("a reload on step 3 after the account was made does not ask for the password", async ({
+    test("a reload on step 3 while signed in as that address does not ask for the password", async ({
       page,
       context,
     }) => {
@@ -89,8 +86,6 @@ for (const size of WIDTHS) {
       let passwordGrants = 0;
       await installStubBackend(context, {
         overrides: {
-          checkEmailAccount: { exists: false, pendingInvite: false },
-          registerAccount: { ok: true },
           bootstrapOrganization: { promoStored: null },
         },
       });
@@ -104,63 +99,69 @@ for (const size of WIDTHS) {
         }
         return route.fallback();
       });
-      // The first business build never answers: the account exists, the
-      // device is signed in, and the page is reloaded in that window.
       await context.route("**/_serverFn/**", (route) => {
-        const name = serverFnName(route);
-        calls.push(name);
-        if (name === "bootstrapOrganization" && calls.filter((c) => c === name).length === 1) {
-          return undefined;
-        }
+        calls.push(serverFnName(route));
         return route.fallback();
       });
 
       await toFinishStep(page);
-      await page.getByRole("button", { name: "Create my workspace" }).click();
-      await expect(page.getByRole("button", { name: "Creating your workspace…" })).toBeVisible();
-      await expect.poll(() => calls.includes("bootstrapOrganization")).toBe(true);
-
+      // Signed in as the draft's address while the page was on step 3.
+      await installSignedInSession(context);
       await page.reload();
 
-      await expect(
-        page.getByText(/your account is created and you are still signed in/i),
-      ).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(/is created and you are signed in/i)).toBeVisible({
+        timeout: 20_000,
+      });
       // Step 3, with no password prompt anywhere on it.
       await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
       await expect(page.locator("#gs-pass-again")).toHaveCount(0);
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await expect(page.getByText(/asked for again/i)).toHaveCount(0);
-      const go = page.getByRole("button", { name: "Try again" });
+      const go = page.getByRole("button", { name: "Finish setting up" });
       await expect(go).toBeEnabled();
       await nothingKept(page);
       await measured(page, "step 3, reloaded after the account was made");
 
       await go.click();
       await page.waitForURL(/\/onboarding/, { timeout: 20_000 });
-      // One account, one sign-in with the password: the resume used neither.
-      expect(calls.filter((c) => c === "registerAccount")).toHaveLength(1);
-      expect(passwordGrants).toBe(1);
-      expect(calls.filter((c) => c === "bootstrapOrganization")).toHaveLength(2);
+      // The resume made no account and used no password.
+      expect(calls.filter((c) => c === "registerAccount")).toHaveLength(0);
+      expect(passwordGrants).toBe(0);
+      expect(calls.filter((c) => c === "bootstrapOrganization")).toHaveLength(1);
     });
 
-    test("a reload on step 3 before anything was made asks once, and says why", async ({
+    test("a new sign-up ends on Check your email, with no password kept or asked", async ({
       page,
       context,
     }) => {
       await installStubBackend(context, {
-        overrides: { checkEmailAccount: { exists: false, pendingInvite: false } },
+        overrides: { registerAccount: { ok: true, confirmEmail: true } },
       });
+      await toFinishStep(page);
+      await page.getByRole("button", { name: "Create my workspace" }).click();
+      await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.locator("[data-check-email]")).toContainText(EMAIL);
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+      await nothingKept(page);
+      await measured(page, "check your email");
+    });
+
+    test("a reload on step 3 before anything was made asks for nothing more", async ({
+      page,
+      context,
+    }) => {
+      await installStubBackend(context);
       await toFinishStep(page);
       await page.reload();
 
-      const field = page.locator("#gs-pass-again");
-      await expect(field).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByText(`Your account for ${EMAIL} is not created yet.`)).toBeVisible();
-      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled({
+        timeout: 20_000,
+      });
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await nothingKept(page);
       await measured(page, "step 3, reloaded before anything was made");
-      await field.fill(PASSWORD);
-      await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled();
     });
   });
 }
