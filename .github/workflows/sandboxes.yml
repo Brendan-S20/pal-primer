@@ -356,13 +356,15 @@ jobs:
       # preinstalled path and the refusal on Windows are both untouched, and
       # the check below still runs everywhere and still decides.
       #
-      # `latest` for the same reason backup.yml gives: the local stack must be
-      # at least as new as what config.toml is written for (#720).
+      # The local stack must be at least as new as what config.toml is written
+      # for (#720). Pinned for the reason backup.yml gives: finding `latest` is
+      # a rate-limited GitHub API call. Move every pin together.
       - name: Install the Supabase CLI (GitHub-hosted Linux only)
         if: runner.os == 'Linux' && runner.environment == 'github-hosted'
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
+          github-token: ${{ github.token }}
 
       # The 15 GiB guard below is NOT lowered for hosted runners: a cold
       # start really is the whole Supabase stack. A hosted image ships with
