@@ -19,6 +19,8 @@ import { usePermissions } from "@/hooks/useMyRole";
 import { formatDateTime } from "@/lib/format";
 import { qboConnectionParts } from "@/lib/qbo-connection-label";
 import { pageTitle } from "@/lib/page-title";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 
 // QuickBooks Online sync (Xero was dropped on 2026-10-09).
@@ -81,6 +83,13 @@ function AccountingSettings() {
   const serviceItem = serviceItemEdit ?? conn?.service_item_id ?? "";
   const taxItem = taxItemEdit ?? conn?.sales_tax_item_id ?? "";
   const deposit = depositEdit ?? conn?.deposit_account_id ?? "";
+  // #1122: say where the mapping stands, and ask before leaving it unsaved.
+  const dirty =
+    serviceItem !== (conn?.service_item_id ?? "") ||
+    taxItem !== (conn?.sales_tax_item_id ?? "") ||
+    deposit !== (conn?.deposit_account_id ?? "");
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
 
   async function connect() {
     setBusy(true);
@@ -162,7 +171,7 @@ function AccountingSettings() {
       setServiceItem(null);
       setTaxItem(null);
       setDeposit(null);
-      setMsg("Saved.");
+      markSaved();
     } catch (err: any) {
       setMsg(err?.message ?? "Couldn't save.");
     } finally {
@@ -333,13 +342,16 @@ function AccountingSettings() {
               empty="Undeposited Funds"
             />
           </div>
-          <button
-            type="submit"
-            disabled={busy || choices.isLoading}
-            className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-60 touch:min-h-11"
-          >
-            {busy ? "Saving…" : "Save"}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={busy || choices.isLoading}
+              className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-60 touch:min-h-11"
+            >
+              {busy ? "Saving…" : "Save"}
+            </button>
+            <SaveStatus dirty={dirty} saved={saved} />
+          </div>
         </form>
       )}
 
@@ -424,6 +436,7 @@ function AccountingSettings() {
           from the accountant reports.
         </p>
       </div>
+      {leaveDialog}
     </div>
   );
 }

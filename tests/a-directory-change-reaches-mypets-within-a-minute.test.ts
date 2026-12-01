@@ -455,9 +455,10 @@ describe("the Save button in Settings → Directory", () => {
       join(ROOT, "src/routes/_authenticated/settings.directory.tsx"),
       "utf8",
     );
-    const save = page.split("const save = useMutation(")[1].split("});")[0];
+    const save = page.split("const save = useMutation(")[1].split("\n  });")[0];
     expect(save).toMatch(
-      /onSettled: \(\) => qc\.invalidateQueries\(\{ queryKey: \["my-directory-profile"\] \}\)/,
+      // #1122: it also says Saved, after the refetch and only without an error.
+      /onSettled: async \(_r, err\) => \{\s*await qc\.invalidateQueries\(\{ queryKey: \["my-directory-profile"\] \}\);\s*if \(!err\) markSaved\(\);/,
     );
     expect(save.split("onSuccess")[1].split("onError")[0]).not.toMatch(/invalidateQueries/);
   });

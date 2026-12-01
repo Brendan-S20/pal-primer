@@ -34,6 +34,8 @@ import { VisitChecklistEditor } from "@/components/VisitChecklistEditor";
 import type { ChecklistItem } from "@/lib/visit-checklist";
 import { titleHead } from "@/lib/page-title";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 
 // ── WHAT THE WHOLE BUSINESS USES, NOT WHAT THIS PHONE DOES ───────────────
 //
@@ -337,11 +339,11 @@ function RecleanGuaranteeCard() {
   const getFn = useServerFn(getMyOrgFeatures);
   const setFn = useServerFn(setRecleanWindowHours);
   const q = useQuery({ queryKey: ["my-org-features"], queryFn: () => getFn() });
-  const saved = q.data?.recleanWindowHours ?? RECLEAN_WINDOW_DEFAULT_HOURS;
+  const stored = q.data?.recleanWindowHours ?? RECLEAN_WINDOW_DEFAULT_HOURS;
   // null until touched: the box shows what is stored, so it is never blank
   // for a frame between the answer arriving and an effect copying it (#945).
   const [draftEdit, setDraft] = useState<string | null>(null);
-  const draft = draftEdit ?? String(saved);
+  const draft = draftEdit ?? String(stored);
 
   const hours = Number(draft);
   const valid =
@@ -350,11 +352,17 @@ function RecleanGuaranteeCard() {
     hours >= 0 &&
     hours <= RECLEAN_WINDOW_MAX_HOURS;
 
+  // #1122: say where the box stands, and ask before leaving an unsaved number.
+  const dirty = !!q.data && draft !== String(stored);
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
+
   const mut = useMutation({
     mutationFn: (h: number) => setFn({ data: { hours: h } }),
-    onSuccess: (_r, h) => {
-      qc.invalidateQueries({ queryKey: ["my-org-features"] });
+    onSuccess: async (_r, h) => {
+      await qc.invalidateQueries({ queryKey: ["my-org-features"] });
       setDraft(null);
+      markSaved();
       toast.success(
         h === 0
           ? "Re-clean guarantee is off. Clients won't see the button."
@@ -392,11 +400,12 @@ function RecleanGuaranteeCard() {
               onChange={(e) => setDraft(e.target.value)}
             />
             <Button
-              disabled={!valid || hours === saved || mut.isPending}
+              disabled={!valid || hours === stored || mut.isPending}
               onClick={() => mut.mutate(hours)}
             >
               {mut.isPending ? "Saving…" : "Save"}
             </Button>
+            <SaveStatus dirty={dirty} saved={saved} />
           </div>
           {!valid && draft.trim() !== "" && (
             <p className="mt-1.5 text-xs text-destructive">
@@ -404,6 +413,7 @@ function RecleanGuaranteeCard() {
             </p>
           )}
         </SettingsLoadGate>
+        {leaveDialog}
       </CardContent>
     </Card>
   );

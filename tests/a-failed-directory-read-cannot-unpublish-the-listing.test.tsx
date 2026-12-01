@@ -57,6 +57,8 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
+  // The page asks before leaving unsaved edits (#1122); no router here.
+  useBlocker: () => undefined,
   Link: ({ to, children, ...rest }: { to: string; children?: ReactNode }) =>
     createElement("a", { href: to, ...rest }, children),
 }));
