@@ -89,15 +89,19 @@ jobs:
 
       # `supabase db dump` runs pg_dump inside the Supabase Postgres image
       # (Docker is on hosted runners), so its pg_dump always matches what
-      # Supabase supports. `latest` because the drill's auth and storage
-      # services must be at least as new as production's, which Supabase
-      # upgrades on its own schedule. For auth even `latest` can trail, so the
-      # drill also picks that release itself (see its job below).
+      # Supabase supports. The drill's auth and storage services must be at
+      # least as new as production's, which Supabase upgrades on its own
+      # schedule. The drill picks the auth release itself (see its job below);
+      # storage comes with the CLI, so if a drill is refused over a storage
+      # column, raise the pinned version.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
-          # Looking up `latest` without a token hits GitHub's shared rate
-          # limit: on 2026-11-28 that failed the job before any dump.
+          # Pinned, not `latest`: finding `latest` is a GitHub API call, and its
+          # shared rate limit failed jobs (the backup on 2026-11-28, before any
+          # dump). With a fixed version there is no lookup; the token is for
+          # one, if `latest` ever comes back. Every setup-cli step in these
+          # workflows names the same version: move them together.
+          version: 3.4.0
           github-token: ${{ github.token }}
 
       - name: Dump roles, schema and data
@@ -181,9 +185,8 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
-          # Looking up `latest` without a token hits GitHub's shared rate
-          # limit: on 2026-11-28 that failed the job before any dump.
+          # Pinned: see the note on the backup job's first setup-cli step.
+          version: 3.4.0
           github-token: ${{ github.token }}
 
       # data.sql loads into the auth schema this release creates, so it must be

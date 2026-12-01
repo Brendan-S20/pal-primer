@@ -111,14 +111,13 @@ jobs:
       - name: Postgres 17 client (production's major version)
         run: scripts/backup/install-postgres-client.sh 17
 
-      # `latest`, as in backup.yml: the restored auth and storage schemas
-      # come from the CLI's own images and must be at least as new as
-      # production's.
+      # As in backup.yml: the restored auth and storage schemas must be at
+      # least as new as production's. Auth is picked below; storage comes
+      # with the CLI, so a refusal over a storage column means raising the pin.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
-          # Looking up `latest` without a token hits GitHub's shared rate
-          # limit: on 2026-11-28 that failed the job before any dump.
+          # Pinned for the reason backup.yml gives; move them together.
+          version: 3.4.0
           github-token: ${{ github.token }}
 
       # data.sql loads into the auth schema this release creates, so it must be
