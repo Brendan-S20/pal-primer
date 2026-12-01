@@ -9,18 +9,32 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Label } from "@/components/ui/label";
 import { listServices } from "@/lib/services.functions";
+import { retryUnlessTimedOut, withLoadDeadline } from "@/lib/settings-load-deadline";
 import { defaultServiceId, servicePickerOptions } from "@/lib/visit-service";
 import type { Service } from "@/lib/services";
 import type { ServiceLine } from "@/lib/service-lines";
 
 export const SERVICES_QUERY_KEY = ["services", "all"] as const;
 
+/** The one definition of the ["services", "all"] load. Every screen that
+ *  reads this cache uses it, because whichever screen starts the request
+ *  decides how it ends: when only Settings had the deadline, a request the
+ *  New client picker started could still hang Settings on "Loading
+ *  services…" (Rigel, #1117). So the deadline and its retry rule live here
+ *  (src/lib/settings-load-deadline.ts). */
+export function orgServicesQueryOptions<T>(load: () => Promise<T>) {
+  return {
+    queryKey: SERVICES_QUERY_KEY,
+    queryFn: () => withLoadDeadline(load(), "services"),
+    retry: retryUnlessTimedOut,
+  };
+}
+
 /** The services this business sells, every one of them (the picker narrows). */
 export function useOrgServices(enabled = true) {
   const list = useServerFn(listServices);
   const { data, isLoading } = useQuery({
-    queryKey: SERVICES_QUERY_KEY,
-    queryFn: () => list({ data: { includeInactive: true } }),
+    ...orgServicesQueryOptions(() => list({ data: { includeInactive: true } })),
     enabled,
   });
   return { services: (data?.services ?? []) as Service[], isLoading };

@@ -93,6 +93,7 @@ import {
 } from "@/components/ui/select";
 import { VaccineSettings } from "@/components/settings/VaccineSettings";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { orgServicesQueryOptions } from "@/components/client-detail/ServicePicker";
 import { titleHead } from "@/lib/page-title";
 import { TrainingOnly } from "@/components/training/TrainingOnly";
 import { TrainingPackagesCard } from "@/components/settings/TrainingPackagesCard";
@@ -113,8 +114,6 @@ export const Route = createFileRoute("/_authenticated/settings/services")({
   head: () => titleHead("Services", "Settings"),
   component: ServicesPage,
 });
-
-const QUERY_KEY = ["services", "all"] as const;
 
 /** The form's own state: money and minutes kept as the strings being typed,
  *  converted once on save (the add-ons form once turned "10.00" into $1.00 by
@@ -254,10 +253,12 @@ function ServicesPage() {
       .catch(() => {});
   }, [trainingOn, canEdit, ensure, qc]);
 
-  const servicesQ = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: () => list({ data: { includeInactive: true } }),
-  });
+  // A request that never answers must still end in the error with Try again,
+  // not "Loading services…" for ever. The same definition as the service
+  // pickers, which share this cache (orgServicesQueryOptions).
+  const servicesQ = useQuery(
+    orgServicesQueryOptions(() => list({ data: { includeInactive: true } })),
+  );
   const { data, isLoading } = servicesQ;
   const services: Service[] = data?.services ?? [];
 
