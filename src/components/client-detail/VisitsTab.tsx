@@ -65,11 +65,13 @@ function skipReasonText(v: { skip_reason_code?: string | null; skip_reason?: str
   return v.skip_reason_code ? officeSkipReason(v.skip_reason_code) : (v.skip_reason ?? "");
 }
 
-function fmtWindow(v: any, tz: string, startPoints: StartPoints | undefined): string {
+/** The visit's time label, or null while it is not known yet. */
+function fmtWindow(v: any, tz: string, startPoints: StartPoints | undefined): string | null {
   // ETAs are instants and read on the ORG's clock; the service/property
   // windows below are `time` columns (wall clock, no zone) and stay as-is.
   // A booked start (a groom at 09:00) beats the planner's estimate (#654).
-  const eta = honestEta(startPoints, visitEta(v, tz));
+  const planned = visitEta(v, tz);
+  const eta = honestEta(startPoints, planned);
   if (eta.start && eta.end) return `${formatTime(eta.start, tz)} - ${formatTime(eta.end, tz)}`;
   // The arrival window lives on the service (UX round 4); the property
   // window is a legacy fallback for rows whose service has none.
@@ -80,8 +82,20 @@ function fmtWindow(v: any, tz: string, startPoints: StartPoints | undefined): st
   if (early && late) return `${formatClock(early)} - ${formatClock(late)}`;
   if (early) return `After ${formatClock(early)}`;
   if (late) return `Before ${formatClock(late)}`;
+  // With the start points still out (or failed), a planner ETA may yet be
+  // the answer, so "Anytime" is not known: say nothing rather than guess.
+  if (startPoints === undefined && !planned.booked && planned.start) return null;
   return "Anytime";
 }
+
+// A time label that waits on the start points: a dash, not a spinner, so a
+// failed load reads as blank rather than as loading forever.
+const NOT_KNOWN_YET = (
+  <>
+    <span aria-hidden="true">—</span>
+    <span className="sr-only">Time not known yet</span>
+  </>
+);
 
 // A missed visit that was written after its own day (a plan entered with a
 // past start date) was never on a route, and reads that way rather than as
@@ -742,7 +756,7 @@ function VisitTable({
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                  {fmtWindow(v, tz, startPoints)}
+                  {fmtWindow(v, tz, startPoints) ?? NOT_KNOWN_YET}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5">
                   {v.started_at ? (
@@ -971,7 +985,9 @@ function VisitCalendar({ visits, onOpen }: { visits: any[]; onOpen: (v: any) => 
                             key={v.id}
                             type="button"
                             onClick={() => onOpen(v)}
-                            title={`${v.properties?.street ?? "Visit"} - ${fmtWindow(v, tz, startPoints)}`}
+                            title={[v.properties?.street ?? "Visit", fmtWindow(v, tz, startPoints)]
+                              .filter(Boolean)
+                              .join(" - ")}
                             aria-label={`${statusLabel(shownStatus(v, tz))} visit at ${v.properties?.street ?? "unknown property"} on ${formatDay(v.scheduled_on)}`}
                             className={cn(
                               "block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium",
@@ -1236,7 +1252,7 @@ function VisitDetailDrawer({
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">Scheduled window</dt>
-            <dd>{fmtWindow(v, tz, startPoints)}</dd>
+            <dd>{fmtWindow(v, tz, startPoints) ?? NOT_KNOWN_YET}</dd>
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">Actual start</dt>
