@@ -93,6 +93,7 @@ import {
 } from "@/components/ui/select";
 import { VaccineSettings } from "@/components/settings/VaccineSettings";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { retryUnlessTimedOut, withLoadDeadline } from "@/lib/settings-load-deadline";
 import { titleHead } from "@/lib/page-title";
 import { TrainingOnly } from "@/components/training/TrainingOnly";
 import { TrainingPackagesCard } from "@/components/settings/TrainingPackagesCard";
@@ -254,9 +255,12 @@ function ServicesPage() {
       .catch(() => {});
   }, [trainingOn, canEdit, ensure, qc]);
 
+  // A request that never answers must still end in the error with Try again,
+  // not "Loading services…" for ever (src/lib/settings-load-deadline.ts).
   const servicesQ = useQuery({
     queryKey: QUERY_KEY,
-    queryFn: () => list({ data: { includeInactive: true } }),
+    queryFn: () => withLoadDeadline(list({ data: { includeInactive: true } }), "services"),
+    retry: retryUnlessTimedOut,
   });
   const { data, isLoading } = servicesQ;
   const services: Service[] = data?.services ?? [];
