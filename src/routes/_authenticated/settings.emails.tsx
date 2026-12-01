@@ -10,6 +10,8 @@ import { pageTitle } from "@/lib/page-title";
 import { WeeklyDigestCard } from "@/components/settings/WeeklyDigestCard";
 import { usePermissions } from "@/hooks/useMyRole";
 import { useServiceLines } from "@/components/CommercialOnly";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 
 const key = ["email-settings"] as const;
 
@@ -66,6 +68,10 @@ function EmailSettingsPage() {
   const { data, refetch } = useSuspenseQuery(queryOptions({ queryKey: key, queryFn: () => load() }));
   const [values, setValues] = useState<Settings>(data);
   useEffect(() => setValues(data), [data]);
+  // #1122: say where the switches stand, and ask before leaving unsaved ones.
+  const dirty = (Object.keys(values) as (keyof Settings)[]).some((k) => values[k] !== data[k]);
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
 
   const base = ROWS.filter((r) => !r.trainingOnly || lines.includes("training"));
   const rows = values.runs_dog_walking ? [...base, ...WALK_ROWS] : base;
@@ -101,7 +107,11 @@ function EmailSettingsPage() {
         },
       });
     },
-    onSuccess: () => { toast.success("Email preferences saved"); refetch(); },
+    onSuccess: async () => {
+      toast.success("Email preferences saved");
+      await refetch();
+      markSaved();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -155,9 +165,13 @@ function EmailSettingsPage() {
           </div>
         </CardContent>
       </Card>
-      <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
-        {mut.isPending ? "Saving…" : "Save"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
+          {mut.isPending ? "Saving…" : "Save"}
+        </Button>
+        <SaveStatus dirty={dirty} saved={saved} />
+      </div>
+      {leaveDialog}
 
       {/* Emails the business SENDS are above; the one email HoundStack sends
           the business is here, with its own Save, because it is stored on a
