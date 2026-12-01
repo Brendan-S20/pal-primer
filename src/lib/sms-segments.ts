@@ -76,6 +76,32 @@ export const DEFAULT_TEXTING_TERMS: TextingTerms = {
   ceilingBlocks: 5,
 };
 
+/** The texting terms in words, the way houndstack.com/pricing states them
+ *  (2026-11-30). Built from DEFAULT_TEXTING_TERMS, which matches the
+ *  managed-sms catalog row the bill reads (the 20261123160000 migration
+ *  checks the row is 1000 / 500 / 1000). The screens do NOT read the row: if
+ *  the row's terms ever change, change DEFAULT_TEXTING_TERMS with it. Shown
+ *  wherever a business chooses a plan or adds texting, web only. The
+ *  add-on's own price comes from the catalog row, not from here. */
+const n = (x: number) => x.toLocaleString("en-US");
+const usd = (cents: number) =>
+  `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
+
+/** Short form, as on the site's plan cards: "1,000 texts a month included,
+ *  then $10 per extra 500". */
+export function textingTermsShort(t: TextingTerms = DEFAULT_TEXTING_TERMS): string {
+  return `${n(t.included)} texts a month included, then ${usd(t.blockCents)} per extra ${n(t.blockSize)}`;
+}
+
+/** Full form, as on the site's Managed texting description. */
+export function textingTermsLine(t: TextingTerms = DEFAULT_TEXTING_TERMS): string {
+  return (
+    `Includes ${n(t.included)} texts a month, counting texts sent and received; ` +
+    `after that it is ${usd(t.blockCents)} for each extra ${n(t.blockSize)}. ` +
+    `A text is one segment: up to 160 characters, or 70 with emoji.`
+  );
+}
+
 /** Blocks of overage owed for a month's segments, rounded up. */
 export function overageBlocks(segments: number, t: TextingTerms = DEFAULT_TEXTING_TERMS): number {
   if (!(segments > t.included) || t.blockSize <= 0) return 0;

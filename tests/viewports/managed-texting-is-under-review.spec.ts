@@ -34,6 +34,10 @@ import {
 
 const WIDTHS = [360, 768, 1280, 1920];
 const LINE = "Under review, usually ready shortly";
+// The site's texting terms (houndstack.com/pricing, 2026-11-30).
+const TERMS_SHORT = "1,000 texts a month included, then $10 per extra 500";
+const TERMS_LINE =
+  "Includes 1,000 texts a month, counting texts sent and received; after that it is $10 for each extra 500. A text is one segment: up to 160 characters, or 70 with emoji.";
 
 async function measure(page: Page, label: string, width: number) {
   const { scrollW, innerW } = await measurePageOverflow(page);
@@ -117,6 +121,7 @@ for (const width of WIDTHS) {
       const notice = page.getByTestId("texting-addon-needed");
       await expect(notice).toBeVisible({ timeout: 45_000 });
       await expect(notice.getByRole("link", { name: "Open Plan & billing" })).toBeVisible();
+      await expect(notice.getByText(TERMS_SHORT, { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: "Submit to carriers" })).toBeDisabled();
       await measure(page, "settings-sms-addon-needed", width);
     });
@@ -143,6 +148,66 @@ for (const width of WIDTHS) {
       });
       await expect(page.getByText("Under review", { exact: true }).first()).toBeVisible();
       await measure(page, "billing-managed-texting-under-review", width);
+    });
+
+    test("Plan & billing: Managed texting states its overage terms before it is added", async ({
+      page,
+      context,
+    }) => {
+      await installSignedInSession(context);
+      await installStubBackend(context, {
+        overrides: {
+          listPlatformAddons: {
+            addons: [{ ...MANAGED_SMS, subscribed: false, textingState: "not_added" }],
+            canSubscribe: true,
+            setup: { planSlug: "growth", founding: false },
+          },
+        },
+      });
+      await page.goto("/settings/billing", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText("Current plan").first()).toBeVisible({ timeout: 45_000 });
+      await expect(page.getByTestId("managed-texting-terms")).toHaveText(TERMS_LINE, {
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId("plan-picker-texting-terms")).toHaveText(
+        `Managed texting is an add-on on every plan: ${TERMS_SHORT}.`,
+      );
+      await measure(page, "billing-managed-texting-terms", width);
+      // The confirmation says it again, at the moment the card is charged.
+      // Cancelled, never confirmed: texting stays off.
+      await page.getByRole("button", { name: "Add to my plan" }).click();
+      const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+      await expect(dialog.getByText(TERMS_LINE, { exact: false })).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    });
+
+    test("Settings → Texting in the iOS app: no texting price", async ({ page, context }) => {
+      // The store build never shows a price it could not sell (app-store-billing).
+      // Capacitor reads this bridge to answer getPlatform() === "ios".
+      await context.addInitScript(() => {
+        const w = window as unknown as Record<string, any>;
+        w.webkit = w.webkit ?? {};
+        w.webkit.messageHandlers = w.webkit.messageHandlers ?? {};
+        w.webkit.messageHandlers.bridge = { postMessage: () => {} };
+      });
+      await installSignedInSession(context);
+      await installStubBackend(context, {
+        overrides: {
+          getTextingRegistration: {
+            ...(BASE_STUBS.getTextingRegistration as any),
+            registration: null,
+            live: false,
+            subscribed: false,
+          },
+          getClientTextingAvailability: { available: false, state: "not_added" },
+        },
+      });
+      await page.goto("/settings/sms", { waitUntil: "domcontentloaded" });
+      const notice = page.getByTestId("texting-addon-needed");
+      await expect(notice).toBeVisible({ timeout: 45_000 });
+      await expect(notice.getByText("Managed texting is not on this plan")).toBeVisible();
+      await expect(page.getByText(/per extra 500/)).toHaveCount(0);
+      await expect(page.getByText(/\$10/)).toHaveCount(0);
     });
 
     test("Messages: the header and New message say Under review", async ({ page, context }) => {
