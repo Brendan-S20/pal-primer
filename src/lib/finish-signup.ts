@@ -44,6 +44,21 @@ export function promoLostMessage(code: string, purchaseAllowed: boolean): string
     : `${facts} Contact us so we can apply it.`;
 }
 
+/** The line under the promo box once a code checks out (#1119). The server's
+ *  coupon description names the subscription and checkout, which the iOS and
+ *  Android apps never show (app-store-billing), so a store build says only
+ *  that the code is good. Referral lines ("Referred by …") name no purchase
+ *  and are shown as they come. */
+export function promoAcceptedMessage(
+  kind: "coupon" | "referral",
+  serverMessage: string,
+  purchaseAllowed: boolean,
+): string {
+  if (kind === "coupon" && !purchaseAllowed)
+    return "Code accepted. It will be kept on your new account.";
+  return serverMessage;
+}
+
 export type SignupProgress = { registered: boolean; bootstrapped: boolean; consentSaved: boolean };
 
 export const newSignupProgress = (): SignupProgress => ({

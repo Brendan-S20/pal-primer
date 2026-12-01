@@ -309,7 +309,7 @@ export async function ensureBootstrapped(
   const { readSignupAttribution, clearSignupAttribution } =
     await import("@/lib/signup-attribution");
   const attribution = readSignupAttribution();
-  await bootstrapOrganization({
+  const boot = await bootstrapOrganization({
     data: {
       orgName,
       displayName,
@@ -325,6 +325,22 @@ export async function ensureBootstrapped(
     },
   });
   clearSignupAttribution();
+  // A coupon code typed on Get started that could not be kept on the new
+  // business was dropped without a word here, while the same loss on a
+  // resumed signup was told (#1119). `promoStored` is null when there was no
+  // coupon to keep, so only a real loss is reported.
+  if (boot?.promoStored === false && attribution.promo) {
+    const [{ toast }, { promoLostMessage }, { saasPurchaseAllowed }, { platform }] =
+      await Promise.all([
+        import("sonner"),
+        import("@/lib/finish-signup"),
+        import("@/lib/app-store-billing"),
+        import("@/lib/native"),
+      ]);
+    toast.warning(promoLostMessage(attribution.promo, saasPurchaseAllowed(platform())), {
+      duration: 15000,
+    });
+  }
   // Get-started walkthrough stashes texting consent in user metadata when the
   // email-confirmation flow defers bootstrap — apply it now.
   if (md.sms_consent === true && typeof md.phone === "string" && md.phone.trim()) {
