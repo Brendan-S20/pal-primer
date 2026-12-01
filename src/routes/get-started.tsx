@@ -36,6 +36,7 @@ import { CheckYourEmail } from "@/components/CheckYourEmail";
 import {
   finishSignup,
   newSignupProgress,
+  promoAcceptedMessage,
   promoLostMessage,
   signupErrorMessage,
 } from "@/lib/finish-signup";
@@ -145,7 +146,11 @@ function NewBusinessPage() {
   // hint, but an invalid code NEVER blocks signup — the server drops bad codes
   // at org creation anyway.
   const [promoCode, setPromoCode] = useState("");
-  const [promoStatus, setPromoStatus] = useState<{ valid: boolean; message: string } | null>(null);
+  const [promoStatus, setPromoStatus] = useState<
+    | { valid: false; message: string }
+    | { valid: true; kind: "coupon" | "referral"; message: string }
+    | null
+  >(null);
   const [promoChecking, setPromoChecking] = useState(false);
 
   // A page drawn afresh partway through sign-up (a reload, a remount, a second
@@ -441,7 +446,14 @@ function NewBusinessPage() {
                 <p className="text-xs text-muted-foreground">Checking code…</p>
               ) : promoStatus && promoCode.trim() ? (
                 promoStatus.valid ? (
-                  <p className="text-xs text-emerald-600">✓ {promoStatus.message}</p>
+                  <p className="text-xs text-emerald-600">
+                    ✓{" "}
+                    {promoAcceptedMessage(
+                      promoStatus.kind,
+                      promoStatus.message,
+                      saasPurchaseAllowed(platform()),
+                    )}
+                  </p>
                 ) : (
                   <p className="text-xs text-amber-600">{promoStatus.message}</p>
                 )
