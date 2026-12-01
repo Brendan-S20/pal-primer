@@ -5,7 +5,7 @@
 // never got there. These pin the deadline and its wiring.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   SETTINGS_LOAD_TIMEOUT_MS,
@@ -14,10 +14,8 @@ import {
   withLoadDeadline,
 } from "@/lib/settings-load-deadline";
 
-const page = readFileSync(
-  join(import.meta.dirname, "..", "src/routes/_authenticated/settings.services.tsx"),
-  "utf8",
-);
+const root = join(import.meta.dirname, "..");
+const page = readFileSync(join(root, "src/routes/_authenticated/settings.services.tsx"), "utf8");
 
 describe("a settings load that never answers still ends", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -68,12 +66,32 @@ describe("retries", () => {
   });
 });
 
-describe("Settings > Services uses it", () => {
-  it("wraps the listServices call in the deadline and uses its retry rule", () => {
+describe("every reader of the services cache uses the deadline", () => {
+  const picker = readFileSync(join(root, "src/components/client-detail/ServicePicker.tsx"), "utf8");
+
+  it("Settings > Services loads through the shared definition", () => {
     expect(page).toMatch(
-      /queryFn: \(\) => withLoadDeadline\(list\(\{ data: \{ includeInactive: true \} \}\), "services"\)/,
+      /useQuery\(\s*orgServicesQueryOptions\(\(\) => list\(\{ data: \{ includeInactive: true \} \}\)\),?\s*\)/,
     );
-    expect(page).toMatch(/retry: retryUnlessTimedOut/);
+  });
+
+  it("the service pickers load through it too (#1117: New client started the request)", () => {
+    expect(picker).toMatch(/queryFn: \(\) => withLoadDeadline\(load\(\), "services"\)/);
+    expect(picker).toMatch(/retry: retryUnlessTimedOut/);
+    expect(picker).toMatch(
+      /useQuery\(\{\s*\.\.\.orgServicesQueryOptions\(\(\) => list\(\{ data: \{ includeInactive: true \} \}\)\),\s*enabled,/,
+    );
+  });
+
+  it('no other file defines its own load for ["services", "all"]', () => {
+    const offenders = walk(join(root, "src"))
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => !f.endsWith("client-detail/ServicePicker.tsx"))
+      .filter((f) => {
+        const text = readFileSync(f, "utf8");
+        return /queryKey:\s*(SERVICES_QUERY_KEY|\[\s*"services",\s*"all"\s*\])/.test(text);
+      });
+    expect(offenders).toEqual([]);
   });
 
   it("still draws the error with Try again when the list has not arrived", () => {
@@ -81,3 +99,9 @@ describe("Settings > Services uses it", () => {
     expect(page).toMatch(/<SettingsLoadError\s+what="services"/);
   });
 });
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
+  );
+}
