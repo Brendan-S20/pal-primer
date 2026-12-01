@@ -7,7 +7,8 @@ import { nonOwnerEndedNotice } from "@/components/TrialBanner";
 // their copy states the account's facts with no purchase verb and no
 // destination. The web keeps its own words. Rendered in both builds by
 // tests/viewports/the-store-app-has-no-way-toward-buying.spec.ts.
-const PURCHASE = /\b(choose a plan|pick a plan|upgrade|subscribe|buy|purchase|reactivate)\b/i;
+const PURCHASE =
+  /\b(choose a plan|pick a plan|upgrade|subscribe|subscribed|checkout|buy|purchase|reactivate)\b/i;
 const DESTINATION = /houndstack\.com|https?:|on the web/i;
 
 describe("the store build's trial and lock copy", () => {
