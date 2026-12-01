@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { promoLostMessage } from "@/lib/finish-signup";
 
 // A code typed on Get-started is stored on the org and re-validated when the
 // owner actually subscribes. If it no longer earns a discount, checkout is NOT
@@ -177,8 +178,21 @@ describe("and the signup screen is the last place that can say it", () => {
   it("says the account is fine, so the warning does not read as a failed signup", () => {
     const i = SIGNUP.indexOf("onPromoLost:");
     const block = SIGNUP.slice(i, i + 600);
-    expect(block).toMatch(/Your account is set up/);
-    expect(block).toMatch(/Contact us before you subscribe/);
+    expect(block).toMatch(/promoLostMessage\(code, saasPurchaseAllowed\(platform\(\)\)\)/);
     expect(block).toMatch(/duration:\s*15000/);
+    expect(promoLostMessage("FALL10", true)).toBe(
+      "We could not attach promo code FALL10 to your account. Your account is set up. Contact us before you subscribe so we can apply it.",
+    );
+  });
+
+  it("names no purchase in the iOS and Android apps (#1114)", () => {
+    const store = promoLostMessage("FALL10", false);
+    expect(store).toBe(
+      "We could not attach promo code FALL10 to your account. Your account is set up. Contact us so we can apply it.",
+    );
+    expect(store).not.toMatch(
+      /\b(choose a plan|pick a plan|upgrade|subscribe|buy|purchase|reactivate)\b/i,
+    );
+    expect(store).not.toMatch(/houndstack\.com|https?:|on the web/i);
   });
 });
