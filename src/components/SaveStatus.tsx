@@ -29,7 +29,7 @@ export function SaveStatus({ dirty, saved }: { dirty: boolean; saved: boolean })
   // The live region stays mounted so a screen reader hears each change.
   return (
     <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-      {text === "Saved" && <Check className="mr-1 inline h-4 w-4 align-[-3px]" aria-hidden />}
+      {text === "Saved" && <Check className="mr-1 inline h-4 w-4 shrink-0 align-[-3px]" aria-hidden />}
       {text}
     </p>
   );
