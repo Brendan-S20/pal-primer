@@ -31,6 +31,19 @@ export type SignupForm = {
   promoCode: string;
 };
 
+/**
+ * Said when a promo code typed on Get started could not be stored (#1114).
+ * The web names the next step; the iOS and Android apps sell nothing of
+ * HoundStack's (app-store-billing), so their copy keeps the facts and drops
+ * the purchase verb, as #1113 did for the trial and lock banners.
+ */
+export function promoLostMessage(code: string, purchaseAllowed: boolean): string {
+  const facts = `We could not attach promo code ${code} to your account. Your account is set up.`;
+  return purchaseAllowed
+    ? `${facts} Contact us before you subscribe so we can apply it.`
+    : `${facts} Contact us so we can apply it.`;
+}
+
 export type SignupProgress = { registered: boolean; bootstrapped: boolean; consentSaved: boolean };
 
 export const newSignupProgress = (): SignupProgress => ({

@@ -33,7 +33,12 @@ import { pageTitle } from "@/lib/page-title";
 import { deviceTimezone } from "@/lib/org-timezone";
 import { handOffSignupEmail, takeSignupEmail } from "@/lib/signup-email";
 import { CheckYourEmail } from "@/components/CheckYourEmail";
-import { finishSignup, newSignupProgress, signupErrorMessage } from "@/lib/finish-signup";
+import {
+  finishSignup,
+  newSignupProgress,
+  promoLostMessage,
+  signupErrorMessage,
+} from "@/lib/finish-signup";
 import {
   clearSignupDraft,
   readSignupDraft,
@@ -269,10 +274,9 @@ function NewBusinessPage() {
           // losing a discount is not worth losing a customer over -- but it is
           // said here and held on screen.
           onPromoLost: (code) =>
-            toast.warning(
-              `We could not attach promo code ${code} to your account. Your account is set up. Contact us before you subscribe so we can apply it.`,
-              { duration: 15000 },
-            ),
+            toast.warning(promoLostMessage(code, saasPurchaseAllowed(platform())), {
+              duration: 15000,
+            }),
         },
       );
       // The kept draft (#785) is spent on every way out.
