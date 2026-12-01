@@ -7,10 +7,15 @@
 // Get started with the same address. Before this change every door led back
 // to /access-off, whose only buttons were Check again and Sign out.
 //
-// Now: Get started hands the taken address to sign-in (the password is the
-// tech's own; the reset link is the other way to prove the address, and is
-// covered by tests/a-taken-email-goes-to-sign-in.test.ts), sign-in lands on
-// /access-off, "Start my own business" gives up the old membership
+// Now (#1110, sign-up takes no password until the inbox is proved): Get
+// started asks only for an address, the business and the last step, and ends
+// on "Check your email" for EVERY address, because the server says the same
+// thing whether or not the address has an account. For a confirmed account,
+// like this tech's, nothing is sent and nothing on the account changes; the
+// screen says so and offers "Go to sign in", which opens /auth on the password
+// step for that address. The password is the tech's own (Forgot password? is
+// the other way to prove the address). Sign-in lands on /access-off, "Start my
+// own business" gives up the old membership
 // (leave_business_i_was_turned_off_in), and /no-workspace builds the new one.
 //
 // Postgres is asked, not just the screen: one membership, as OWNER of a NEW
@@ -73,19 +78,49 @@ test("a removed teammate signs up again with the same email and lands in a new w
     expect(off.error?.message ?? null, "the owner deactivates the tech").toBeNull();
 
     // ── The same email, on Get started. ───────────────────────────────────
+    const { data: before } = await db.auth.admin.getUserById(userId);
     await page.goto("/get-started");
     await waitForHydration(page, "#gs-email");
     await page.locator("#gs-email").fill(email);
-    await page.locator("#gs-pass").fill(password);
+    // No password on the first step (#1110).
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await page.getByRole("button", { name: /^continue$/i }).click();
+    await page.locator("#gs-org").fill(businessName);
+    await page.locator("#gs-name").fill("Removed Probe");
+    await page.getByRole("button", { name: /^continue$/i }).click();
+    await page.getByRole("button", { name: "Create my workspace" }).click();
 
-    // Handed to sign-in, address filled, a way forward named.
-    await expect(page).toHaveURL(/\/auth/, { timeout: 20_000 });
-    await expect(page.getByRole("status")).toContainText("you can start your own business", {
-      timeout: 20_000,
+    // The same screen any address gets; it names the way in for a login that
+    // already exists rather than promising an email.
+    const sent = page.locator("[data-check-email]");
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({
+      timeout: 30_000,
     });
-    const pw = page.getByLabel(/password/i);
-    await expect(pw).toBeVisible();
+    await expect(sent).toContainText(email);
+    await expect(sent).toContainText("If you already have a HoundStack login, we don't send one");
+
+    // Postgres: the existing account was left alone. No password removed, no
+    // signup marker that would build a business at sign-in, nothing it typed
+    // kept, still on the old business only (turned off).
+    const { data: after } = await db.auth.admin.getUserById(userId);
+    expect(after.user?.app_metadata?.signup_org_pending ?? null, "no signup marker").toBeNull();
+    expect(
+      after.user?.user_metadata?.org_name ?? null,
+      "the typed business is not kept",
+    ).toBeNull();
+    expect(after.user?.email_confirmed_at).toBe(before.user?.email_confirmed_at);
+    const { data: stillRoles } = await db
+      .from("user_roles")
+      .select("organization_id")
+      .eq("user_id", userId);
+    expect(stillRoles, "Get started built nothing").toEqual([{ organization_id: orgId }]);
+
+    // "Go to sign in" opens the password step for that address.
+    await page.getByRole("link", { name: "Go to sign in" }).click();
+    await expect(page).toHaveURL(/\/auth/, { timeout: 20_000 });
+    const pw = page.locator("#si-pw");
+    await expect(pw).toBeVisible({ timeout: 20_000 });
+    await waitForHydration(page, "#si-pw");
     await pw.fill(password);
     await page.getByRole("button", { name: /^sign in$/i }).click();
 
