@@ -39,6 +39,7 @@ import {
 import { toast } from "sonner";
 import { ArrowLeft, ExternalLink, FileDown, MoreHorizontal, Trash2, Undo2, UserCog } from "lucide-react";
 import { TenantStatusBadge } from "@/components/TenantStatusBadge";
+import { TenantStripeCard } from "@/components/platform/TenantStripeCard";
 import { auditActorLabel } from "@/lib/platform-audit";
 import { pageTitle, useDocumentTitle } from "@/lib/page-title";
 
@@ -100,9 +101,9 @@ function TenantDetailPage() {
           <TabsTrigger value="audit">Audit</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="pt-4"><OverviewTab t={t} /></TabsContent>
+        <TabsContent value="overview" className="space-y-4 pt-4"><OverviewTab t={t} /><TenantStripeCard orgId={id} /></TabsContent>
         <TabsContent value="users" className="pt-4"><UsersTab t={t} /></TabsContent>
-        <TabsContent value="billing" className="pt-4"><BillingTab t={t} /></TabsContent>
+        <TabsContent value="billing" className="space-y-4 pt-4"><BillingTab t={t} /><TenantStripeCard orgId={id} /></TabsContent>
         <TabsContent value="invoices" className="pt-4"><InvoicesTab orgId={id} /></TabsContent>
         <TabsContent value="flags" className="pt-4"><FlagsTab orgId={id} tenantName={t.name} /></TabsContent>
         <TabsContent value="notes" className="pt-4"><NotesTab orgId={id} /></TabsContent>
