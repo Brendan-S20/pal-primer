@@ -107,9 +107,23 @@ export const activateTextingForOrg = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { opsActivateTexting, scrub } = await import("@/lib/twilio-provisioning.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { writeAuditRow } = await import("@/lib/platform-audit-write.server");
+    const audit = (action: string, after: Record<string, unknown>) =>
+      writeAuditRow(supabaseAdmin, {
+        actorUserId: context.userId,
+        organizationId: data.organizationId,
+        action,
+        before: { organization_id: data.organizationId },
+        after,
+      });
     try {
-      return await opsActivateTexting(data.organizationId, context.userId);
+      const result = await opsActivateTexting(data.organizationId, context.userId);
+      await audit("activate_texting", { status: result.status, live: result.live });
+      return result;
     } catch (e) {
-      throw new Error(scrub((e as Error).message));
+      const message = scrub((e as Error).message);
+      await audit("activate_texting_failed", { error: message });
+      throw new Error(message);
     }
   });
