@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- service client and admin rpc are untyped, same as the other platform functions */
 // Read-only texting facts for one tenant, for Platform Admin only (#1129).
 // No writes, no Twilio calls, and never a SID, token, EIN or message body:
 // "has credentials" is a yes/no, and the registration text is scrubbed.
