@@ -29,7 +29,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, className }: { to: string; children: ReactNode; className?: string }) =>
     createElement("a", { href: to, className }, children),
 }));
-vi.mock("@/lib/clients.functions", () => ({ getSmsConsentCoverage: vi.fn() }));
+vi.mock("@/lib/clients.functions", () => ({ getSmsConsentCoverage: vi.fn(), getClientsFirstLoad: vi.fn() }));
 vi.mock("@/lib/org.functions", () => ({ getMyOrg: vi.fn() }));
 
 import { SmsConsentBanner } from "@/components/SmsConsentBanner";

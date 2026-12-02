@@ -327,7 +327,7 @@ type MembershipRow = { user_id: string; role: string; organization_id: string | 
  * row between them, so it orders by (user_id, id) — `id` is the primary key,
  * which makes the order total whatever else collides.
  */
-async function loadMemberships(
+export async function loadMemberships(
   supabaseAdmin: any,
   filters: { organization_id?: string; role?: string },
 ): Promise<{ rows: MembershipRow[]; complete: boolean }> {
@@ -380,12 +380,15 @@ async function loadOrgNames(supabaseAdmin: any, orgIds: string[]): Promise<Map<s
 
 export type AccountInfo = {
   email: string | null;
+  /** user_metadata full_name / name, when the person stored one. */
+  name?: string | null;
   last_sign_in_at: string | null;
   created_at: string | null;
 };
 
 const accountInfo = (u: any): AccountInfo => ({
   email: u.email ?? null,
+  name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? null,
   last_sign_in_at: u.last_sign_in_at ?? null,
   created_at: u.created_at ?? null,
 });

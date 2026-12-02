@@ -5,6 +5,8 @@
 // /platform/plans), so if bands change in the DB every surface updates in one
 // place.
 
+import { sharedLookup } from "@/lib/caller-lookup.server";
+
 /**
  * Period end for a Stripe subscription across API versions. Stripe's
  * 2025+ API (pinned by stripe v22) removed current_period_end from the
@@ -141,13 +143,7 @@ export async function getOrgBillingState(
   orgId: string,
 ): Promise<BillingState> {
   const [orgRes, plansRes] = await Promise.all([
-    supabase
-      .from("organizations")
-      .select(
-        "id, name, active_client_count, billing_status, plan_status, plan_id, stripe_customer_id, stripe_subscription_id, current_period_end, suspended_at, grace_expires_at, trial_ends_at, created_at",
-      )
-      .eq("id", orgId)
-      .single(),
+    readOrgBillingRow(supabase, orgId),
     supabase
       .from("platform_plans")
       .select(
@@ -159,6 +155,38 @@ export async function getOrgBillingState(
   if (orgRes.error) throw new Error(orgRes.error.message);
   if (plansRes.error) throw new Error(plansRes.error.message);
   return buildBillingState(orgRes.data as OrgRow, (plansRes.data ?? []) as PlanRow[]);
+}
+
+/**
+ * The business's billing columns, one row. Shared within a request whose
+ * handler opted in (src/lib/caller-lookup.server.ts, #900): the shell asks for
+ * this row for the trial banner and again for the billing banner, and a cold
+ * load used to read it twice. Not shared for a client nobody registered.
+ */
+type OrgRowClient = {
+  from(table: "organizations"): {
+    select(columns: string): {
+      eq(
+        column: "id",
+        value: string,
+      ): { single(): PromiseLike<{ data: OrgRow | null; error: { message: string } | null }> };
+    };
+  };
+};
+
+export function readOrgBillingRow(
+  supabase: unknown,
+  orgId: string,
+): Promise<{ data: OrgRow | null; error: { message: string } | null }> {
+  return sharedLookup(supabase, `org-billing-row:${orgId}`, async () => {
+    return await (supabase as OrgRowClient)
+      .from("organizations")
+      .select(
+        "id, name, active_client_count, billing_status, plan_status, plan_id, stripe_customer_id, stripe_subscription_id, current_period_end, suspended_at, grace_expires_at, trial_ends_at, created_at",
+      )
+      .eq("id", orgId)
+      .single();
+  });
 }
 
 /** Bulk variant — one query for orgs + one for plans, then compute in memory. */

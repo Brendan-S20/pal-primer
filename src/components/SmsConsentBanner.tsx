@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageSquareOff } from "lucide-react";
-import { getSmsConsentCoverage } from "@/lib/clients.functions";
+import { getClientsFirstLoad, getSmsConsentCoverage } from "@/lib/clients.functions";
+import { readTogether } from "@/lib/clients-first-load";
 import { useMyRole } from "@/hooks/useMyRole";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { useTextingState } from "@/hooks/useTextingState";
@@ -31,7 +32,13 @@ import { DismissButton } from "@/components/DismissButton";
  */
 export function SmsConsentBanner() {
   const fn = useServerFn(getSmsConsentCoverage);
-  const q = useQuery({ queryKey: ["sms-consent-coverage"], queryFn: () => fn() });
+  const firstLoadFn = useServerFn(getClientsFirstLoad);
+  const q = useQuery({
+    queryKey: ["sms-consent-coverage"],
+    // On /clients this rides with the page and the tiles (#900); anywhere
+    // else it is read alone, as before.
+    queryFn: () => readTogether("coverage", undefined, firstLoadFn, () => fn()),
+  });
   const { orgId, role } = useMyRole();
   const texting = useClientTexting();
   const state = useTextingState();

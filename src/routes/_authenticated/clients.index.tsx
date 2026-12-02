@@ -11,11 +11,18 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   bulkTagClients,
+  getClientsFirstLoad,
   listClientsPage,
   listClientsSummary,
   updateClient,
 } from "@/lib/clients.functions";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { usePermissions } from "@/hooks/useMyRole";
 import { humanizeEnum } from "@/lib/humanize";
@@ -47,6 +54,7 @@ import { downloadCsv } from "@/lib/csv";
 import { HelpTip } from "@/components/HelpTip";
 import { titleHead } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
+import { readTogether } from "@/lib/clients-first-load";
 import { SmsConsentBanner } from "@/components/SmsConsentBanner";
 import { useMotionList } from "@/lib/motion/use-motion-list";
 import { CLIENTS_PAGE_SIZE } from "@/lib/client-roster";
@@ -110,6 +118,7 @@ function ClientsList() {
   const qc = useQueryClient();
   const fn = useServerFn(listClientsPage);
   const summaryFn = useServerFn(listClientsSummary);
+  const firstLoadFn = useServerFn(getClientsFirstLoad);
   const updateFn = useServerFn(updateClient);
   const { can } = usePermissions();
   const rowTexting = useClientTexting();
@@ -157,7 +166,10 @@ function ClientsList() {
   // the page did each time until the second round of #617.
   const summaryQ = useQuery({
     queryKey: ["clients", "summary"],
-    queryFn: () => summaryFn(),
+    queryFn: () =>
+      readTogether("summary", undefined, firstLoadFn, () => summaryFn()) as ReturnType<
+        typeof summaryFn
+      >,
     staleTime: 60_000,
     throwOnError: (_error, query) => query.state.data === undefined,
   });
@@ -171,7 +183,12 @@ function ClientsList() {
     dataUpdatedAt: pageUpdatedAt,
   } = useQuery({
     queryKey: ["clients", "page", { q: searched, status, type, tag }, offset],
-    queryFn: () => fn({ data: { ...filters, offset, limit: CLIENTS_PAGE_SIZE } }),
+    queryFn: () => {
+      const input = { ...filters, offset, limit: CLIENTS_PAGE_SIZE };
+      return readTogether("page", input, firstLoadFn, () => fn({ data: input })) as ReturnType<
+        typeof fn
+      >;
+    },
     placeholderData: keepPreviousData,
     // A tag filter waits for the spellings it is sent with.
     enabled: tag === "all" || !!summaryQ.data,
@@ -271,7 +288,8 @@ function ClientsList() {
       return { ok, failed: results.length - ok };
     },
     onSuccess: (r) => {
-      if (r.failed) toast.error(`Archived ${r.ok} of ${r.ok + r.failed} clients, ${r.failed} failed`);
+      if (r.failed)
+        toast.error(`Archived ${r.ok} of ${r.ok + r.failed} clients, ${r.failed} failed`);
       else toast.success(`Archived ${r.ok} client${r.ok === 1 ? "" : "s"}`);
       clearSelection();
       qc.invalidateQueries({ queryKey: ["clients"] });
@@ -291,7 +309,9 @@ function ClientsList() {
     },
     onSuccess: (r) => {
       if (r.failed)
-        toast.error(`Resumed communications for ${r.ok} of ${r.ok + r.failed} clients, ${r.failed} failed`);
+        toast.error(
+          `Resumed communications for ${r.ok} of ${r.ok + r.failed} clients, ${r.failed} failed`,
+        );
       else toast.success(`Resumed communications for ${r.ok} client${r.ok === 1 ? "" : "s"}`);
       clearSelection();
       qc.invalidateQueries({ queryKey: ["clients"] });
@@ -309,23 +329,25 @@ function ClientsList() {
   };
   const selectedTags = useMemo(() => {
     const byLc = new Map<string, string>();
-    for (const c of selectedRows as any[]) for (const t of (c.tags ?? []) as string[]) {
-      if (!byLc.has(t.toLowerCase())) byLc.set(t.toLowerCase(), t);
-    }
+    for (const c of selectedRows as any[])
+      for (const t of (c.tags ?? []) as string[]) {
+        if (!byLc.has(t.toLowerCase())) byLc.set(t.toLowerCase(), t);
+      }
     return [...byLc.values()].sort((a, b) => a.localeCompare(b));
   }, [selectedRows]);
   // bulkTagClients takes 500 ids a call; "all matching" can be thousands.
   const tagSelected = async (v: { action: "add" | "remove"; tag: string }) => {
     let changed = 0;
     for (let i = 0; i < selectedIds.length; i += 500) {
-      const r = await tagFn({ data: { ids: selectedIds.slice(i, i + 500), tag: v.tag, action: v.action } });
+      const r = await tagFn({
+        data: { ids: selectedIds.slice(i, i + 500), tag: v.tag, action: v.action },
+      });
       changed += r.changed;
     }
     return { changed };
   };
   const tagM = useMutation({
-    mutationFn: (v: { action: "add" | "remove"; tag: string }) =>
-      tagSelected(v),
+    mutationFn: (v: { action: "add" | "remove"; tag: string }) => tagSelected(v),
     onSuccess: (r, v) => {
       toast.success(
         v.action === "add"
@@ -405,15 +427,15 @@ function ClientsList() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold">Clients</h1>
           <div className="text-sm text-muted-foreground">
-            {!summary ? <Skeleton className="h-5 w-36" /> : `${stats.total} total · ${stats.active} active`}
+            {!summary ? (
+              <Skeleton className="h-5 w-36" />
+            ) : (
+              `${stats.total} total · ${stats.active} active`
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={!matched || exporting}
-            onClick={exportAll}
-          >
+          <Button variant="outline" disabled={!matched || exporting} onClick={exportAll}>
             <Download className="mr-1 h-4 w-4 shrink-0" /> Export CSV
           </Button>
           <Link to="/clients/new">
@@ -429,7 +451,9 @@ function ClientsList() {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Users className="h-4 w-4 shrink-0" /> Active
           </div>
-          <div className="mt-1 text-2xl font-semibold">{!summary ? <TileValueBone /> : stats.active}</div>
+          <div className="mt-1 text-2xl font-semibold">
+            {!summary ? <TileValueBone /> : stats.active}
+          </div>
         </Card>
         <Card className="@container min-w-0 p-4">
           <div className="text-xs text-muted-foreground">Outstanding</div>
@@ -446,13 +470,17 @@ function ClientsList() {
           <div className="mt-1 text-[length:min(1.125rem,12cqi)] leading-8 font-semibold [overflow-wrap:anywhere] sm:text-[length:min(1.5rem,12cqi)]">
             {!summary ? <TileValueBone /> : money(stats.owedTotal)}
           </div>
-          <div className="text-xs text-muted-foreground">{!summary ? <Skeleton className="h-4 w-20" /> : `${stats.outstanding} owing`}</div>
+          <div className="text-xs text-muted-foreground">
+            {!summary ? <Skeleton className="h-4 w-20" /> : `${stats.outstanding} owing`}
+          </div>
         </Card>
         <Card className="p-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <AlertTriangle className="h-4 w-4 shrink-0" /> At churn risk
           </div>
-          <div className="mt-1 text-2xl font-semibold">{!summary ? <TileValueBone /> : stats.atRisk}</div>
+          <div className="mt-1 text-2xl font-semibold">
+            {!summary ? <TileValueBone /> : stats.atRisk}
+          </div>
         </Card>
         {/* Replaces the "Inactive" tile. Inactive was already derivable from
             Active and the total, and it is the less useful of the two: an
@@ -476,7 +504,11 @@ function ClientsList() {
             {!summary ? <TileValueBone /> : stats.noPlan}
           </div>
           <div className="text-xs text-muted-foreground">
-            {!summary ? <Skeleton className="h-4 w-20" /> : `${stats.total - stats.active} archived`}
+            {!summary ? (
+              <Skeleton className="h-4 w-20" />
+            ) : (
+              `${stats.total - stats.active} archived`
+            )}
           </div>
         </Card>
       </div>
@@ -519,20 +551,22 @@ function ClientsList() {
             list does not drop 52px when the clients arrive. */}
         {summaryQ.isLoading ? (
           <Skeleton aria-hidden="true" className="h-9 w-44 touch:h-11" />
-        ) : allTags.length > 0 && (
-          <Select value={tag} onValueChange={setTag}>
-            <SelectTrigger className="w-44" aria-label="Filter by tag">
-              <SelectValue placeholder="Tag" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All tags</SelectItem>
-              {allTags.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        ) : (
+          allTags.length > 0 && (
+            <Select value={tag} onValueChange={setTag}>
+              <SelectTrigger className="w-44" aria-label="Filter by tag">
+                <SelectValue placeholder="Tag" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All tags</SelectItem>
+                {allTags.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
         )}
       </div>
 
@@ -688,7 +722,9 @@ function ClientsList() {
                         {c.primary_email}
                       </div>
                     )}
-                    <div className="text-xs text-muted-foreground">{formatPhone(c.primary_phone)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatPhone(c.primary_phone)}
+                    </div>
                   </div>
                   <div className="text-right">
                     {/* Three states, not two. "Active with no plan" was
@@ -843,7 +879,9 @@ function ClientsList() {
                       ) : !c.primary_phone ? (
                         <div>-</div>
                       ) : null}
-                      {c.primary_phone && <div className="text-xs">{formatPhone(c.primary_phone)}</div>}
+                      {c.primary_phone && (
+                        <div className="text-xs">{formatPhone(c.primary_phone)}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {/* Same three states as the mobile cards above — the two
@@ -931,7 +969,6 @@ function ClientsList() {
     </>
   );
 }
-
 
 /** Run `fn` over every id, 20 at a time. "All matching" can be thousands of
  *  clients, and thousands of requests at once is a burst nothing should get. */

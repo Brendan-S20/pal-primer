@@ -172,7 +172,12 @@ describe("a plan that ended stops being paid", () => {
     // and grandfathering must not undo it. This is the one restriction that
     // does not consult the cutoff.
     const old = trialStateFor(
-      { planStatus: "active", billingStatus: "suspended", trialEndsAt: null, createdAt: "2020-01-01T00:00:00Z" },
+      {
+        planStatus: "active",
+        billingStatus: "suspended",
+        trialEndsAt: null,
+        createdAt: "2020-01-01T00:00:00Z",
+      },
       NOW,
     );
     expect(old.restricted).toBe(true);
@@ -236,7 +241,11 @@ describe("expiry locks out new accounts, and only new accounts", () => {
     // One day either side of the cutoff, so the boundary itself is pinned
     // rather than a comfortable distance from it.
     const s = trialStateFor(
-      { planStatus: "trialing", trialEndsAt: "2026-07-01T00:00:00Z", createdAt: "2026-08-15T23:59:59Z" },
+      {
+        planStatus: "trialing",
+        trialEndsAt: "2026-07-01T00:00:00Z",
+        createdAt: "2026-08-15T23:59:59Z",
+      },
       NOW,
     );
     expect(s.phase).toBe("expired");
@@ -270,7 +279,17 @@ describe("expiry locks out new accounts, and only new accounts", () => {
       // while ai-access.server.ts selected four columns and read a fifth that
       // was therefore always undefined, silently switching enforcement off for
       // that path. A guard answered by the thing it was guarding against.
-      const select = /\.select\(\s*"([^"]*)"/.exec(src);
+      // trial.functions.ts reads its row through readOrgBillingRow (#900), so
+      // the columns it gets are the ones selected there.
+      const selectSrc =
+        f === "src/lib/trial.functions.ts"
+          ? readFileSync(join(root, "src/lib/billing-state.server.ts"), "utf8").slice(
+              readFileSync(join(root, "src/lib/billing-state.server.ts"), "utf8").indexOf(
+                "export function readOrgBillingRow(",
+              ),
+            )
+          : src;
+      const select = /\.select\(\s*"([^"]*)"/.exec(selectSrc);
       expect(select, `${f} has no .select("…") to check`).not.toBeNull();
       expect(select![1], `${f} does not select created_at`).toMatch(/\bcreated_at\b/);
     }
@@ -289,9 +308,9 @@ describe("expiry locks out new accounts, and only new accounts", () => {
   it("the account lock passes createdAt too, and its select carries it", () => {
     const root = fileURLToPath(new URL("..", import.meta.url));
     const lock = readFileSync(join(root, "src/lib/account-lock.ts"), "utf8");
-    expect(lock.slice(lock.indexOf("trialStateFor("), lock.indexOf("trialStateFor(") + 400)).toMatch(
-      /createdAt: org\.created_at/,
-    );
+    expect(
+      lock.slice(lock.indexOf("trialStateFor("), lock.indexOf("trialStateFor(") + 400),
+    ).toMatch(/createdAt: org\.created_at/);
     const server = readFileSync(join(root, "src/lib/account-lock.server.ts"), "utf8");
     expect(/ORG_LOCK_COLUMNS =\s*"([^"]*)"/.exec(server)?.[1]).toMatch(/\bcreated_at\b/);
   });
