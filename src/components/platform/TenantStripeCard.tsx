@@ -23,7 +23,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 function Link({ href }: { href: string }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline">
-      Open in Stripe <ExternalLink className="h-3 w-3" />
+      Open in Stripe <ExternalLink className="h-3 w-3 shrink-0" />
     </a>
   );
 }
@@ -47,7 +47,8 @@ export function TenantStripeCard({ orgId }: { orgId: string }) {
   });
   if (q.isLoading) return <Card><CardContent className="pt-(--card-pad) text-sm text-muted-foreground">Loading Stripe details…</CardContent></Card>;
   if (q.isError) return <Card><CardContent className="pt-(--card-pad) text-sm text-destructive">{(q.error as Error).message}</CardContent></Card>;
-  const d = q.data!;
+  const d = q.data;
+  if (!d) return <Card><CardContent className="pt-(--card-pad) text-sm text-muted-foreground">No Stripe details came back for this organization.</CardContent></Card>;
   const s = d.stored;
   const sub = d.subscription;
   const con = d.connect;
@@ -68,7 +69,7 @@ export function TenantStripeCard({ orgId }: { orgId: string }) {
           <Row k="Comped" v={yn(s.is_comped)} />
           <Row k="Trial ends" v={fmtDate(s.trial_ends_at)} />
           <Row k="Current period end" v={fmtDate(s.current_period_end)} />
-          <Row k="Stripe customer" v={s.stripe_customer_id ?? "-"} />
+          <Row k="Stripe billing ID" v={s.stripe_customer_id ?? "-"} />
           <Row k="Stripe subscription" v={s.stripe_subscription_id ?? "-"} />
         </section>
 

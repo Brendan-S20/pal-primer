@@ -126,7 +126,7 @@ export const getTenantStripe = createServerFn({ method: "GET" })
           if (s) {
             const live = summarizeSubscription(s);
             subscription = {
-              state: "ok", live, mode_note: "Stripe has this subscription for the customer, but the organization row has no subscription id.",
+              state: "ok", live, mode_note: "Stripe has this subscription under the stored billing ID, but the organization row has no subscription id.",
               dashboard_url: dashboardUrl("subscription", live.id, bMode),
             };
           }
