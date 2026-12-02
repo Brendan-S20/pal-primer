@@ -334,6 +334,10 @@ export function VisitsTab({
 
   const booked = () => {
     qc.invalidateQueries({ queryKey: ["client-visit-history", clientId] });
+    // A one-off is a `one_time` plan, and the Service column reads the visit's
+    // plan from this list (serviceById). Not refreshed, the new visit showed
+    // "-" for its service until something else reloaded it (#1137).
+    qc.invalidateQueries({ queryKey: ["subs", clientId] });
     qc.invalidateQueries({ queryKey: ["client-activity", clientId] });
   };
   const bookButtons = canBookOneOff ? (

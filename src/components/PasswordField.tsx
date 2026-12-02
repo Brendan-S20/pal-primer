@@ -78,8 +78,12 @@ export function PasswordField({
       <ul id={rulesId} className="space-y-1 text-xs" data-password-rules="">
         {check.rules
           .filter(({ rule, met }) => rule.listed || !met)
-          .map(({ rule, met }) => {
-            const broken = touched && !met;
+          .map(({ rule, met: passes }) => {
+            // Nothing is met by an empty field (#1137). "Not only spaces"
+            // passes on "" (the length rule is the one to name there), which
+            // drew it ticked, and read "(met)", before anything was typed.
+            const met = passes && value.length > 0;
+            const broken = touched && !passes;
             return (
               <li
                 key={rule.id}

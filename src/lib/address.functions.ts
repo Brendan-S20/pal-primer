@@ -67,7 +67,11 @@ export async function workspaceBias(
       .limit(20);
     value = serviceAreaCenter({ zones: zones ?? [] });
   }
-  biasCache.set(orgId, { at: Date.now(), value });
+  // Only a place found is kept. A business with none yet is usually in setup,
+  // about to save its address: a null kept for a minute biased the very next
+  // address field (the dump site, the first client) toward nowhere (#1137).
+  if (value) biasCache.set(orgId, { at: Date.now(), value });
+  else biasCache.delete(orgId);
   return value;
 }
 

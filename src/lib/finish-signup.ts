@@ -59,6 +59,18 @@ export function promoAcceptedMessage(
   return serverMessage;
 }
 
+/** The line under "Create my workspace", naming what comes next (#1137). A
+ *  new account stops at "Check your email": the plan step only comes after the
+ *  set-password link. Only a page already signed in to the account it made
+ *  (#882) goes straight on to the plan, and a store build names no purchase. */
+export function signupNextStepLine(a: {
+  registered: boolean;
+  purchaseAllowed: boolean;
+}): string | null {
+  if (!a.registered) return "Next: we'll email you a link to set your password.";
+  return a.purchaseAllowed ? "Next: pick a plan (or start on the free trial)." : null;
+}
+
 export type SignupProgress = { registered: boolean; bootstrapped: boolean; consentSaved: boolean };
 
 export const newSignupProgress = (): SignupProgress => ({

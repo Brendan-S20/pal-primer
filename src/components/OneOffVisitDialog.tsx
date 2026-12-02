@@ -123,14 +123,15 @@ export function OneOffVisitDialog({
   // Which service, and when in the day (F-05). It used to ask neither, so a
   // trainer's or a groomer's one-off was booked as the business's default
   // service -- the seeded "Pet waste removal", often inactive -- with no time.
-  // A business that sells one pet-waste service sees no picker and books as
-  // it always did; any other business picks from its own services, and the
-  // seeded pet-waste one is not offered to a business that does not scoop.
+  // Every business picks from its own services, and the seeded pet-waste one
+  // is not offered to a business that does not scoop. A business with one
+  // service sees the picker too, with that service chosen (#1137): hiding it
+  // booked the visit as "the default" and left the dialog silent about which
+  // service the visit is for.
   const { services: orgServices, isLoading: servicesLoading } = useOrgServices(open);
   const pickerLines = usePickerLines();
   const serviceOptions = servicePickerOptions(orgServices, null, pickerLines);
-  const nonWaste = !!pickerLines && !pickerLines.includes("pet_waste");
-  const asksService = serviceOptions.length > 1 || (nonWaste && serviceOptions.length > 0);
+  const asksService = serviceOptions.length > 0;
   const bookedServiceId = asksService
     ? effectiveServiceId(serviceId, orgServices, pickerLines)
     : null;
@@ -363,7 +364,9 @@ export function OneOffVisitDialog({
         <div className="space-y-3">
           {!fixedClientId && (
             <div className="space-y-1">
-              <Label htmlFor="oo-client" className="text-xs">Client</Label>
+              <Label htmlFor="oo-client" className="text-xs">
+                Client
+              </Label>
               <ClientSearchPicker
                 id="oo-client"
                 value={pickedClient}
@@ -378,7 +381,9 @@ export function OneOffVisitDialog({
           )}
 
           <div className="space-y-1">
-            <Label htmlFor="oo-property" className="text-xs">Property</Label>
+            <Label htmlFor="oo-property" className="text-xs">
+              Property
+            </Label>
             <select
               id="oo-property"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
@@ -414,7 +419,9 @@ export function OneOffVisitDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label htmlFor="oo-date" className="text-xs">Date</Label>
+              <Label htmlFor="oo-date" className="text-xs">
+                Date
+              </Label>
               <Input
                 id="oo-date"
                 type="date"
@@ -431,7 +438,9 @@ export function OneOffVisitDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="oo-price" className="text-xs">Price</Label>
+              <Label htmlFor="oo-price" className="text-xs">
+                Price
+              </Label>
               {setsPrices ? (
                 <Input
                   id="oo-price"
@@ -521,7 +530,9 @@ export function OneOffVisitDialog({
           </p>
 
           <div className="space-y-1">
-            <Label htmlFor="oo-tech" className="text-xs">Assign to (optional)</Label>
+            <Label htmlFor="oo-tech" className="text-xs">
+              Assign to (optional)
+            </Label>
             <select
               id="oo-tech"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
@@ -539,7 +550,9 @@ export function OneOffVisitDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="oo-note" className="text-xs">Why (optional)</Label>
+            <Label htmlFor="oo-note" className="text-xs">
+              Why (optional)
+            </Label>
             <Input
               id="oo-note"
               maxLength={300}
@@ -568,7 +581,9 @@ export function OneOffVisitDialog({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button disabled={!ready || createMut.isPending} onClick={() => createMut.mutate()}>
             {createMut.isPending ? "Booking…" : "Book the visit"}
           </Button>
