@@ -5,6 +5,15 @@
 // The invoice it makes names the visit on its line, and marks the visit's
 // pending add-ons invoiced, so the billing run and Generate from visits leave
 // that work alone. Once the visit is on an invoice this says which one.
+//
+// #1135: the click must end in an invoice or in words on the screen. The
+// question used to be drawn only while the visit read "ready", so anything
+// that changed that read while it was open (a refetch, a permission reload)
+// took the question away mid-answer: its promise never settled, no request
+// went out, and nothing was said. It is drawn in every state now, and a
+// refusal is written under the button as well as toasted, with words of its
+// own when the server sent none.
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -19,6 +28,10 @@ import { reportQueuedSend } from "@/lib/send-report";
 import { formatLineItemDescription } from "@/lib/invoice-labels";
 import { formatCents } from "@/lib/digest-alerts";
 
+/** What the person reads when the server refused without saying why. */
+export const INVOICE_VISIT_FAILED =
+  "The invoice was not created. Try again, or use Invoices, then New invoice.";
+
 export function InvoiceThisVisit({ visitId }: { visitId: string }) {
   const qc = useQueryClient();
   const { can } = usePermissions();
@@ -28,6 +41,7 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
   const emailFn = useServerFn(sendInvoiceEmail);
   const statusFn = useServerFn(getEmailSendStatus);
   const { confirm, dialog } = useConfirmDialog();
+  const [failure, setFailure] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["visit-invoicing", visitId],
@@ -37,6 +51,7 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
 
   const m = useMutation({
     mutationFn: () => invoiceFn({ data: { visitId } }),
+    onMutate: () => setFailure(null),
     onSuccess: (r) => {
       toast.success(`Invoice created: ${formatCents(r.totalCents)}`, {
         action: {
@@ -58,32 +73,61 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["client-activity"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: unknown) => {
+      const message = (e instanceof Error && e.message.trim()) || INVOICE_VISIT_FAILED;
+      setFailure(message);
+      toast.error(message);
+    },
   });
 
-  if (!canBill || !q.data) return null;
+  // Drawn whatever the visit reads now, so an open question is never taken
+  // away by a refetch, and a refusal stays on screen.
+  const failureLine = failure ? (
+    <p role="alert" className="text-xs text-destructive">
+      {failure}
+    </p>
+  ) : null;
+
+  if (!canBill || !q.data) {
+    return (
+      <>
+        {dialog}
+        {failureLine}
+      </>
+    );
+  }
   const s = q.data;
 
   if (s.state === "invoiced") {
     return (
-      <p className="flex min-w-0 items-center gap-1.5 text-sm">
-        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0">
-          On invoice{" "}
-          <Link
-            to="/invoices/$invoiceId"
-            params={{ invoiceId: s.invoiceId }}
-            className="font-medium text-primary underline"
-          >
-            {s.invoiceLabel}
-          </Link>
-        </span>
-      </p>
+      <>
+        {dialog}
+        <p className="flex min-w-0 items-center gap-1.5 text-sm">
+          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0">
+            On invoice{" "}
+            <Link
+              to="/invoices/$invoiceId"
+              params={{ invoiceId: s.invoiceId }}
+              className="font-medium text-primary underline"
+            >
+              {s.invoiceLabel}
+            </Link>
+          </span>
+        </p>
+        {failureLine}
+      </>
     );
   }
 
   if (s.state === "blocked") {
-    return <p className="text-xs text-muted-foreground">{s.reason}</p>;
+    return (
+      <>
+        {dialog}
+        <p className="text-xs text-muted-foreground">{s.reason}</p>
+        {failureLine}
+      </>
+    );
   }
 
   async function go() {
@@ -111,12 +155,13 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
   }
 
   return (
-    <div>
+    <div className="space-y-1.5">
       {dialog}
-      <Button size="sm" onClick={go} disabled={m.isPending}>
+      <Button type="button" size="sm" onClick={go} disabled={m.isPending}>
         <FileText className="mr-1.5 h-4 w-4 shrink-0" />
         {m.isPending ? "Invoicing…" : `Invoice this visit · ${formatCents(s.totalCents)}`}
       </Button>
+      {failureLine}
     </div>
   );
 }
