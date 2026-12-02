@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, MailWarning, CalendarClock, PhoneOff, Activity, DollarSign, Clock } from "lucide-react";
 import { getPlatformHealth } from "@/lib/platform.functions";
 import { pageTitle } from "@/lib/page-title";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sendClientTestError } from "@/lib/monitoring/client";
@@ -28,11 +28,13 @@ function HealthPage() {
     queryFn: () => fn(),
     refetchInterval: 60_000,
   });
+  // Read in an effect: the served HTML's attribute does not exist on the server.
+  const [commit, setCommit] = useState<ReturnType<typeof buildCommit> | undefined>(undefined);
+  useEffect(() => setCommit(buildCommit()), []);
 
   if (q.isLoading) return <div className="text-sm text-muted-foreground">Loading health…</div>;
   if (q.isError) return <div className="text-sm text-destructive">{(q.error as Error).message}</div>;
   const h = q.data!;
-  const commit = buildCommit();
 
   const cards: Array<{
     label: string;
@@ -144,7 +146,9 @@ function HealthPage() {
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             Build:{" "}
-            {commit ? (
+            {commit === undefined ? (
+              "\u2026"
+            ) : commit ? (
               <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono underline-offset-2 hover:underline">
                 {commit.short}
               </a>

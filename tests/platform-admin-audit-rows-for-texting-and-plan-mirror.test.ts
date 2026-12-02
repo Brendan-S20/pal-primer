@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 // #1129 items 4 and 5: two platform admin actions wrote no audit row on
 // failure (mirrorPlatformPlan) or at all (activateTextingForOrg), and the
 // Health page did not say which build it was running.
@@ -191,15 +192,46 @@ describe("labels and Health build line", () => {
     expect(humanizeAuditAction("mirror_plan_to_stripe_failed")).toBe("Plan mirror to Stripe failed");
   });
 
-  it("buildCommit reads the release label and links the commit", async () => {
+  const FULL = "07785110c4c5b51a319bda459511c973d2395637";
+  const docWith = (attrs: string) => {
+    const doc = new DOMParser().parseFromString(`<html><head><script defer ${attrs}></script></head></html>`, "text/html");
+    return doc;
+  };
+
+  it("the served data-commit-sha wins over the release label", async () => {
     const { buildCommit } = await import("@/lib/build-commit");
-    expect(buildCommit("houndstack@07785110abcd")).toEqual({
+    expect(buildCommit("houndstack@abcdef123456", docWith(`data-commit-sha="${FULL}"`))).toEqual({
       short: "0778511",
-      url: "https://github.com/Brendan-S20/pal-primer/commit/07785110abcd",
+      url: `https://github.com/Brendan-S20/pal-primer/commit/${FULL}`,
     });
-    expect(buildCommit("")).toBeNull();
-    expect(buildCommit("custom-release")).toBeNull();
-    expect(buildCommit(undefined)).toBeNull();
+  });
+
+  it("falls back to the release label, then to null", async () => {
+    const { buildCommit } = await import("@/lib/build-commit");
+    expect(buildCommit("houndstack@07785110abcd", docWith(`src="/x.js"`))?.short).toBe("0778511");
+    expect(buildCommit("", docWith(`src="/x.js"`))).toBeNull();
+    expect(buildCommit("custom-release", docWith(`src="/x.js"`))).toBeNull();
+    expect(buildCommit(undefined, docWith(`src="/x.js"`))).toBeNull();
+  });
+
+  it("an invalid served value is ignored", async () => {
+    const { buildCommit } = await import("@/lib/build-commit");
+    for (const bad of ["", "xyz", "abc12", "07785110; drop", "g".repeat(40), "a".repeat(41)]) {
+      expect(buildCommit("houndstack@abcdef123456", docWith(`data-commit-sha="${bad}"`))?.short).toBe("abcdef1");
+    }
+  });
+
+  it("reads only data-commit-sha, never the context token", async () => {
+    const { servedCommitSha } = await import("@/lib/build-commit");
+    const doc = docWith(`data-commit-sha="${FULL}" data-context-token="SECRET-TOKEN"`);
+    const el = doc.querySelector("script")!;
+    const read: string[] = [];
+    const orig = el.getAttribute.bind(el);
+    el.getAttribute = (n: string) => (read.push(n), orig(n));
+    expect(servedCommitSha(doc)).toBe(FULL);
+    expect(read).toEqual(["data-commit-sha"]);
+    const src = readFileSync(join(import.meta.dirname, "..", "src/lib/build-commit.ts"), "utf8");
+    expect(src.replace(/\/\/.*$/gm, "")).not.toMatch(/context-token|dataset|attributes/);
   });
 
   it("Health shows the build line", () => {
