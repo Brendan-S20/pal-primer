@@ -32,11 +32,11 @@ export const loadTrialState = createServerOnlyFn(
     const { orgId, role, overrides } = await resolveCaller(supabase, userId);
     if (!orgId) return null;
 
-    const { data } = await supabase
-      .from("organizations")
-      .select("plan_status, billing_status, trial_ends_at, stripe_subscription_id, created_at")
-      .eq("id", orgId)
-      .maybeSingle();
+    // The billing row the billing banner also reads: one read between them
+    // when the shell asks (#900). As before, a failed or missing row is "no
+    // trial state", not an error.
+    const { readOrgBillingRow } = await import("@/lib/billing-state.server");
+    const { data } = await readOrgBillingRow(supabase, orgId);
     if (!data) return null;
 
     const org = data as {
