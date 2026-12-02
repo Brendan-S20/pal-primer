@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { titleHead } from "@/lib/page-title";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 
 export const Route = createFileRoute("/_authenticated/settings/deep-clean")({
   head: () => titleHead("Deep clean", "Settings"),
@@ -37,6 +39,16 @@ function DeepCleanSettings() {
   const months = monthsEdit ?? q.data?.months ?? [];
   const dollars = dollarsEdit ?? (q.data ? (q.data.chargeCents / 100).toFixed(2) : "");
 
+  // #1122: say where the form stands, and ask before leaving unsaved edits.
+  const sortedKey = (ms: number[]) => [...ms].sort((a, b) => a - b).join(",");
+  const dirty =
+    !!q.data &&
+    (enabled !== q.data.enabled ||
+      sortedKey(months) !== sortedKey(q.data.months ?? []) ||
+      dollars !== (q.data.chargeCents / 100).toFixed(2));
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
+
   const save = useMutation({
     mutationFn: () =>
       updateFn({
@@ -46,12 +58,14 @@ function DeepCleanSettings() {
           chargeCents: Math.round(parseFloat(dollars || "0") * 100),
         },
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Deep-clean pricing saved");
+      // The stored values come back first, so the fields never flash the old ones.
+      await qc.invalidateQueries({ queryKey: ["deep-clean"] });
       setEnabled(null);
       setMonths(null);
       setDollars(null);
-      qc.invalidateQueries({ queryKey: ["deep-clean"] });
+      markSaved();
     },
     onError: (e: any) => toast.error(e?.message ?? "Save failed"),
   });
@@ -133,13 +147,17 @@ function DeepCleanSettings() {
                 </div>
               </div>
 
-              <Button onClick={() => save.mutate()} disabled={save.isPending}>
-                {save.isPending ? "Saving…" : "Save changes"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={() => save.mutate()} disabled={save.isPending}>
+                  {save.isPending ? "Saving…" : "Save changes"}
+                </Button>
+                <SaveStatus dirty={dirty} saved={saved} />
+              </div>
             </div>
           </SettingsLoadGate>
         </CardContent>
       </Card>
+      {leaveDialog}
     </div>
   );
 }

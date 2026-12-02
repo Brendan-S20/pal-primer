@@ -25,6 +25,8 @@ import {
   type BookingDetailsConfig,
   type DetailAsk,
 } from "@/lib/booking-details";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import {
   FORM_DEFAULTS,
   normalizeFormConfig,
@@ -95,13 +97,20 @@ function SignupAndQuoteFormSettings() {
   const [slugEdit, setSlug] = useState<string | null>(null);
   const slug = slugEdit ?? cfg?.signupSlug ?? "";
 
+  // #1122: the address says where it stands, and leaving it unsaved asks first.
+  const slugDirty = !!cfg && slug.trim() !== (cfg.signupSlug ?? "");
+  const { saved: slugSaved, markSaved: markSlugSaved } = useSaveStatus(slugDirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(slugDirty);
+
   const save = useMutation({
     mutationFn: (patch: { publicSignupEnabled?: boolean; signupSlug?: string }) =>
       setFn({ data: patch }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["signup-settings"] });
-      qc.invalidateQueries({ queryKey: ["lead-form-config"] });
-    },
+    // Awaited, so a caller's own onSuccess runs once the stored values are back.
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["signup-settings"] }),
+        qc.invalidateQueries({ queryKey: ["lead-form-config"] }),
+      ]),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -281,6 +290,7 @@ function SignupAndQuoteFormSettings() {
                   onSuccess: () => {
                     toast.success("Web address saved");
                     setSlug(null);
+                    markSlugSaved();
                   },
                 },
               );
@@ -298,7 +308,7 @@ function SignupAndQuoteFormSettings() {
                 placeholder={cfg?.portalSlug ?? "your-company"}
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
                 size="sm"
@@ -306,7 +316,9 @@ function SignupAndQuoteFormSettings() {
               >
                 {save.isPending ? "Saving…" : "Save address"}
               </Button>
+              <SaveStatus dirty={slugDirty} saved={slugSaved} />
             </div>
+            {leaveDialog}
             {/* Blank is a real answer, and for most tenants it is the right
                 one. Since the lookup resolves portal_slug too, a business that
                 has already set its portal address has a working link without
@@ -454,6 +466,10 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
   const [fields, setFields] = useState<FormFields>(initial.fields);
   const [details, setDetails] = useState<BookingDetailsConfig>(initial.details);
   const [earliestDays, setEarliestDays] = useState(String(initial.details.earliestStartDays));
+  // #1122: the form as last loaded, kept in step with the fields below.
+  const [baseline, setBaseline] = useState(() =>
+    formSnapshot({ ...initial, brandColor: initial.brandColor ?? "", logoUrl: initial.logoUrl ?? "", earliestDays: String(initial.details.earliestStartDays) }),
+  );
 
   // The fixture and a business that never saved the form both send null;
   // normalizeFormConfig is the one reading of it the public page uses too.
@@ -467,7 +483,15 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
     setFields(c.fields);
     setDetails(c.details);
     setEarliestDays(String(c.details.earliestStartDays));
+    setBaseline(
+      formSnapshot({ ...c, brandColor: c.brandColor ?? "", logoUrl: c.logoUrl ?? "", earliestDays: String(c.details.earliestStartDays) }),
+    );
   }, [raw]);
+  const dirty =
+    formSnapshot({ headline, intro, confirmation, brandColor, logoUrl, fields, details, earliestDays }) !==
+    baseline;
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
 
   const defaults = instantOn ? FORM_DEFAULTS.instant : FORM_DEFAULTS.quoteOnly;
   // Words saved for a quote-only page, on a page that now prices instantly
@@ -493,9 +517,10 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
           },
         },
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Form updated");
-      qc.invalidateQueries({ queryKey: ["lead-form-config"] });
+      await qc.invalidateQueries({ queryKey: ["lead-form-config"] });
+      markSaved();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -689,9 +714,32 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
         </div>
       </div>
 
-      <Button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? "Saving…" : "Save form"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? "Saving…" : "Save form"}
+        </Button>
+        <SaveStatus dirty={dirty} saved={saved} />
+      </div>
+      {leaveDialog}
     </div>
   );
+}
+
+/** One string per state of the form customizer, for telling unsaved edits apart. */
+function formSnapshot(f: {
+  headline: string;
+  intro: string;
+  confirmation: string;
+  brandColor: string;
+  logoUrl: string;
+  fields: FormFields;
+  details: BookingDetailsConfig;
+  earliestDays: string;
+}): string {
+  const sorted = (o: object) =>
+    JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify([
+    f.headline, f.intro, f.confirmation, f.brandColor, f.logoUrl,
+    sorted(f.fields), sorted({ ...f.details, earliestStartDays: 0 }), f.earliestDays,
+  ]);
 }

@@ -46,6 +46,8 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
+  // The page asks before leaving unsaved edits (#1122); no router here.
+  useBlocker: () => undefined,
   Link: () => null,
 }));
 vi.mock("sonner", () => ({
@@ -257,5 +259,30 @@ describe("Settings → Directory when the saved contact cannot be read", () => {
     expect(host.textContent).not.toContain("couldn't load");
     await clickSave();
     expect(db.state.contact).toEqual(STORED);
+  });
+});
+
+// #1122: the Save button says where the listing stands.
+describe("Settings → Directory save status", () => {
+  const status = () =>
+    [...host.querySelectorAll("button")]
+      .find((b) => b.textContent === "Save, not listed")
+      ?.parentElement?.querySelector('[role="status"]')?.textContent ?? "";
+
+  it("reads Unsaved changes after an edit and Saved once the stored contact is back", async () => {
+    const db = database();
+    h.sb = db.sb;
+    h.admin = db.sb;
+    await open();
+    expect(status()).toBe("");
+    const phone = field("dir-public-phone");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(phone, "+13135550199");
+      phone.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(status()).toBe("Unsaved changes");
+    await clickSave();
+    expect(db.state.contact.public_phone).toBe("+13135550199");
+    expect(status()).toBe("Saved");
   });
 });

@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { pageTitle } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useServiceLines } from "@/components/CommercialOnly";
 
 const key = ["automation"] as const;
@@ -76,6 +78,27 @@ function AutomationPage() {
     setLiveTracking(data.live_tracking_enabled ?? false);
   }, [data]);
 
+  // #1122: say where the form stands, and ask before leaving unsaved edits.
+  const sameMonths = (a: number[], b: number[]) => a.length === b.length && a.every((m, i) => m === b[i]);
+  const dirty =
+    autoGen !== data.auto_generate_visits ||
+    days !== data.auto_generate_days_ahead ||
+    remOn !== data.overdue_reminders_enabled ||
+    remDays !== data.overdue_reminder_days ||
+    ladder !== (data.dunning_retry_days ?? [1, 3, 7]).join(", ") ||
+    pauseAfter !== (data.dunning_pause_after_failures ?? 3) ||
+    seasonalOn !== (data.seasonal_deepclean_enabled ?? false) ||
+    !sameMonths(seasonalMonths, data.seasonal_deepclean_months ?? [3, 10]) ||
+    nOverdue !== (data.notify_sms_overdue_invoice ?? true) ||
+    nPayFail !== (data.notify_sms_payment_failed ?? true) ||
+    nVisitRem !== (data.notify_sms_visit_reminder ?? true) ||
+    nOnWay !== (data.notify_sms_on_my_way ?? true) ||
+    nDone !== (data.notify_sms_visit_completed ?? true) ||
+    onWayNav !== (data.on_my_way_on_navigate ?? false) ||
+    liveTracking !== (data.live_tracking_enabled ?? false);
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
+
   const mut = useMutation({
     mutationFn: () => {
       const parsedLadder = ladder
@@ -103,9 +126,10 @@ function AutomationPage() {
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Automation settings saved");
-      refetch();
+      await refetch();
+      markSaved();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -354,9 +378,13 @@ function AutomationPage() {
       </Card>
 
 
-      <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
-        {mut.isPending ? "Saving…" : "Save automation settings"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
+          {mut.isPending ? "Saving…" : "Save automation settings"}
+        </Button>
+        <SaveStatus dirty={dirty} saved={saved} />
+      </div>
+      {leaveDialog}
     </div>
   );
 }

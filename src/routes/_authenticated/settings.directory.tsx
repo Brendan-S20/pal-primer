@@ -42,6 +42,8 @@ import { DIRECTORY_BRAND } from "@/lib/directory-site";
 import { getDirectoryTextingLock } from "@/lib/texting-hosted-site.functions";
 import { DIRECTORY_LOCKED_BY_TEXTING } from "@/lib/texting-hosted-site";
 import { DirectoryPhotosSettings } from "@/components/directory/DirectoryPhotosSettings";
+import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SettingsLoadError, SettingsLoadingFields } from "@/components/settings/SettingsLoadGate";
 
 // Settings → Directory listing (#630, phase 1). The owner's opt-in to
@@ -133,19 +135,23 @@ function DirectorySettings() {
   const [seeded, setSeeded] = useState(false);
   const { data } = q;
 
+  // #1122: what the fields held when the saved listing was copied in, so the
+  // page can say whether anything is unsaved.
+  const [baseline, setBaseline] = useState("");
+
   useEffect(() => {
     if (!data) return;
     const p = data.profile;
-    setPublished(!!p?.published);
-    setDisplayName(p?.display_name ?? data.orgName);
-    setSlug(p?.slug ?? slugFromName(data.orgName || "my-business"));
-    setBio(p?.bio ?? "");
-    setShowLogo(!!p?.show_logo);
-    setZips((p?.coverage_zips ?? data.zoneZips).join(", "));
-    setCities((p?.coverage_cities ?? []).join(", "));
     const listed = new Map((p?.listed ?? []).map((l) => [l.service_id, l.price_from_cents]));
-    setChoices(
-      Object.fromEntries(
+    const next: FormSnapshot = {
+      published: !!p?.published,
+      displayName: p?.display_name ?? data.orgName,
+      slug: p?.slug ?? slugFromName(data.orgName || "my-business"),
+      bio: p?.bio ?? "",
+      showLogo: !!p?.show_logo,
+      zips: (p?.coverage_zips ?? data.zoneZips).join(", "),
+      cities: (p?.coverage_cities ?? []).join(", "),
+      choices: Object.fromEntries(
         data.services.map((s) => [
           s.id,
           {
@@ -154,18 +160,43 @@ function DirectorySettings() {
           },
         ]),
       ),
-    );
+      tagline: p?.tagline ?? "",
+      highlights: p?.highlights ?? [],
+      areas: (p?.areas ?? []).map((a) => ({ name: a.name, zips: [...a.zips] })),
+      publicEmail: p?.public_email ?? "",
+      publicPhone: p?.public_phone ?? "",
+      bookOnline: !!data.booking?.enabled,
+      bookingPolicy: data.booking?.policyText ?? "",
+    };
+    setPublished(next.published);
+    setDisplayName(next.displayName);
+    setSlug(next.slug);
+    setBio(next.bio);
+    setShowLogo(next.showLogo);
+    setZips(next.zips);
+    setCities(next.cities);
+    setChoices(next.choices);
     setConfirmed(!!p?.published);
-    setTagline(p?.tagline ?? "");
-    setHighlights(p?.highlights ?? []);
-    setAreas((p?.areas ?? []).map((a) => ({ name: a.name, zips: [...a.zips] })));
-    setPublicEmail(p?.public_email ?? "");
-    setPublicPhone(p?.public_phone ?? "");
+    setTagline(next.tagline);
+    setHighlights(next.highlights);
+    setAreas(next.areas);
+    setPublicEmail(next.publicEmail);
+    setPublicPhone(next.publicPhone);
+    setBaseline(snapshotOf(next));
     setContactLoaded(data.contactAvailable === true);
     setBookOnline(!!data.booking?.enabled);
     setBookingPolicy(data.booking?.policyText ?? "");
     setSeeded(true);
   }, [data]);
+
+  const dirty =
+    seeded &&
+    snapshotOf({
+      published, displayName, slug, bio, showLogo, zips, cities, choices, tagline,
+      highlights, areas, publicEmail, publicPhone, bookOnline, bookingPolicy,
+    }) !== baseline;
+  const { saved, markSaved } = useSaveStatus(dirty);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
 
   const zipList = useMemo(() => splitList(zips), [zips]);
   const badZips = zipList.filter((z) => !/^\d{5}$/.test(z));
@@ -227,7 +258,11 @@ function DirectorySettings() {
     // is written before Book online is; when that second write failed, the
     // page used to keep the old answer, so the header still said "Not
     // listed" over a listing that was live, and the owner saved again.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["my-directory-profile"] }),
+    // #1122: "Saved" once the stored listing is back in the fields, never on an error.
+    onSettled: async (_r, err) => {
+      await qc.invalidateQueries({ queryKey: ["my-directory-profile"] });
+      if (!err) markSaved();
+    },
   });
 
   // Before #945 a failed load said "Try again in a moment" with nothing to
@@ -568,6 +603,7 @@ function DirectorySettings() {
           >
             {save.isPending ? "Saving…" : published ? "Save and publish" : "Save, not listed"}
           </Button>
+          <SaveStatus dirty={dirty} saved={saved} />
           {contentProblem || (published && publishProblem) ? (
             <p className="min-w-0 text-sm text-muted-foreground">
               {contentProblem ?? publishProblem}
@@ -575,8 +611,36 @@ function DirectorySettings() {
           ) : null}
         </div>
       ) : null}
+      {leaveDialog}
     </div>
   );
+}
+
+type FormSnapshot = {
+  published: boolean;
+  displayName: string;
+  slug: string;
+  bio: string;
+  showLogo: boolean;
+  zips: string;
+  cities: string;
+  choices: Record<string, ServiceChoice>;
+  tagline: string;
+  highlights: string[];
+  areas: DirectoryArea[];
+  publicEmail: string;
+  publicPhone: string;
+  bookOnline: boolean;
+  bookingPolicy: string;
+};
+/** One string per state of the form; keys in a fixed order so two equal forms match. */
+function snapshotOf(f: FormSnapshot): string {
+  return JSON.stringify([
+    f.published, f.displayName, f.slug, f.bio, f.showLogo, f.zips, f.cities,
+    Object.keys(f.choices).sort().map((k) => [k, f.choices[k].listed, f.choices[k].price]),
+    f.tagline, f.highlights, f.areas.map((a) => [a.name, a.zips]),
+    f.publicEmail, f.publicPhone, f.bookOnline, f.bookingPolicy,
+  ]);
 }
 
 function ServiceRow({
