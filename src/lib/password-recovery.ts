@@ -332,6 +332,32 @@ export function clearRecoveryPending(store: FlagStore | null = sessionStore()): 
   }
 }
 
+// ── "A PASSWORD WAS JUST SET, SIGN THIS TAB IN" ───────────────────────────
+//
+// /reset-password hands a finished reset to /auth, whose mount effect lands
+// the session (for a new owner it first builds the business). That takes a
+// few round trips, and /auth drew its sign-in form the whole time: a new
+// owner who had just set a password was asked for their email (#1136). Kept
+// in this tab's memory only: it is one in-app navigation, and a reload of
+// /auth is an ordinary visit that should show the form.
+let passwordJustSet = false;
+
+/** /reset-password, on a saved password, just before it goes to /auth. */
+export function handOffPasswordSet(): void {
+  passwordJustSet = true;
+}
+
+/** Whether /auth was opened by a password that was just saved. Read-only, so
+ *  a render that runs twice gets the same answer. */
+export function isPasswordJustSet(): boolean {
+  return passwordJustSet;
+}
+
+/** /auth has taken the hand-off: the next visit is an ordinary one. */
+export function forgetPasswordJustSet(): void {
+  passwordJustSet = false;
+}
+
 export function isRecoveryPending(
   store: FlagStore | null = sessionStore(),
   now = Date.now(),

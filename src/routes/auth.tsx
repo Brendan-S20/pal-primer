@@ -42,6 +42,8 @@ import { useOfflineSignOut } from "@/hooks/useOfflineSignOut";
 import { roleLandingStillOurs, signedInAgain, takeLinkForLanding } from "@/lib/pending-deep-link";
 import {
   clearRecoveryPending,
+  forgetPasswordJustSet,
+  isPasswordJustSet,
   passwordResetRedirectHere,
   recoveryRedirectTarget,
   requestPasswordReset,
@@ -149,6 +151,11 @@ function AuthPage() {
   // start at once); this decides only which words are on which button.
   const [resetting, setResetting] = useState(false);
   const [alert, setAlert] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  // Opened by a password just saved on /reset-password: the session is there
+  // and the mount effect below is landing it. Until it has, or finds it
+  // cannot, this says so instead of drawing a sign-in form that asks a person
+  // who is signing in for their email (#1136).
+  const [landingAfterReset, setLandingAfterReset] = useState(isPasswordJustSet);
   const setError = (text: string | null) => setAlert(text ? { kind: "error", text } : null);
   // A refused invitation leaves the person signed in on a sign-in screen.
   // They need a way out of the account they are in, and back to the link.
@@ -283,6 +290,13 @@ function AuthPage() {
     let cancelled = false;
     let stopRecovery: (() => void) | null = null;
 
+    // Taken once: a later visit to /auth is an ordinary one.
+    forgetPasswordJustSet();
+    // Every way out of run() that does not navigate puts the form back.
+    const showForm = () => {
+      if (!cancelled) setLandingAfterReset(false);
+    };
+
     const run = async () => {
       // A password-recovery link is not a sign-in. Supabase sends one that
       // is not on its redirect allow-list to the site root, the root sends
@@ -299,6 +313,7 @@ function AuthPage() {
       const identity = await resolveIdentity();
       if (cancelled) return;
       if (!identity.ok) {
+        showForm();
         // Drawn afresh (or reloaded) after a sign-in this page handed on, and
         // nobody is signed in: say so, with the form as it was (#785).
         restoreBouncedSignIn();
@@ -345,6 +360,7 @@ function AuthPage() {
           // error here a person has to read. Landing anyway would put them on
           // "name your business" with no idea why (#568).
           if (err instanceof InviteRefusedError) {
+            showForm();
             if (!cancelled) refuseInvite(err);
             return;
           }
@@ -360,7 +376,10 @@ function AuthPage() {
       const to = await landingPathForUser(identity.userId, identity.verified);
       if (!cancelled) land(to);
     };
-    void run();
+    void run().catch((err: unknown) => {
+      showForm();
+      throw err;
+    });
     return () => {
       cancelled = true;
       stopRecovery?.();
@@ -609,6 +628,19 @@ function AuthPage() {
     if (!r.ok) setError(r.message);
     else setInfo(`Check ${r.sentTo} for a reset link. It works once, for an hour.`);
   };
+
+  if (landingAfterReset) {
+    return (
+      <PublicShell tagline={APP_DESCRIPTION}>
+        <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
+          <h1 className="text-lg font-semibold">Password saved</h1>
+          <p role="status" className="mt-0.5 text-sm text-muted-foreground">
+            Signing you in…
+          </p>
+        </div>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell tagline={APP_DESCRIPTION}>
