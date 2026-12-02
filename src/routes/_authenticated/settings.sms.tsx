@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { saasPurchaseAllowed } from "@/lib/app-store-billing";
 import { platform } from "@/lib/native";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, Clock, Info } from "lucide-react";
@@ -54,6 +54,8 @@ import { TextingEinQuestion } from "@/components/settings/TextingEinQuestion";
 import { SettingsLoadGate, SettingsOwnerOnly } from "@/components/settings/SettingsLoadGate";
 import { TextingFilingReview } from "@/components/settings/TextingFilingReview";
 import { textingTermsShort } from "@/lib/sms-segments";
+import { SaveStatus } from "@/components/SaveStatus";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 
 // Settings → Texting (#538, BUILD-3).
 //
@@ -224,7 +226,11 @@ function TextingSettings() {
           {live && <LiveSender />}
           {canSubmit(status, reg?.updated_at ?? null) ? (
             <RegistrationForm
-              key={status ?? "new"}
+              // #1122: no registration yet and a saved draft are one form.
+              // The first Save turns the one into the other; remounting then
+              // threw away "Saved" and the No-EIN answer the owner had just
+              // given, neither of which is stored.
+              key={status === null || status === "draft" ? "draft" : status}
               initial={formFrom(reg, withPrefillDefaults(q.data?.suggestions))}
               status={status}
               isOwner={role === "owner"}
@@ -399,6 +405,46 @@ function withEinAnswer(f: Form, status: RegistrationStatus | null): Form {
   return { ...f, has_ein: !noEin };
 }
 
+/** The form as it opens from `initial`: the EIN answer and the site choice
+ *  are worked out from the saved values, not stored. */
+function openedForm(
+  initial: Form,
+  status: RegistrationStatus | null,
+): { form: Form; site: SiteChoice } {
+  return {
+    form: { ...withEinAnswer(initial, status), ...ownSiteFields(initial) },
+    site: siteChoiceFor(initial),
+  };
+}
+
+const DRAFT_TEXT_FIELDS = [
+  "legal_name",
+  "business_type",
+  "dba",
+  "street",
+  "street2",
+  "city",
+  "region",
+  "postal_code",
+  "website_url",
+  "privacy_url",
+  "terms_url",
+  "business_email",
+  "business_phone",
+] as const;
+const CONTACT_FIELDS = ["first_name", "last_name", "title", "email", "phone"] as const;
+
+/** #1122: what Save stores, as the server stores it (trimmed; the EIN answer
+ *  and the type picked before No are not stored at all), so two forms that
+ *  would save the same row compare equal. */
+function storedDraftKey(f: Form): string {
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  return JSON.stringify([
+    DRAFT_TEXT_FIELDS.map((k) => text(f[k])),
+    [0, 1].map((i) => CONTACT_FIELDS.map((k) => text(f.contacts?.[i]?.[k]))),
+  ]);
+}
+
 function issuesByField(err: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const out: Record<string, string> = {};
   for (const i of err.issues) {
@@ -473,6 +519,22 @@ function RegistrationForm({
   };
   const filed = siteFields(form, site, hosted);
   const [ein, setEin] = useState("");
+
+  // #1122: "Unsaved changes" while Save would store something new. Compared
+  // with the form as it would open from the reloaded draft (the EIN answer,
+  // the hosted website and the type picked before No are derived there, not
+  // stored), and with the stored row itself, so a good save of any of them
+  // reads "Saved". The EIN box is not part of a draft: Save never stores it.
+  const opened = openedForm(initial, status);
+  const now = storedDraftKey(filed);
+  const dirty =
+    now !== storedDraftKey(siteFields(opened.form, opened.site, hosted)) &&
+    (status === null || now !== storedDraftKey(initial));
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (dirty) setSaved(false);
+  }, [dirty]);
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const saveFn = useServerFn(saveTextingDraft);
@@ -481,9 +543,11 @@ function RegistrationForm({
   const save = useMutation({
     mutationFn: () =>
       saveFn({ data: { ...filed, business_type: filed.business_type || undefined } }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // "Saved" once the stored values are back on the page, never before.
+      await qc.invalidateQueries({ queryKey: ["texting-registration"] });
+      setSaved(true);
       toast.success("Details saved");
-      qc.invalidateQueries({ queryKey: ["texting-registration"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -847,7 +911,9 @@ function RegistrationForm({
         <Button type="button" variant="outline" disabled={busy} onClick={() => save.mutate()}>
           {save.isPending ? "Saving…" : "Save details"}
         </Button>
+        <SaveStatus dirty={dirty} saved={saved} />
       </div>
+      {leaveDialog}
     </form>
   );
 }
