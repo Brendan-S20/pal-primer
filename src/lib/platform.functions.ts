@@ -798,6 +798,32 @@ async function mirrorPlanAndRecord(
   planId: string,
   actorUserId: string,
 ): Promise<PlanMirrorReport> {
+  const report = await mirrorPlanAndRecordInner(supabaseAdmin, planId, actorUserId);
+  // The success path writes its own row inside. Every failure return lands
+  // here, including "Stripe objects exist but their ids were not saved".
+  if (report.problem) {
+    const { writeAuditRow, redactForAudit } = await import("@/lib/platform-audit-write.server");
+    await writeAuditRow(supabaseAdmin, {
+      actorUserId,
+      organizationId: null,
+      action: "mirror_plan_to_stripe_failed",
+      before: { id: planId },
+      after: {
+        problem: redactForAudit(report.problem),
+        product_id: report.productId,
+        created: report.created,
+        reused: report.reused,
+      },
+    });
+  }
+  return report;
+}
+
+async function mirrorPlanAndRecordInner(
+  supabaseAdmin: any,
+  planId: string,
+  actorUserId: string,
+): Promise<PlanMirrorReport> {
   const empty: PlanMirrorReport = {
     mirrored: false,
     problem: null,

@@ -22,6 +22,7 @@ export const Route = createFileRoute("/platform/audit")({
 
 function actionTone(action: string): "default" | "secondary" | "destructive" | "outline" {
   if (action.includes("impersonation")) return "destructive";
+  if (action.endsWith("_failed")) return "destructive";
   if (action.startsWith("update_")) return "secondary";
   return "outline";
 }

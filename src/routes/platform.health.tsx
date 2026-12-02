@@ -10,6 +10,7 @@ import { Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sendClientTestError } from "@/lib/monitoring/client";
 import { sendMonitoringTestError } from "@/lib/monitoring/test-error.functions";
+import { buildCommit } from "@/lib/build-commit";
 import { AccountDeletionCard } from "@/components/platform/AccountDeletionCard";
 
 export const Route = createFileRoute("/platform/health")({
@@ -31,6 +32,7 @@ function HealthPage() {
   if (q.isLoading) return <div className="text-sm text-muted-foreground">Loading health…</div>;
   if (q.isError) return <div className="text-sm text-destructive">{(q.error as Error).message}</div>;
   const h = q.data!;
+  const commit = buildCommit();
 
   const cards: Array<{
     label: string;
@@ -139,6 +141,16 @@ function HealthPage() {
           </div>
           <p className="mt-4 flex items-center gap-1 text-xs text-muted-foreground">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Refreshes every 60 seconds.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Build:{" "}
+            {commit ? (
+              <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono underline-offset-2 hover:underline">
+                {commit.short}
+              </a>
+            ) : (
+              "unknown"
+            )}
           </p>
         </CardContent>
       </Card>
