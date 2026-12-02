@@ -29,6 +29,7 @@ import { isValidOrgName } from "@/lib/dna-linkage";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { titleHead } from "@/lib/page-title";
+import { TENANT_CHIPS, chipCounts, matchesChip, trialEndsLabel, type TenantChip } from "@/lib/platform-tenant-list";
 
 export const Route = createFileRoute("/platform/tenants/")({
   head: () => titleHead("Tenants", "Platform admin"),
@@ -53,6 +54,7 @@ function TenantsPage() {
   const fn = useServerFn(listPlatformTenants);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [chip, setChip] = useState<TenantChip>("all");
 
   // Soft-deleted tenants are the ONLY way back to a tenant that was deleted by
   // mistake: the detail page's Restore button is behind this filter, and before
@@ -71,10 +73,12 @@ function TenantsPage() {
       // both, and this narrows it back to the ones that are actually deleted.
       if (showDeleted ? !r.deleted_at : !!r.deleted_at) return false;
       if (!showDeleted && statusFilter !== "all" && r.billing_status !== statusFilter) return false;
+      if (!matchesChip(r, chip)) return false;
       if (s && !r.name.toLowerCase().includes(s)) return false;
       return true;
     });
-  }, [rows, search, statusFilter, showDeleted]);
+  }, [rows, search, statusFilter, showDeleted, chip]);
+  const counts = useMemo(() => chipCounts(rows.filter((r) => (showDeleted ? !!r.deleted_at : !r.deleted_at))), [rows, showDeleted]);
 
   // Multi-select for bulk suspend / unsuspend (Invoices-page pattern; the
   // per-tenant fns are platform-admin gated server-side). Selection clears on
@@ -84,7 +88,7 @@ function TenantsPage() {
   const suspendFn = useServerFn(suspendTenant);
   const reactivateFn = useServerFn(reactivateTenant);
   const visibleIds = useMemo(() => filtered.map((r) => r.id), [filtered]);
-  const sel = useRowSelection(visibleIds, `${search}|${statusFilter}`);
+  const sel = useRowSelection(visibleIds, `${search}|${statusFilter}|${chip}`);
   const selectedRows = useMemo(
     () => filtered.filter((r) => sel.isSelected(r.id)),
     [filtered, sel],
@@ -185,6 +189,19 @@ function TenantsPage() {
           </div>
         </CardHeader>
         <CardContent>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter tenants">
+            {TENANT_CHIPS.map((c) => (
+              <Button
+                key={c.key}
+                size="sm"
+                variant={chip === c.key ? "default" : "outline"}
+                aria-pressed={chip === c.key}
+                onClick={() => setChip(c.key)}
+              >
+                {c.label} ({counts[c.key]})
+              </Button>
+            ))}
+          </div>
           {/* Bulk action bar */}
           {sel.count > 0 && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-accent/40 px-4 py-2 text-sm shadow-sm">
@@ -253,6 +270,13 @@ function TenantsPage() {
                   </div>
                   <TenantStatusBadge status={r.billing_status} className="shrink-0" />
                 </div>
+                <div className="mt-1 truncate text-xs text-muted-foreground">
+                  {r.plan_status ?? "-"} · trial {trialEndsLabel(r.trial_ends_at)} · {(r.seats ?? 0).toLocaleString()} seats
+                  {r.is_comped ? " · comped" : ""}
+                </div>
+                <div className="mt-1 truncate text-xs text-muted-foreground">
+                  Owner: {r.owner_name ? `${r.owner_name} · ` : ""}{r.owner_email ?? "-"}
+                </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                   <span>
                     {r.stripe_subscription_id ? (
@@ -265,7 +289,7 @@ function TenantsPage() {
                       <span>No active subscription</span>
                     )}
                   </span>
-                  <span>Last: {formatWhen(r.last_activity_at)}</span>
+                  <span>Last sign-in: {formatWhen(r.last_sign_in_at ?? null)}</span>
                 </div>
               </Link>
             ))}
@@ -291,10 +315,14 @@ function TenantsPage() {
                   <TableHead>Organization</TableHead>
                   <TableHead>Plan</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Plan status</TableHead>
+                  <TableHead>Trial ends</TableHead>
+                  <TableHead className="text-right">Seats</TableHead>
                   <TableHead className="text-right">Clients</TableHead>
                   <TableHead className="text-right">Users</TableHead>
+                  <TableHead>Owner</TableHead>
                   <TableHead>Subscription</TableHead>
-                  <TableHead>Last payment</TableHead>
+                  <TableHead>Last sign-in</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -327,12 +355,20 @@ function TenantsPage() {
                     </TableCell>
                     <TableCell>
                       <TenantStatusBadge status={r.billing_status} />
+                      {r.is_comped && <Badge variant="secondary" className="ml-1">Comped</Badge>}
                     </TableCell>
+                    <TableCell className="text-sm">{r.plan_status ?? "-"}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{trialEndsLabel(r.trial_ends_at)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{(r.seats ?? 0).toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       {r.active_client_count.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {r.users_count.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="max-w-48 text-xs">
+                      {r.owner_name && <div className="truncate font-medium">{r.owner_name}</div>}
+                      <div className="truncate text-muted-foreground">{r.owner_email ?? "-"}</div>
                     </TableCell>
                     <TableCell>
                       {r.stripe_subscription_id ? (
@@ -344,19 +380,19 @@ function TenantsPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {formatWhen(r.last_activity_at)}
+                      {formatWhen(r.last_sign_in_at ?? null)}
                     </TableCell>
                   </TableRow>
                 ))}
                 {q.isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={`sk-${i}`}>
-                      <TableCell colSpan={8}><Skeleton className="h-6 w-full" /></TableCell>
+                      <TableCell colSpan={12}><Skeleton className="h-6 w-full" /></TableCell>
                     </TableRow>
                   ))
                 ) : filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={12} className="text-center text-sm text-muted-foreground">
                       No tenants match.
                     </TableCell>
                   </TableRow>

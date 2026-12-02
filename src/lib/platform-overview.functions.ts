@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchPlatformSaasMetrics } from "@/lib/platform-metrics.server";
 import { z } from "zod";
+import { loadAccounts, loadMemberships } from "@/lib/platform-directory.functions";
+import { latestSignIn, pickOwner } from "@/lib/platform-tenant-list";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -178,7 +180,14 @@ export type PlatformTenantRow = {
   plan_name: string | null;
   active_client_count: number;
   users_count: number;
-  last_activity_at: string | null;
+  /** Newest auth last_sign_in_at among the org's members. */
+  last_sign_in_at: string | null;
+  plan_status: string | null;
+  trial_ends_at: string | null;
+  seats: number;
+  is_comped: boolean;
+  owner_name: string | null;
+  owner_email: string | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   created_at: string;
@@ -211,7 +220,7 @@ export const listPlatformTenants = createServerFn({ method: "GET" })
     let orgsQ = supabaseAdmin
       .from("organizations")
       .select(
-        "id, name, billing_status, active_client_count, stripe_customer_id, stripe_subscription_id, plan_id, created_at, suspended_at, grace_expires_at, deleted_at",
+        "id, name, billing_status, plan_status, trial_ends_at, active_seat_count, is_comped, active_client_count, stripe_customer_id, stripe_subscription_id, plan_id, created_at, suspended_at, grace_expires_at, deleted_at",
       );
     if (!data.include_deleted) orgsQ = orgsQ.is("deleted_at", null);
     const { data: orgs, error } = await orgsQ.order("created_at", { ascending: false });
@@ -220,31 +229,32 @@ export const listPlatformTenants = createServerFn({ method: "GET" })
     const planIds = Array.from(new Set((orgs ?? []).map((o) => o.plan_id).filter(Boolean))) as string[];
     const orgIds = (orgs ?? []).map((o) => o.id);
 
-    const [plansRes, rolesRes, lastPaymentsRes] = await Promise.all([
+    const [plansRes, memberships] = await Promise.all([
       planIds.length
         ? supabaseAdmin.from("platform_plans").select("id, name, slug").in("id", planIds)
         : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[], error: null as null }),
-      supabaseAdmin.from("user_roles").select("user_id, organization_id").in("organization_id", orgIds),
-      supabaseAdmin
-        .from("payments")
-        .select("organization_id, paid_at")
-        .in("organization_id", orgIds)
-        .order("paid_at", { ascending: false }),
+      loadMemberships(supabaseAdmin, {}),
     ]);
 
+    const orgIdSet = new Set(orgIds);
+    const membersByOrg = new Map<string, { user_id: string; role: string }[]>();
+    for (const r of memberships.rows) {
+      if (!r.organization_id || !orgIdSet.has(r.organization_id)) continue;
+      const list = membersByOrg.get(r.organization_id) ?? [];
+      list.push({ user_id: r.user_id, role: r.role });
+      membersByOrg.set(r.organization_id, list);
+    }
+    // One paged read of auth users (same loader as Platform > Users), never a
+    // getUserById per member. Failure to read an account only blanks that cell.
+    const memberIds = Array.from(new Set(memberships.rows.map((r) => r.user_id)));
+    const { byId: accounts } = await loadAccounts(supabaseAdmin, memberIds, { wholeDirectory: true });
+
     const planMap = new Map((plansRes.data ?? []).map((p) => [p.id, p] as const));
-    const userCount = new Map<string, Set<string>>();
-    for (const r of rolesRes.data ?? []) {
-      if (!userCount.has(r.organization_id)) userCount.set(r.organization_id, new Set());
-      userCount.get(r.organization_id)!.add(r.user_id);
-    }
-    const lastAct = new Map<string, string>();
-    for (const p of lastPaymentsRes.data ?? []) {
-      if (p.paid_at && !lastAct.has(p.organization_id)) lastAct.set(p.organization_id, p.paid_at);
-    }
 
     const rows: PlatformTenantRow[] = (orgs ?? []).map((o) => {
       const plan = o.plan_id ? planMap.get(o.plan_id) ?? null : null;
+      const members = membersByOrg.get(o.id) ?? [];
+      const owner = pickOwner(members, accounts);
       return {
         id: o.id,
         name: o.name,
@@ -252,8 +262,14 @@ export const listPlatformTenants = createServerFn({ method: "GET" })
         plan_slug: plan?.slug ?? null,
         plan_name: plan?.name ?? null,
         active_client_count: o.active_client_count ?? 0,
-        users_count: userCount.get(o.id)?.size ?? 0,
-        last_activity_at: lastAct.get(o.id) ?? null,
+        users_count: new Set(members.map((m) => m.user_id)).size,
+        last_sign_in_at: latestSignIn(members, accounts),
+        plan_status: o.plan_status ?? null,
+        trial_ends_at: o.trial_ends_at ?? null,
+        seats: o.active_seat_count ?? 0,
+        is_comped: o.is_comped === true,
+        owner_name: owner?.name ?? null,
+        owner_email: owner?.email ?? null,
         stripe_customer_id: o.stripe_customer_id ?? null,
         stripe_subscription_id: o.stripe_subscription_id ?? null,
         created_at: o.created_at,
