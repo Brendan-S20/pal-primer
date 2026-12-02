@@ -366,7 +366,12 @@ describe("no trigger function is executable by a signed-in user", () => {
     // 118 -> 119 (20261128120000, a renamed starting service stays the
     // default, #1030): tg_services_starter_flag keeps services.is_starter out
     // of the API's hands. Revoked from PUBLIC, anon and authenticated there.
-    expect(triggerFunctions().size).toBe(119);
+    //
+    // 119 -> 120 (20261202040000, the platform reads who changed roles,
+    // #1129): tg_user_roles_keep_history writes user_role_changes after every
+    // role insert, change and removal. Revoked from PUBLIC, anon and
+    // authenticated there.
+    expect(triggerFunctions().size).toBe(120);
   });
 
   it("revokes all thirty-four row-trigger functions, by return type and not by name", () => {

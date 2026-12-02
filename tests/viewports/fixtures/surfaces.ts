@@ -451,6 +451,15 @@ export const SURFACES: Surface[] = [
     expectsData: "of 173 accounts",
   },
   {
+    // The user log (#1129): sign-ins and role changes come from the database
+    // step, so the stub answers with those missing and the notice is measured.
+    id: "/platform/users-log",
+    path: "/platform/users-log",
+    proof: (p) => p.getByText("Sign-ins and role changes appear once the database step is done.").first(),
+    proofLabel: "the database-step notice",
+    expectsData: "Invoice payment succeeded",
+  },
+  {
     id: "/platform/plans",
     path: "/platform/plans",
     proof: (p) => p.getByRole("heading", { name: "Plans" }).first(),

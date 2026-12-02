@@ -88,6 +88,7 @@ import { Route as PlatformReferralsRouteImport } from './routes/platform.referra
 import { Route as PlatformRevenueRouteImport } from './routes/platform.revenue'
 import { Route as PlatformSignalsRouteImport } from './routes/platform.signals'
 import { Route as PlatformUsersRouteImport } from './routes/platform.users'
+import { Route as PlatformUsersLogRouteImport } from './routes/platform.users-log'
 import { Route as PlatformWebsiteSubmissionsRouteImport } from './routes/platform.website-submissions'
 import { Route as PortalSlugRouteImport } from './routes/portal.$slug'
 import { Route as ProsIndexRouteImport } from './routes/pros.index'
@@ -585,6 +586,11 @@ const PlatformSignalsRoute = PlatformSignalsRouteImport.update({
 const PlatformUsersRoute = PlatformUsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformUsersLogRoute = PlatformUsersLogRouteImport.update({
+  id: '/users-log',
+  path: '/users-log',
   getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformWebsiteSubmissionsRoute =
@@ -1213,6 +1219,7 @@ export interface FileRoutesByFullPath {
   '/platform/revenue': typeof PlatformRevenueRoute
   '/platform/signals': typeof PlatformSignalsRoute
   '/platform/users': typeof PlatformUsersRoute
+  '/platform/users-log': typeof PlatformUsersLogRoute
   '/platform/website-submissions': typeof PlatformWebsiteSubmissionsRoute
   '/portal/$slug': typeof PortalSlugRouteWithChildren
   '/pros/compare': typeof ProsCompareRoute
@@ -1384,6 +1391,7 @@ export interface FileRoutesByTo {
   '/platform/revenue': typeof PlatformRevenueRoute
   '/platform/signals': typeof PlatformSignalsRoute
   '/platform/users': typeof PlatformUsersRoute
+  '/platform/users-log': typeof PlatformUsersLogRoute
   '/platform/website-submissions': typeof PlatformWebsiteSubmissionsRoute
   '/pros/compare': typeof ProsCompareRoute
   '/q/$token': typeof QTokenRoute
@@ -1562,6 +1570,7 @@ export interface FileRoutesById {
   '/platform/revenue': typeof PlatformRevenueRoute
   '/platform/signals': typeof PlatformSignalsRoute
   '/platform/users': typeof PlatformUsersRoute
+  '/platform/users-log': typeof PlatformUsersLogRoute
   '/platform/website-submissions': typeof PlatformWebsiteSubmissionsRoute
   '/portal/$slug': typeof PortalSlugRouteWithChildren
   '/pros/compare': typeof ProsCompareRoute
@@ -1742,6 +1751,7 @@ export interface FileRouteTypes {
     | '/platform/revenue'
     | '/platform/signals'
     | '/platform/users'
+    | '/platform/users-log'
     | '/platform/website-submissions'
     | '/portal/$slug'
     | '/pros/compare'
@@ -1913,6 +1923,7 @@ export interface FileRouteTypes {
     | '/platform/revenue'
     | '/platform/signals'
     | '/platform/users'
+    | '/platform/users-log'
     | '/platform/website-submissions'
     | '/pros/compare'
     | '/q/$token'
@@ -2090,6 +2101,7 @@ export interface FileRouteTypes {
     | '/platform/revenue'
     | '/platform/signals'
     | '/platform/users'
+    | '/platform/users-log'
     | '/platform/website-submissions'
     | '/portal/$slug'
     | '/pros/compare'
@@ -2811,6 +2823,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/platform/users'
       preLoaderRoute: typeof PlatformUsersRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/users-log': {
+      id: '/platform/users-log'
+      path: '/users-log'
+      fullPath: '/platform/users-log'
+      preLoaderRoute: typeof PlatformUsersLogRouteImport
       parentRoute: typeof PlatformRoute
     }
     '/platform/website-submissions': {
@@ -3761,6 +3780,7 @@ interface PlatformRouteChildren {
   PlatformRevenueRoute: typeof PlatformRevenueRoute
   PlatformSignalsRoute: typeof PlatformSignalsRoute
   PlatformUsersRoute: typeof PlatformUsersRoute
+  PlatformUsersLogRoute: typeof PlatformUsersLogRoute
   PlatformWebsiteSubmissionsRoute: typeof PlatformWebsiteSubmissionsRoute
   PlatformIndexRoute: typeof PlatformIndexRoute
   PlatformTenantsIdRoute: typeof PlatformTenantsIdRoute
@@ -3783,6 +3803,7 @@ const PlatformRouteChildren: PlatformRouteChildren = {
   PlatformRevenueRoute: PlatformRevenueRoute,
   PlatformSignalsRoute: PlatformSignalsRoute,
   PlatformUsersRoute: PlatformUsersRoute,
+  PlatformUsersLogRoute: PlatformUsersLogRoute,
   PlatformWebsiteSubmissionsRoute: PlatformWebsiteSubmissionsRoute,
   PlatformIndexRoute: PlatformIndexRoute,
   PlatformTenantsIdRoute: PlatformTenantsIdRoute,

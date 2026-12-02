@@ -23,6 +23,7 @@ import {
   TrendingUp,
   Activity,
   ScrollText,
+  History,
   Radar,
   ArrowLeft,
   LogOut,
@@ -64,6 +65,7 @@ const NAV = [
       { to: "/platform/tenants" as const, label: "Tenants", icon: Building2 },
       { to: "/platform/invites" as const, label: "Invites", icon: UserPlus },
       { to: "/platform/users" as const, label: "Users", icon: Users },
+      { to: "/platform/users-log" as const, label: "User log", icon: History },
       { to: "/platform/website-submissions" as const, label: "Website forms", icon: Inbox },
       // The directory's review moderation queue (#630): nothing is public
       // until it is approved here.

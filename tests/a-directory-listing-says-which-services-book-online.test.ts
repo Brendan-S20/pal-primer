@@ -139,6 +139,7 @@ describe("the migration", () => {
       "20261130130000_owner-invites-come-from-an-owner.sql", // does not touch the directory view
       "20261130140000_invites-are-read-signed-in-or-by-the-server.sql", // does not touch the directory view
       "20261130150000_owner-invites-are-read-by-an-owner.sql", // does not touch the directory view
+      "20261202040000_the-platform-reads-who-signed-in-and-who-changed-roles.sql", // does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
       expect(read(`supabase/migrations/${f}`)).not.toMatch(/directory/i);

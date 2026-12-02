@@ -1607,6 +1607,18 @@ export const BASE_STUBS: Record<string, Stub> = {
       dashboard_url: "https://dashboard.stripe.com/test/connect/accounts/acct_1QxT7HkPmZ3vLd8R",
     },
   },
+  // The user log (#1129): made-up people at example addresses, one long
+  // description, and the two database-step sources marked missing so the notice
+  // is part of what the sweep measures.
+  getPlatformUserLog: {
+    rows: [
+      { id: "invite:1:sent", at: "2026-12-01T15:04:00.000Z", kind: "invite", who: "owner.longmailboxname@whitfield-ramirez-yard-services.example.com", org: "Whitfield-Ramirez Yard Services of Greater Detroit", description: "Invited dispatcher.longmailboxname@whitfield-ramirez-yard-services.example.com as office manager" },
+      { id: "admin:1", at: "2026-12-01T12:30:00.000Z", kind: "admin", who: "A platform admin", org: "Whitfield-Ramirez Yard Services of Greater Detroit", description: "Suspended the account" },
+      { id: "stripe:evt_1", at: "2026-11-30T09:10:00.000Z", kind: "billing", who: "Stripe", org: null, description: "Invoice payment succeeded" },
+    ],
+    nextBefore: null,
+    missing: ["auth", "roles"],
+  },
   listTenantNotes: { rows: [] },
   listTenantFeatureFlags: { rows: [] },
   listTenantInvoices: { rows: [] },
