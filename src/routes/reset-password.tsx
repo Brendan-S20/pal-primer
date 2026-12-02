@@ -17,6 +17,7 @@ import {
   describeUpdatePasswordError,
   establishRecoverySession,
   type EstablishResult,
+  handOffPasswordSet,
   markRecoveryPending,
   passwordResetRedirectHere,
   requestPasswordReset,
@@ -143,8 +144,12 @@ function ResetPasswordPage() {
     }
     clearRecoveryPending();
     setPhase({ kind: "done" });
-    // /auth lands a signed-in person on their own page.
-    setTimeout(() => navigate({ to: "/auth" }), 1500);
+    // /auth lands a signed-in person on their own page, and says it is
+    // signing them in rather than drawing its sign-in form meanwhile (#1136).
+    setTimeout(() => {
+      handOffPasswordSet();
+      void navigate({ to: "/auth" });
+    }, 1500);
   };
 
   const cancelReset = async () => {
