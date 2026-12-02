@@ -4,6 +4,7 @@ import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
+import { shareCallerLookups } from "@/lib/caller-lookup.server";
 import { buildClientNamePatch } from "@/lib/client-name";
 import { needsANamedDog, SERVER_NEEDS_A_NAMED_DOG, storedDogBreed } from "@/lib/new-client-dogs";
 
@@ -19,6 +20,9 @@ export function shouldSendWelcome(data: {
 }): boolean {
   return data.sendWelcome === true && !!data.primaryEmail?.trim();
 }
+
+/** What a read needs of the signed-in request: its client and who is calling. */
+type ReadContext = { supabase: any; userId: string };
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -462,83 +466,85 @@ async function matchingClientIds(
  * page does, so they are listClientsSummary, which the page asks for once.
  * Export CSV (`all`) is the one caller that wants every row, and gets them.
  */
+async function loadClientsPage(data: z.infer<typeof clientsPageSchema>, context: ReadContext) {
+  const {
+    orgId,
+    db: supabase,
+    seesInvoices,
+  } = await directoryReader(context.supabase, context.userId);
+  const { filterRoster, CLIENTS_PAGE_SIZE } = await import("@/lib/client-roster");
+  const offset = data.offset ?? 0;
+  const limit = data.limit ?? CLIENTS_PAGE_SIZE;
+  const today = rosterToday();
+  const lean = (rows: any[]) => rows.map(({ streets: _s, ...r }) => r);
+
+  if (data.all) {
+    const matched = filterRoster(await loadClientRoster(supabase, orgId, seesInvoices), data);
+    return { rows: lean(matched), matched: matched.length, offset: 0 };
+  }
+
+  // "Has balance" reads invoices; a role that cannot see them had no
+  // balances under RLS, so nobody matched, and nobody does here.
+  if (data.status === "outstanding" && !seesInvoices) return { rows: [], matched: 0, offset };
+
+  const q = (data.q ?? "").trim();
+  if (!q && data.status !== "outstanding") {
+    const {
+      data: rows,
+      error,
+      count,
+    } = await applyClientFilters(
+      seesInvoices
+        ? supabase
+            .from("clients")
+            .select(CLIENT_PAGE_SELECT, { count: "exact" })
+            .eq("invoices.status", "open")
+        : supabase.from("clients").select(CLIENT_PAGE_SELECT_NO_INVOICES, { count: "exact" }),
+      orgId,
+      data,
+      today,
+    )
+      .is("properties.archived_at", null)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + limit - 1);
+    if (error) throw new Error(error.message);
+    return {
+      rows: lean(await decorateEmbedded(rows ?? [], seesInvoices)),
+      matched: count ?? 0,
+      offset,
+    };
+  }
+
+  const ids = await matchingClientIds(supabase, orgId, data, today);
+  const pageIds = ids.slice(offset, offset + limit);
+  const { idChunks } = await import("@/lib/supabase-paging.server");
+  const reads = await Promise.all(
+    idChunks(pageIds, 25).map((chunk) =>
+      (seesInvoices
+        ? supabase.from("clients").select(CLIENT_ROW_SELECT).eq("invoices.status", "open")
+        : supabase.from("clients").select(CLIENT_ROW_SELECT_NO_INVOICES)
+      )
+        .eq("organization_id", orgId)
+        .in("id", chunk)
+        .is("properties.archived_at", null),
+    ),
+  );
+  const got: any[] = [];
+  for (const r of reads) {
+    if (r.error) throw new Error(r.error.message);
+    got.push(...(r.data ?? []));
+  }
+  const rows = await decorateEmbedded(got, seesInvoices);
+  const at = new Map(pageIds.map((id, i) => [id, i]));
+  rows.sort((x: any, y: any) => (at.get(x.id) ?? 0) - (at.get(y.id) ?? 0));
+  return { rows: lean(rows), matched: ids.length, offset };
+}
+
 export const listClientsPage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => clientsPageSchema.parse(d ?? {}))
-  .handler(async ({ data, context }) => {
-    const {
-      orgId,
-      db: supabase,
-      seesInvoices,
-    } = await directoryReader(context.supabase, context.userId);
-    const { filterRoster, CLIENTS_PAGE_SIZE } = await import("@/lib/client-roster");
-    const offset = data.offset ?? 0;
-    const limit = data.limit ?? CLIENTS_PAGE_SIZE;
-    const today = rosterToday();
-    const lean = (rows: any[]) => rows.map(({ streets: _s, ...r }) => r);
-
-    if (data.all) {
-      const matched = filterRoster(await loadClientRoster(supabase, orgId, seesInvoices), data);
-      return { rows: lean(matched), matched: matched.length, offset: 0 };
-    }
-
-    // "Has balance" reads invoices; a role that cannot see them had no
-    // balances under RLS, so nobody matched, and nobody does here.
-    if (data.status === "outstanding" && !seesInvoices) return { rows: [], matched: 0, offset };
-
-    const q = (data.q ?? "").trim();
-    if (!q && data.status !== "outstanding") {
-      const {
-        data: rows,
-        error,
-        count,
-      } = await applyClientFilters(
-        seesInvoices
-          ? supabase
-              .from("clients")
-              .select(CLIENT_PAGE_SELECT, { count: "exact" })
-              .eq("invoices.status", "open")
-          : supabase.from("clients").select(CLIENT_PAGE_SELECT_NO_INVOICES, { count: "exact" }),
-        orgId,
-        data,
-        today,
-      )
-        .is("properties.archived_at", null)
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(offset, offset + limit - 1);
-      if (error) throw new Error(error.message);
-      return {
-        rows: lean(await decorateEmbedded(rows ?? [], seesInvoices)),
-        matched: count ?? 0,
-        offset,
-      };
-    }
-
-    const ids = await matchingClientIds(supabase, orgId, data, today);
-    const pageIds = ids.slice(offset, offset + limit);
-    const { idChunks } = await import("@/lib/supabase-paging.server");
-    const reads = await Promise.all(
-      idChunks(pageIds, 25).map((chunk) =>
-        (seesInvoices
-          ? supabase.from("clients").select(CLIENT_ROW_SELECT).eq("invoices.status", "open")
-          : supabase.from("clients").select(CLIENT_ROW_SELECT_NO_INVOICES)
-        )
-          .eq("organization_id", orgId)
-          .in("id", chunk)
-          .is("properties.archived_at", null),
-      ),
-    );
-    const got: any[] = [];
-    for (const r of reads) {
-      if (r.error) throw new Error(r.error.message);
-      got.push(...(r.data ?? []));
-    }
-    const rows = await decorateEmbedded(got, seesInvoices);
-    const at = new Map(pageIds.map((id, i) => [id, i]));
-    rows.sort((x: any, y: any) => (at.get(x.id) ?? 0) - (at.get(y.id) ?? 0));
-    return { rows: lean(rows), matched: ids.length, offset };
-  });
+  .handler(async ({ data, context }) => loadClientsPage(data, context));
 
 /**
  * The tiles over /clients and the tags in use: the whole book, so they are
@@ -546,82 +552,82 @@ export const listClientsPage = createServerFn({ method: "GET" })
  * from Postgres (`count=exact` with no rows); only the open invoices, for the
  * amount owed, and the tags, for the tag filter, are read.
  */
+async function loadClientsSummary(context: ReadContext) {
+  const {
+    orgId,
+    db: supabase,
+    seesInvoices,
+  } = await directoryReader(context.supabase, context.userId);
+  const { fetchAllPagesCounted } = await import("@/lib/supabase-paging.server");
+  const { outstandingByClient } = await import("@/lib/ar");
+  const today = rosterToday();
+  const head = async (status: z.infer<typeof clientsPageSchema>["status"]) => {
+    const { count, error } = await applyClientFilters(
+      supabase.from("clients").select("id, running:subscriptions(id)", { count: "exact" }),
+      orgId,
+      { status },
+      today,
+    ).range(0, 0);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  };
+  const [total, active, atRisk, noPlan, invs, tagged] = await Promise.all([
+    head("all"),
+    head("active"),
+    head("at_risk"),
+    head("no_plan"),
+    !seesInvoices
+      ? Promise.resolve([] as any[])
+      : fetchAllPagesCounted<any>((a, b, counted) =>
+          supabase
+            .from("invoices")
+            .select(
+              "client_id, total_cents, credit_applied_cents, amount_paid_cents, deposit_for_invoice_id, status",
+              counted ? { count: "exact" } : undefined,
+            )
+            .eq("organization_id", orgId)
+            .eq("status", "open")
+            .order("id")
+            .range(a, b),
+        ),
+    fetchAllPagesCounted<{ tags: string[] | null }>((a, b, counted) =>
+      supabase
+        .from("clients")
+        .select("tags", counted ? { count: "exact" } : undefined)
+        .eq("organization_id", orgId)
+        .filter("tags", "neq", "{}")
+        // The list's own order, so a tag is spelled as the list first shows it.
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+  ]);
+  const owed = outstandingByClient(invs as any[]);
+  let owedTotal = 0;
+  for (const v of owed.values()) owedTotal += v;
+  // Every tag in use, spelled as it was first seen, and every spelling of
+  // it, which the page sends back when it filters by that tag.
+  const spellings = new Map<string, Set<string>>();
+  for (const c of tagged) {
+    for (const t of c.tags ?? []) {
+      const lc = t.toLowerCase();
+      if (!spellings.has(lc)) spellings.set(lc, new Set());
+      spellings.get(lc)!.add(t);
+    }
+  }
+  const tags = [...spellings.values()].map((set) => [...set][0]).sort((x, y) => x.localeCompare(y));
+  return {
+    stats: { total, active, outstanding: owed.size, owedTotal, atRisk, noPlan },
+    tags,
+    tagSpellings: Object.fromEntries(
+      [...spellings.entries()].map(([lc, set]) => [lc, [...set].slice(0, 20)]),
+    ) as Record<string, string[]>,
+  };
+}
+
 export const listClientsSummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const {
-      orgId,
-      db: supabase,
-      seesInvoices,
-    } = await directoryReader(context.supabase, context.userId);
-    const { fetchAllPagesCounted } = await import("@/lib/supabase-paging.server");
-    const { outstandingByClient } = await import("@/lib/ar");
-    const today = rosterToday();
-    const head = async (status: z.infer<typeof clientsPageSchema>["status"]) => {
-      const { count, error } = await applyClientFilters(
-        supabase.from("clients").select("id, running:subscriptions(id)", { count: "exact" }),
-        orgId,
-        { status },
-        today,
-      ).range(0, 0);
-      if (error) throw new Error(error.message);
-      return count ?? 0;
-    };
-    const [total, active, atRisk, noPlan, invs, tagged] = await Promise.all([
-      head("all"),
-      head("active"),
-      head("at_risk"),
-      head("no_plan"),
-      !seesInvoices
-        ? Promise.resolve([] as any[])
-        : fetchAllPagesCounted<any>((a, b, counted) =>
-            supabase
-              .from("invoices")
-              .select(
-                "client_id, total_cents, credit_applied_cents, amount_paid_cents, deposit_for_invoice_id, status",
-                counted ? { count: "exact" } : undefined,
-              )
-              .eq("organization_id", orgId)
-              .eq("status", "open")
-              .order("id")
-              .range(a, b),
-          ),
-      fetchAllPagesCounted<{ tags: string[] | null }>((a, b, counted) =>
-        supabase
-          .from("clients")
-          .select("tags", counted ? { count: "exact" } : undefined)
-          .eq("organization_id", orgId)
-          .filter("tags", "neq", "{}")
-          // The list's own order, so a tag is spelled as the list first shows it.
-          .order("created_at", { ascending: false })
-          .order("id")
-          .range(a, b),
-      ),
-    ]);
-    const owed = outstandingByClient(invs as any[]);
-    let owedTotal = 0;
-    for (const v of owed.values()) owedTotal += v;
-    // Every tag in use, spelled as it was first seen, and every spelling of
-    // it, which the page sends back when it filters by that tag.
-    const spellings = new Map<string, Set<string>>();
-    for (const c of tagged) {
-      for (const t of c.tags ?? []) {
-        const lc = t.toLowerCase();
-        if (!spellings.has(lc)) spellings.set(lc, new Set());
-        spellings.get(lc)!.add(t);
-      }
-    }
-    const tags = [...spellings.values()]
-      .map((set) => [...set][0])
-      .sort((x, y) => x.localeCompare(y));
-    return {
-      stats: { total, active, outstanding: owed.size, owedTotal, atRisk, noPlan },
-      tags,
-      tagSpellings: Object.fromEntries(
-        [...spellings.entries()].map(([lc, set]) => [lc, [...set].slice(0, 20)]),
-      ) as Record<string, string[]>,
-    };
-  });
+  .handler(async ({ context }) => loadClientsSummary(context));
 
 const searchClientsSchema = z.object({
   q: z.string().max(200).optional(),
@@ -2302,20 +2308,70 @@ export const recordClientSmsConsent = createServerFn({ method: "POST" })
 
 /** How much of the book can actually be texted. Drives the banner, so the gap
  *  is a number on screen rather than a mystery about why reminders stopped. */
+async function loadSmsConsentCoverage(context: ReadContext) {
+  const orgId = await resolveOrgId(context.supabase, context.userId);
+  const { data, error } = await (context.supabase as any).rpc("sms_consent_coverage", {
+    _org_id: orgId,
+  });
+  if (error) throw new Error(error.message);
+  const row = (data ?? [])[0] ?? { with_phone: 0, consented: 0, opted_out: 0 };
+  return {
+    withPhone: Number(row.with_phone),
+    consented: Number(row.consented),
+    optedOut: Number(row.opted_out),
+  };
+}
+
 export const getSmsConsentCoverage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const orgId = await resolveOrgId(context.supabase, context.userId);
-    const { data, error } = await (context.supabase as any).rpc("sms_consent_coverage", {
-      _org_id: orgId,
-    });
-    if (error) throw new Error(error.message);
-    const row = (data ?? [])[0] ?? { with_phone: 0, consented: 0, opted_out: 0 };
-    return {
-      withPhone: Number(row.with_phone),
-      consented: Number(row.consented),
-      optedOut: Number(row.opted_out),
+  .handler(async ({ context }) => loadSmsConsentCoverage(context));
+
+/** One part of getClientsFirstLoad: the answer, or why that part failed. */
+export type FirstLoadPart<T> = { ok: true; data: T } | { ok: false; error: string };
+
+const firstLoadSchema = z.object({
+  page: clientsPageSchema.optional(),
+  summary: z.boolean().optional(),
+  coverage: z.boolean().optional(),
+});
+export type FirstLoadAsk = z.infer<typeof firstLoadSchema>;
+
+/**
+ * What /clients asks for on a cold load, in one request (#900): a page of
+ * clients, the tiles and tags over it, and the texting-consent banner.
+ *
+ * They were three requests, and each one asked the database who is calling
+ * (user_roles and access_turned_off(), then the business's permission
+ * overrides) before it read anything. Here the caller is resolved once and the
+ * three parts share the answer (shareCallerLookups: reads only, one request).
+ *
+ * Each part is the same function its own server function runs, with the same
+ * gate, and fails alone: a part that fails comes back as its message, not as
+ * a failure of the others, so the page shows the same error and empty states
+ * it showed when it asked for each part itself. A part left out of the ask is
+ * absent from the answer.
+ */
+export const getClientsFirstLoad = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => firstLoadSchema.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    shareCallerLookups(context.supabase);
+    const part = async <T>(
+      run: (() => Promise<T>) | null,
+    ): Promise<FirstLoadPart<T> | undefined> => {
+      if (!run) return undefined;
+      try {
+        return { ok: true, data: await run() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
     };
+    const [page, summary, coverage] = await Promise.all([
+      part(data.page ? () => loadClientsPage(data.page!, context) : null),
+      part(data.summary ? () => loadClientsSummary(context) : null),
+      part(data.coverage ? () => loadSmsConsentCoverage(context) : null),
+    ]);
+    return { page, summary, coverage };
   });
 
 /** Add or remove one tag across many clients: the Clients list's bulk bar.
