@@ -267,64 +267,81 @@ export const getMyOrg = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => loadMyOrg(context));
 
-/** getMyOrg's answer, also asked by getShellContext. */
-export const loadMyOrg = createServerOnlyFn(async (context: AuthedContext) => {
-  const { supabase, userId } = context;
+/**
+ * getMyOrg's answer, also asked by getShellContext. `onRoleRead`, when given, is
+ * told the business id of the caller's own user_roles row the moment it is
+ * read (null when there is none), so a sibling read in the same request can
+ * reuse it instead of asking again (#900). It carries nothing the answer does
+ * not already hold, and a throw from it is ignored.
+ */
+export const loadMyOrg = createServerOnlyFn(
+  async (context: AuthedContext, onRoleRead?: (organizationId: string | null) => void) => {
+    const { supabase, userId } = context;
 
-  // Both at once. access_turned_off is the one question a person who has
-  // been turned off may still ask: which business turned them off.
-  const [{ data: role, error: roleErr }, off] = await Promise.all([
-    supabase.from("user_roles").select("organization_id, role").eq("user_id", userId).maybeSingle(),
-    accessTurnedOff(supabase),
-  ]);
-  if (roleErr) throw new Error(roleErr.message);
-  if (!role) return { organization: null as null, accessTurnedOff: null as null };
+    // Both at once. access_turned_off is the one question a person who has
+    // been turned off may still ask: which business turned them off.
+    const [{ data: role, error: roleErr }, off] = await Promise.all([
+      supabase
+        .from("user_roles")
+        .select("organization_id, role")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      accessTurnedOff(supabase),
+    ]);
+    if (roleErr) throw new Error(roleErr.message);
+    try {
+      onRoleRead?.(typeof role?.organization_id === "string" ? role.organization_id : null);
+    } catch {
+      // A listener must not change the answer.
+    }
+    if (!role) return { organization: null as null, accessTurnedOff: null as null };
 
-  // Off means off (20261009180000): no business, and the shell says why
-  // instead of drawing a workspace every query in which comes back empty.
-  const mine = off.find((o) => o.organizationId === role.organization_id);
-  if (mine) {
+    // Off means off (20261009180000): no business, and the shell says why
+    // instead of drawing a workspace every query in which comes back empty.
+    const mine = off.find((o) => o.organizationId === role.organization_id);
+    if (mine) {
+      return {
+        organization: null as null,
+        accessTurnedOff: { organizationName: mine.organizationName },
+      };
+    }
+
+    // Through the fallback so a deploy that lands before 20261018120000 reads
+    // `country: null` instead of breaking every signed-in page.
+    const { data: org, error: orgErr } = await selectWithCountryFallback(
+      // `timezone` is here for useOrgToday: components that judge whether a
+      // date has passed must ask the org's calendar, not the server's
+      // default. See src/hooks/useOrgToday.ts. `require_completion_photo`
+      // and `visit_checklist` are here for My Day (useOrgFieldRules): this
+      // query is persisted for offline, so a tech in a dead zone still
+      // knows what finishing a visit asks of them. `country` and `currency`
+      // are here for useDistanceUnit: miles or km on the board and drawer.
+      "id, name, portal_slug, timezone, country, currency, active_client_count, billing_tier, plan_status, current_period_end, stripe_customer_id, stripe_subscription_id, slug, is_comped, require_completion_photo, visit_checklist",
+      (columns) =>
+        (supabase as any)
+          .from("organizations")
+          .select(columns)
+          .eq("id", role.organization_id)
+          .single(),
+    );
+    if (orgErr) throw new Error(orgErr.message);
+
+    // What this person can do, after what the owner changed for their role
+    // (#863). usePermissions() reads this list; an owner's is every permission,
+    // and a role the owner never touched gets the defaults, so the shell draws
+    // the same controls it did before the screen existed.
+    const { effectivePermissions } = await import("@/lib/permissions");
+    const { readRoleOverrides } = await import("@/lib/role-permissions.server");
+    const appRole = role.role as AppRole;
+    const overrides = appRole === "owner" ? {} : await readRoleOverrides(supabase, org.id, appRole);
+    const permissions = effectivePermissions(appRole, overrides);
+
     return {
-      organization: null as null,
-      accessTurnedOff: { organizationName: mine.organizationName },
+      organization: { ...org, role: role.role as string, permissions },
+      accessTurnedOff: null as null,
     };
-  }
-
-  // Through the fallback so a deploy that lands before 20261018120000 reads
-  // `country: null` instead of breaking every signed-in page.
-  const { data: org, error: orgErr } = await selectWithCountryFallback(
-    // `timezone` is here for useOrgToday: components that judge whether a
-    // date has passed must ask the org's calendar, not the server's
-    // default. See src/hooks/useOrgToday.ts. `require_completion_photo`
-    // and `visit_checklist` are here for My Day (useOrgFieldRules): this
-    // query is persisted for offline, so a tech in a dead zone still
-    // knows what finishing a visit asks of them. `country` and `currency`
-    // are here for useDistanceUnit: miles or km on the board and drawer.
-    "id, name, portal_slug, timezone, country, currency, active_client_count, billing_tier, plan_status, current_period_end, stripe_customer_id, stripe_subscription_id, slug, is_comped, require_completion_photo, visit_checklist",
-    (columns) =>
-      (supabase as any)
-        .from("organizations")
-        .select(columns)
-        .eq("id", role.organization_id)
-        .single(),
-  );
-  if (orgErr) throw new Error(orgErr.message);
-
-  // What this person can do, after what the owner changed for their role
-  // (#863). usePermissions() reads this list; an owner's is every permission,
-  // and a role the owner never touched gets the defaults, so the shell draws
-  // the same controls it did before the screen existed.
-  const { effectivePermissions } = await import("@/lib/permissions");
-  const { readRoleOverrides } = await import("@/lib/role-permissions.server");
-  const appRole = role.role as AppRole;
-  const overrides = appRole === "owner" ? {} : await readRoleOverrides(supabase, org.id, appRole);
-  const permissions = effectivePermissions(appRole, overrides);
-
-  return {
-    organization: { ...org, role: role.role as string, permissions },
-    accessTurnedOff: null as null,
-  };
-});
+  },
+);
 
 const slugSchema = z.object({ slug: z.string().trim().min(3).max(63) });
 

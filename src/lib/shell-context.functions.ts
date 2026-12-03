@@ -94,9 +94,23 @@ export const loadShellContext = createServerOnlyFn(
     ]);
     // getMyOrg failing fails the whole answer, as it failed the layout; the
     // lock failing is a null, as it was.
+    // The lock needs the business id getMyOrg reads from the caller's own
+    // user_roles row, in this same request: hand it over rather than read the
+    // row twice (#900). A failed or empty read settles as null and the lock
+    // reads the row itself, as before.
+    let roleRead!: (organizationId: string | null) => void;
+    const orgId = new Promise<string | null>((resolve) => {
+      roleRead = resolve;
+    });
+    const mine = loadMyOrg(context, roleRead);
+    // Settles the hand-over if getMyOrg fails before it reads the row.
+    mine.then(
+      () => roleRead(null),
+      () => roleRead(null),
+    );
     const [org, lock] = await Promise.all([
-      loadMyOrg(context),
-      loadAccountLock(context).catch(() => null),
+      mine,
+      loadAccountLock(context, orgId).catch(() => null),
     ]);
     return { org, lock };
   },
