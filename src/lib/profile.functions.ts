@@ -36,6 +36,14 @@ async function myStaffRow(supabase: any, userId: string) {
   return data;
 }
 
+/** The person's own staff row, read once per request that shares lookups
+ *  (the profile and the clock both need it, #900). Read-only: the profile
+ *  copy is not mutated here. */
+export async function readMyStaffRow(supabase: any, userId: string) {
+  const { sharedLookup } = await import("@/lib/caller-lookup.server");
+  return sharedLookup(supabase, `staff-row:${userId}`, () => myStaffRow(supabase, userId));
+}
+
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => loadMyProfile(context));
@@ -43,7 +51,10 @@ export const getMyProfile = createServerFn({ method: "GET" })
 /** getMyProfile's answer, also asked by getShellContext. */
 export const loadMyProfile = createServerOnlyFn(async (context: AuthedContext) => {
   const { supabase, userId } = context;
-  const staff = await myStaffRow(supabase, userId);
+  // A copy: the email below is corrected on it, and the clock reads the same
+  // row (#900).
+  const shared = await readMyStaffRow(supabase, userId);
+  const staff = shared ? { ...shared } : shared;
 
   // The address you actually sign in with, which is not necessarily the one
   // on the staff row — see the note at the top of the file.

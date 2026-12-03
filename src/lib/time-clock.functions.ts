@@ -31,6 +31,11 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a date (YYYY-MM
 type Db = any;
 
 async function orgTimezone(supabase: Db, orgId: string): Promise<string> {
+  // The row the shell's other parts read, read once for all of them when the
+  // request shares lookups (#900); null means ask for it as below.
+  const { sharedOrgRow } = await import("@/lib/org-shared-row.server");
+  const row = await sharedOrgRow(supabase, orgId);
+  if (row) return (row.timezone as string | null) || DEFAULT_ORG_TIMEZONE;
   const { data } = await supabase
     .from("organizations")
     .select("timezone")
@@ -43,13 +48,31 @@ async function orgTimezone(supabase: Db, orgId: string): Promise<string> {
  *  the open one among them, and the visits they have completed today. Also
  *  asked by getShellContext. */
 export async function loadMyClock(supabase: Db, userId: string) {
-  const { data: staff, error: staffErr } = await supabase
-    .from("staff")
-    .select("id, organization_id, display_name")
-    .eq("user_id", userId)
-    .eq("active", true)
-    .maybeSingle();
-  if (staffErr) throw new Error(staffErr.message);
+  // The person's staff row is also the profile's: one read between them when
+  // the request shares lookups (#900). Their active flag stands in for the
+  // filter below; any trouble with the shared read and this reads for itself.
+  let staff:
+    { id: string; organization_id: string; display_name: string | null } | null | undefined;
+  const { isSharingLookups } = await import("@/lib/caller-lookup.server");
+  if (isSharingLookups(supabase)) {
+    const { readMyStaffRow } = await import("@/lib/profile.functions");
+    try {
+      const mine = await readMyStaffRow(supabase, userId);
+      staff = mine && mine.active === true ? mine : null;
+    } catch {
+      staff = undefined;
+    }
+  }
+  if (staff === undefined) {
+    const { data, error: staffErr } = await supabase
+      .from("staff")
+      .select("id, organization_id, display_name")
+      .eq("user_id", userId)
+      .eq("active", true)
+      .maybeSingle();
+    if (staffErr) throw new Error(staffErr.message);
+    staff = data;
+  }
   if (!staff) {
     return {
       staff: null,
@@ -226,8 +249,14 @@ export const listTimesheet = createServerFn({ method: "GET" })
         .filter((s) => s.active)
         .map((s) => ({ id: s.id, display_name: s.display_name })),
       entries: rows,
-      visits: (visits.data ?? []) as { assigned_staff_id: string | null; completed_at: string | null }[],
-      scheduled: (scheduled.data ?? []) as { assigned_staff_id: string | null; scheduled_on: string }[],
+      visits: (visits.data ?? []) as {
+        assigned_staff_id: string | null;
+        completed_at: string | null;
+      }[],
+      scheduled: (scheduled.data ?? []) as {
+        assigned_staff_id: string | null;
+        scheduled_on: string;
+      }[],
       tips,
     };
   });

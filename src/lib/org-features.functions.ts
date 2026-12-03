@@ -69,25 +69,36 @@ export const getMyOrgFeatures = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => loadMyOrgFeatures(context));
 
+// Its own query when the row is not shared (see the note in loadMyOrgFeatures).
+function serviceLinesAlone(supabase: AuthedContext["supabase"], orgId: string) {
+  return supabase.from("organizations").select("service_lines").eq("id", orgId).maybeSingle();
+}
+
 /** getMyOrgFeatures's answer, also asked by getShellContext. */
 export const loadMyOrgFeatures = createServerOnlyFn(
   async (context: AuthedContext): Promise<MyOrgFeatures> => {
     const { orgId } = await resolveCaller(context.supabase, context.userId);
+    // One read of the row for every part of the shell that needs it, when this
+    // request shares lookups (#900); null means read it as below.
+    const { sharedOrgRow } = await import("@/lib/org-shared-row.server");
+    const shared = await sharedOrgRow(context.supabase, orgId);
     const [{ data: org }, { data: hasData }, { data: lines }] = await Promise.all([
-      context.supabase
-        .from("organizations")
-        .select(
-          "commercial_accounts, require_completion_photo, reclean_window_hours, visit_checklist, email_visit_checklist",
-        )
-        .eq("id", orgId)
-        .maybeSingle(),
+      shared
+        ? Promise.resolve({ data: shared })
+        : context.supabase
+            .from("organizations")
+            .select(
+              "commercial_accounts, require_completion_photo, reclean_window_hours, visit_checklist, email_visit_checklist",
+            )
+            .eq("id", orgId)
+            .maybeSingle(),
       context.supabase.rpc("org_has_commercial_data", { _org_id: orgId }),
       // Its own query, not a sixth column on the one above. If this build
       // reaches a database the migration has not reached yet, the missing
       // column fails THIS read alone -- service lines fall open to pet waste
       // -- instead of nulling the whole row and taking commercial accounts,
       // the photo rule and the checklist down with it.
-      context.supabase.from("organizations").select("service_lines").eq("id", orgId).maybeSingle(),
+      shared ? Promise.resolve({ data: shared }) : serviceLinesAlone(context.supabase, orgId),
     ]);
     return {
       commercialAccounts: !!(org as { commercial_accounts?: boolean } | null)?.commercial_accounts,

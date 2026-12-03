@@ -39,7 +39,11 @@ export function shareCallerLookups(client: unknown): void {
  * `read()`, or the answer an earlier identical lookup in this request already
  * got, when the client was registered with shareCallerLookups.
  */
-export function sharedLookup<T>(client: unknown, key: string, read: () => PromiseLike<T>): Promise<T> {
+export function sharedLookup<T>(
+  client: unknown,
+  key: string,
+  read: () => PromiseLike<T>,
+): Promise<T> {
   const answers = client && typeof client === "object" ? shared.get(client) : undefined;
   if (!answers) return Promise.resolve(read());
   const held = answers.get(key) as Promise<T> | undefined;
@@ -50,4 +54,9 @@ export function sharedLookup<T>(client: unknown, key: string, read: () => Promis
     if (answers.get(key) === answer) answers.delete(key);
   });
   return answer;
+}
+
+/** Whether lookups made with `client` are shared for this request. */
+export function isSharingLookups(client: unknown): boolean {
+  return !!client && typeof client === "object" && shared.has(client);
 }
