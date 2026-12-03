@@ -52,7 +52,8 @@ import {
 import { slugify } from "@/lib/portal-slug";
 import { linkOrigin } from "@/lib/app-origin";
 import { countryFromAddress } from "@/lib/distance-unit";
-import { setServiceLines } from "@/lib/org-features.functions";
+import { setRequireCompletionPhoto, setServiceLines } from "@/lib/org-features.functions";
+import { setupCompletionPhotoChoice } from "@/lib/new-business-defaults";
 import { dayEndQuestion, setupAsksServiceLines, type ServiceLine } from "@/lib/service-lines";
 import {
   SETUP_WORKDAY_DEFAULTS,
@@ -408,6 +409,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   const brandingQ = useQuery({ queryKey: ["org-branding"], queryFn: () => brandingFn() });
   const dispatchQ = useQuery({ queryKey: ["dispatch-settings"], queryFn: () => dispatchFn() });
   const saveLinesFn = useServerFn(setServiceLines);
+  const savePhotoFn = useServerFn(setRequireCompletionPhoto);
   const { can } = usePermissions();
   const { lines: savedLines, known: linesKnown } = useServiceLines();
   const { service: requestedLine } = Route.useSearch();
@@ -418,6 +420,8 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   // written. Saving an untouched answer could write the fail-open default
   // over a real one whose read merely failed.
   const [lines, setLines] = useState<ServiceLine[] | null>(null);
+  // The completion-photo rule (#1151): null until the owner touches it.
+  const [photo, setPhoto] = useState<boolean | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [address, setAddress] = useState<string | null>(null);
@@ -530,6 +534,14 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   const linesChanged =
     (lines !== null || mayPreselect) &&
     (linesVal.length !== savedLines.length || linesVal.some((l) => !savedLines.includes(l)));
+  const photoChoice = setupCompletionPhotoChoice({
+    stored: (orgQ.data?.organization as { require_completion_photo?: boolean | null } | undefined)
+      ?.require_completion_photo,
+    savedLines,
+    lines: linesVal,
+    typed: photo,
+    alreadyDone,
+  });
 
   // What the step still needs (#942). Save is never disabled for it: pressed,
   // it says which field in words, beside the form (role=alert) as step 2 does
@@ -572,6 +584,10 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         // atSetup: the lines a new business picks here also pick its
         // completion-photo default (#915); the server re-checks it is new.
         if (linesChanged) await saveLinesFn({ data: { lines: linesVal, atSetup: !alreadyDone } });
+        // The owner's own pick, after the lines so it wins over the default
+        // they may have just moved (#1151). Untouched, nothing is written.
+        if (photoChoice.write !== null)
+          await savePhotoFn({ data: { required: photoChoice.write } });
         // The country, when the address says it plainly ("TX 78701" is US) and
         // nobody has chosen one yet: it decides miles or km on the board
         // (#496). A choice made in Settings > Business is never overwritten.
@@ -609,6 +625,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         ["dispatch-settings"],
         ["my-org"],
         ...(linesChanged ? [["my-org-features"], ["services"]] : []),
+        ...(photoChoice.write !== null ? [["my-org-features"]] : []),
       ],
       saved: () => {
         draft.clear();
@@ -616,6 +633,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         setPortalSlugText(null);
         toast.success("Business details saved");
         if (linesChanged) setLines(null);
+        setPhoto(null);
         setPressed(0);
         setSaveFailure(null);
       },
@@ -666,6 +684,45 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
           disabled={!linesKnown || !can("manage_settings") || m.isPending}
         />
       </fieldset>
+      {/* The completion-photo rule (#1151): it blocked a new scooper's first
+          office complete and setup never said it existed. Preselected by the
+          #915 default for the services ticked; a pick is the owner's and is
+          never moved by a later change of services. */}
+      <div className={`${fieldClass} flex items-start justify-between gap-4`}>
+        <div>
+          <Label htmlFor="setup-require-completion-photo" className="text-sm font-medium">
+            Require a completion photo to finish a visit
+          </Label>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            On: a tech adds a photo, or says why there isn&apos;t one, before a visit is completed.
+            Off: the photo is optional. You can change this later in{" "}
+            <Link to="/settings/business" className="underline">
+              Settings, Business defaults, Finishing a visit
+            </Link>
+            .
+          </p>
+        </div>
+        {/* A button with role="switch", not ui/Switch: inside a <form> Radix
+            draws a hidden checkbox input beside it, which the layout checks
+            (findControlsOffTheSide, the 44px rule) flag. Same look and the
+            same 44px touch area as ui/Switch. */}
+        <button
+          type="button"
+          role="switch"
+          id="setup-require-completion-photo"
+          aria-checked={photoChoice.value}
+          data-state={photoChoice.value ? "checked" : "unchecked"}
+          onClick={() => setPhoto(!photoChoice.value)}
+          disabled={!linesKnown || !can("manage_settings") || m.isPending}
+          className="peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors touch:before:absolute touch:before:left-1/2 touch:before:top-1/2 touch:before:h-11 touch:before:w-11 touch:before:-translate-x-1/2 touch:before:-translate-y-1/2 touch:before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+        >
+          <span
+            aria-hidden="true"
+            data-state={photoChoice.value ? "checked" : "unchecked"}
+            className="pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 data-[state=checked]:ms-4 data-[state=unchecked]:ms-0"
+          />
+        </button>
+      </div>
       <div className={fieldClass}>
         <Label htmlFor="setup-name">Business name</Label>
         <Input
