@@ -30,14 +30,31 @@ describe("suggestSetupTimezone", () => {
     });
   }
 
-  it("keeps a zone somebody already chose", () => {
+  it("#1150: a Detroit address beats the zone signup stored from the device", () => {
+    const detroit = "100 Renaissance Center, Detroit, MI";
+    expect(timezoneFromUsAddress(detroit)).toBe("America/Detroit");
+    // Signup stored the tester's Pacific (or any) device zone.
+    expect(
+      suggestSetupTimezone({
+        saved: "America/Los_Angeles",
+        device: "America/Los_Angeles",
+        address: detroit,
+      }),
+    ).toBe("America/Detroit");
+    expect(
+      suggestSetupTimezone({ saved: "America/Denver", device: "America/Denver", address: detroit }),
+    ).toBe("America/Detroit");
+  });
+
+  it("uses the stored (signup device) zone when the address gives none", () => {
     expect(
       suggestSetupTimezone({
         saved: "America/Denver",
         device: "America/Detroit",
-        address: CASES[0][2],
+        address: "12 Oak St",
       }),
     ).toBe("America/Denver");
+    expect(suggestSetupTimezone({ saved: "America/Denver", address: "" })).toBe("America/Denver");
   });
 
   it("falls back to the default only when nothing else is known", () => {

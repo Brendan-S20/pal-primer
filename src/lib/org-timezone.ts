@@ -112,22 +112,28 @@ export function timezoneFromUsAddress(address: string | null | undefined): strin
   return state ? (STATE_ZONE[state] ?? null) : null;
 }
 
-/** What the setup step preselects.
+/** What the setup step preselects (#654, #1150).
  *
- *  A stored zone that is not the column default was chosen by somebody (the
- *  signup form sent it, or the owner picked it) and is kept. Otherwise the
- *  device's zone, when it is a US zone; otherwise the business address's;
- *  otherwise whatever is stored, or the default. */
+ *  Order: the zone of a US business address, when it gives one; then a stored
+ *  zone that is not the column default; then the device's zone, when it is a
+ *  US zone; otherwise whatever is stored, or the default.
+ *
+ *  The stored zone comes before the device only because signup stores the
+ *  device's zone (get-started sends `deviceTimezone()`), so on a first visit
+ *  to setup it is the device zone, not an owner's choice. It must not outrank
+ *  the address (#1150: a Detroit address kept the zone signup had stored).
+ *  A zone the owner picks by hand in setup never reaches this function: the
+ *  caller uses its own state first. */
 export function suggestSetupTimezone(args: {
   saved: string | null | undefined;
   device?: string | null;
   address?: string | null;
 }): string {
   const { saved, device, address } = args;
-  if (isValidTimezone(saved) && saved !== DEFAULT_ORG_TIMEZONE) return saved;
-  if (isValidTimezone(device) && isUsZone(device)) return device;
   const fromAddress = timezoneFromUsAddress(address);
   if (fromAddress) return fromAddress;
+  if (isValidTimezone(saved) && saved !== DEFAULT_ORG_TIMEZONE) return saved;
+  if (isValidTimezone(device) && isUsZone(device)) return device;
   return isValidTimezone(saved) ? saved : DEFAULT_ORG_TIMEZONE;
 }
 
