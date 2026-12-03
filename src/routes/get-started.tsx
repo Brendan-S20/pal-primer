@@ -389,6 +389,7 @@ function NewBusinessPage() {
               <Input
                 id="gs-email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
