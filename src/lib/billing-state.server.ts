@@ -110,9 +110,7 @@ function planForClientCount(plans: PlanRow[], count: number): PlanRow | null {
   // Pick the smallest band whose [min,max] contains count.
   // Prefer non-free entries when count > FREE_LIMIT so "Free" and "Puppy" (both
   // 0–3) resolve deterministically: ≤3 → Free, >3 → first paid band.
-  const sorted = [...plans].sort(
-    (a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999),
-  );
+  const sorted = [...plans].sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
   if (count <= FREE_LIMIT) {
     return sorted.find((p) => p.is_free) ?? sorted[0] ?? null;
   }
@@ -122,15 +120,15 @@ function planForClientCount(plans: PlanRow[], count: number): PlanRow | null {
         !p.is_free &&
         (p.client_limit_min ?? 0) <= count &&
         (p.client_limit_max ?? Number.MAX_SAFE_INTEGER) >= count,
-    ) ?? sorted.find((p) => !p.is_free && (p.client_limit_max == null)) ?? null
+    ) ??
+    sorted.find((p) => !p.is_free && p.client_limit_max == null) ??
+    null
   );
 }
 
 function nextPlanAfter(plans: PlanRow[], current: PlanRow | null): PlanRow | null {
   if (!current) return null;
-  const sorted = [...plans].sort(
-    (a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999),
-  );
+  const sorted = [...plans].sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
   const idx = sorted.findIndex((p) => p.id === current.id);
   if (idx < 0) return null;
   return sorted.slice(idx + 1).find((p) => !p.is_free) ?? null;
@@ -138,10 +136,7 @@ function nextPlanAfter(plans: PlanRow[], current: PlanRow | null): PlanRow | nul
 
 /** Compute canonical billing state for a single org. Accepts an admin or
  *  authenticated Supabase client — reads are policy-safe for both. */
-export async function getOrgBillingState(
-  supabase: any,
-  orgId: string,
-): Promise<BillingState> {
+export async function getOrgBillingState(supabase: any, orgId: string): Promise<BillingState> {
   const [orgRes, plansRes] = await Promise.all([
     readOrgBillingRow(supabase, orgId),
     supabase
@@ -174,11 +169,39 @@ type OrgRowClient = {
   };
 };
 
+const BILLING_ROW_COLUMNS = [
+  "id",
+  "name",
+  "active_client_count",
+  "billing_status",
+  "plan_status",
+  "plan_id",
+  "stripe_customer_id",
+  "stripe_subscription_id",
+  "current_period_end",
+  "suspended_at",
+  "grace_expires_at",
+  "trial_ends_at",
+  "created_at",
+];
+
 export function readOrgBillingRow(
   supabase: unknown,
   orgId: string,
 ): Promise<{ data: OrgRow | null; error: { message: string } | null }> {
   return sharedLookup(supabase, `org-billing-row:${orgId}`, async () => {
+    // The row the shell's other parts also need, read once for all of them
+    // when the request shares lookups (#900); otherwise, or if that read did
+    // not work, the read below, as it always was.
+    const { sharedOrgRow } = await import("@/lib/org-shared-row.server");
+    const row = await sharedOrgRow(supabase, orgId);
+    if (row) {
+      const pick = (k: string) => row[k];
+      return {
+        data: Object.fromEntries(BILLING_ROW_COLUMNS.map((k) => [k, pick(k)])) as unknown as OrgRow,
+        error: null,
+      };
+    }
     return await (supabase as OrgRowClient)
       .from("organizations")
       .select(
@@ -225,10 +248,10 @@ export async function getBulkOrgBillingState(
 function buildBillingState(o: OrgRow, plans: PlanRow[]): BillingState {
   const count = o.active_client_count ?? 0;
   const required = planForClientCount(plans, count);
-  const current = o.plan_id ? plans.find((p) => p.id === o.plan_id) ?? null : null;
+  const current = o.plan_id ? (plans.find((p) => p.id === o.plan_id) ?? null) : null;
 
   // Reconcile status. Prefer explicit terminal states, fall back to derived.
-  const raw = ((o.plan_status || o.billing_status) || "").toLowerCase();
+  const raw = (o.plan_status || o.billing_status || "").toLowerCase();
   let status: BillingState["billingStatus"];
   if (o.suspended_at) status = "suspended";
   else if (raw === "canceled") status = "canceled";
@@ -244,8 +267,8 @@ function buildBillingState(o: OrgRow, plans: PlanRow[]): BillingState {
   // Effective $ for the display plan.
   const priceCents = displayPlan?.price_cents ?? null;
   const perClientCents = displayPlan?.price_per_client_cents ?? null;
-  const monthlyEstimateCents = priceCents ??
-    (perClientCents != null ? perClientCents * count : null);
+  const monthlyEstimateCents =
+    priceCents ?? (perClientCents != null ? perClientCents * count : null);
 
   // The pricing model prices by employee, not customer count — customers are
   // unlimited on every plan (finding #6/#23). So there is no client-count
