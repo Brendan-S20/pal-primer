@@ -219,7 +219,10 @@ export function fakePostgrest(
   tables: Record<string, any[]>,
   relations: Relations,
   seen: Seen[],
-  opts: { latencyMs?: number } = {},
+  opts: {
+    latencyMs?: number;
+    clientsSummary?: (args: any) => { status?: number; body: unknown };
+  } = {},
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
@@ -227,9 +230,60 @@ export function fakePostgrest(
     const table = url.pathname.split("/").pop()!;
     const startedAt = performance.now();
     if (opts.latencyMs) await new Promise((r) => setTimeout(r, opts.latencyMs));
+    // A database that has not had 20261203010000 applied: PostgREST answers
+    // an unknown function with 404 / PGRST202, and the page falls back to the
+    // table reads. A test that wants the function passes its own answer.
+    if (
+      method === "POST" &&
+      url.pathname.endsWith("/rpc/clients_summary") &&
+      !opts.clientsSummary
+    ) {
+      seen.push({
+        url: url.toString(),
+        method,
+        table,
+        rows: 0,
+        startedAt,
+        endedAt: performance.now(),
+      });
+      return new Response(
+        JSON.stringify({
+          code: "PGRST202",
+          message: "Could not find the function public.clients_summary in the schema cache",
+          details: null,
+          hint: null,
+        }),
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (method === "POST" && url.pathname.endsWith("/rpc/clients_summary") && opts.clientsSummary) {
+      seen.push({
+        url: url.toString(),
+        method,
+        table,
+        rows: 0,
+        startedAt,
+        endedAt: performance.now(),
+      });
+      const answer = opts.clientsSummary(
+        typeof init?.body === "string" ? JSON.parse(init.body) : {},
+      );
+      return new Response(JSON.stringify(answer.body), {
+        status: answer.status ?? 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     if (method !== "GET" && method !== "HEAD") {
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-      seen.push({ url: url.toString(), method, table, rows: 0, body, startedAt, endedAt: performance.now() });
+      seen.push({
+        url: url.toString(),
+        method,
+        table,
+        rows: 0,
+        body,
+        startedAt,
+        endedAt: performance.now(),
+      });
       return new Response(null, { status: 204 });
     }
     const nodes = parseSelect(url.searchParams.get("select") ?? "*");
@@ -287,7 +341,14 @@ export function fakePostgrest(
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Math.min(Number(url.searchParams.get("limit") ?? 1000), 1000);
     const body = rows.slice(offset, offset + limit);
-    seen.push({ url: url.toString(), method, table, rows: body.length, startedAt, endedAt: performance.now() });
+    seen.push({
+      url: url.toString(),
+      method,
+      table,
+      rows: body.length,
+      startedAt,
+      endedAt: performance.now(),
+    });
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const prefer = new Headers(init?.headers).get("Prefer") ?? "";
     if (prefer.includes("count=exact")) {

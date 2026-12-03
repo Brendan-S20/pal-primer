@@ -143,9 +143,12 @@ describe("the migration", () => {
       "20261130140000_invites-are-read-signed-in-or-by-the-server.sql", // does not touch the directory view
       "20261130150000_owner-invites-are-read-by-an-owner.sql", // does not touch the directory view
       "20261202040000_the-platform-reads-who-signed-in-and-who-changed-roles.sql", // does not touch the directory view
+      "20261203010000_the-clients-tiles-and-tags-come-from-one-read.sql", // only names the view_client_directory permission
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
-      expect(read(`supabase/migrations/${f}`)).not.toMatch(/directory/i);
+      expect(read(`supabase/migrations/${f}`).replaceAll("view_client_directory", "")).not.toMatch(
+        /directory/i,
+      );
     }
     // 20261118010000 (#969, public_email / public_phone) replaces the view only
     // to append two columns: tests/a-directory-profile-can-publish-a-contact.test.ts pins it.

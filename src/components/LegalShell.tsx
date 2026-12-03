@@ -78,7 +78,12 @@ export function LegalShell({
         <h1 className="text-3xl font-semibold">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">Last updated: {updated}</p>
         <OperatorIdentity className="mt-3 rounded-md border bg-muted/40 p-3 text-sm" />
-        <div className="mt-8 space-y-8 text-[15px] leading-relaxed [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-medium [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6">
+        {/* [&_[id]]:scroll-mt: the header above is sticky (61px, plus the
+            top safe area in the native build). Without a scroll margin a
+            link to a section -- the footer's "Opt out of texts" goes to
+            /legal/sms#opt-out -- scrolls that section to y=0, under the
+            header, and on a phone its heading is hidden entirely (#1144). */}
+        <div className="mt-8 space-y-8 [&_[id]]:scroll-mt-[calc(5rem+env(safe-area-inset-top))] text-[15px] leading-relaxed [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-medium [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6">
           {children}
         </div>
         <PublicFooter />
