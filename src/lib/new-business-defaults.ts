@@ -35,3 +35,36 @@ export function newBusinessRequiresCompletionPhoto(lines: readonly string[]): bo
   if (lines.length === 0) return true;
   return !lines.every((l) => (PHOTO_OPTIONAL_LINES as readonly string[]).includes(l));
 }
+
+/** What the setup step shows for "Require a completion photo to finish a
+ *  visit" and what, if anything, it writes (#1151).
+ *
+ *  Shown: what the owner picked, else what is stored when the owner (or an
+ *  earlier visit to Settings) already chose something other than the default
+ *  for the saved lines, or the setup is done; else the default for the lines
+ *  now ticked. This is the same "still the default?" test
+ *  followNewBusinessPhotoDefault runs on the server.
+ *
+ *  `write` is the owner's pick, or null when it was never touched. A pick is
+ *  always written, even when it equals what is stored: the lines are saved
+ *  first and may move the setting to their default, and the owner's pick has
+ *  to win over that. */
+export function setupCompletionPhotoChoice(input: {
+  /** organizations.require_completion_photo as read; null/undefined: unread. */
+  stored: boolean | null | undefined;
+  savedLines: readonly string[];
+  lines: readonly string[];
+  /** null until the owner touches the control. */
+  typed: boolean | null;
+  alreadyDone: boolean;
+}): { value: boolean; write: boolean | null } {
+  const forLines = newBusinessRequiresCompletionPhoto(input.lines);
+  let value: boolean;
+  if (input.typed !== null) value = input.typed;
+  else if (typeof input.stored !== "boolean") value = forLines;
+  else if (input.alreadyDone) value = input.stored;
+  else if (input.stored !== newBusinessRequiresCompletionPhoto(input.savedLines))
+    value = input.stored;
+  else value = forLines;
+  return { value, write: input.typed };
+}
