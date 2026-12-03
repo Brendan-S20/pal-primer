@@ -25,7 +25,12 @@ describe("the contact migration, as a file", () => {
   const sql = existsSync(MIGRATION) ? readFileSync(MIGRATION, "utf8") : "";
 
   it("has its migration, rollback, proof and CI wrapper", () => {
-    for (const f of [MIGRATION, ROLLBACK, PROOF, join(ROOT, `supabase/proofs/${VERSION}-${NAME}.sql`)]) {
+    for (const f of [
+      MIGRATION,
+      ROLLBACK,
+      PROOF,
+      join(ROOT, `supabase/proofs/${VERSION}-${NAME}.sql`),
+    ]) {
       expect(existsSync(f), f).toBe(true);
     }
   });
@@ -54,10 +59,16 @@ describe("the contact migration, as a file", () => {
   });
 
   it("keeps the view's barrier and grants, and appends the two columns last", () => {
-    expect(sql).toMatch(/CREATE OR REPLACE VIEW public\.directory_public_listings\s+WITH \(security_barrier = true\)/);
-    expect(sql).toMatch(/GRANT SELECT ON public\.directory_public_listings TO anon, authenticated;/);
+    expect(sql).toMatch(
+      /CREATE OR REPLACE VIEW public\.directory_public_listings\s+WITH \(security_barrier = true\)/,
+    );
+    expect(sql).toMatch(
+      /GRANT SELECT ON public\.directory_public_listings TO anon, authenticated;/,
+    );
     expect(sql).toMatch(/GRANT SELECT ON public\.directory_public_listings TO service_role;/);
-    expect(sql).toMatch(/AS photos,\n\s+p\.public_email,\n\s+p\.public_phone\n\s+FROM public\.directory_profiles p/);
+    expect(sql).toMatch(
+      /AS photos,\n\s+p\.public_email,\n\s+p\.public_phone\n\s+FROM public\.directory_profiles p/,
+    );
   });
 });
 
@@ -65,7 +76,11 @@ const DB_URL =
   process.env.WEBHOOKS_PROOF_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54422/postgres";
 
 function findPsql(): string | null {
-  for (const p of ["psql", "/opt/homebrew/opt/libpq/bin/psql", "/opt/homebrew/opt/postgresql@17/bin/psql"]) {
+  for (const p of [
+    "psql",
+    "/opt/homebrew/opt/libpq/bin/psql",
+    "/opt/homebrew/opt/postgresql@17/bin/psql",
+  ]) {
     if (spawnSync(p, ["--version"], { encoding: "utf8" }).status === 0) return p;
   }
   return null;
@@ -73,7 +88,10 @@ function findPsql(): string | null {
 const psql = findPsql();
 const reachable =
   !!psql &&
-  spawnSync(psql, [DB_URL, "-XAtc", "select 1"], { encoding: "utf8", timeout: 5_000 }).stdout?.trim() === "1";
+  spawnSync(psql, [DB_URL, "-XAtc", "select 1"], {
+    encoding: "utf8",
+    timeout: 5_000,
+  }).stdout?.trim() === "1";
 if (!reachable) {
   console.warn(`\n  SKIPPED: the ${NAME} proof did NOT run (no database at ${DB_URL}).\n`);
 }

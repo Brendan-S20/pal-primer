@@ -553,14 +553,110 @@ export const listClientsPage = createServerFn({ method: "GET" })
  * amount owed, and the tags, for the tag filter, are read.
  */
 async function loadClientsSummary(context: ReadContext) {
-  const {
-    orgId,
-    db: supabase,
-    seesInvoices,
-  } = await directoryReader(context.supabase, context.userId);
+  const reader = await directoryReader(context.supabase, context.userId);
+  const today = rosterToday();
+  // One database function when the database has it (#900); the table reads
+  // below are the answer until it does, and the answer it must match.
+  const fromFunction = await readClientsSummaryFunction(context.supabase, reader.orgId, today);
+  return fromFunction ?? (await loadClientsSummaryFromTables(reader, today));
+}
+
+const SUMMARY_FUNCTION_RETRY_MS = 120_000;
+let summaryFunctionMissingUntil = 0;
+
+type ClientsSummary = {
+  stats: {
+    total: number;
+    active: number;
+    outstanding: number;
+    owedTotal: number;
+    atRisk: number;
+    noPlan: number;
+  };
+  tags: string[];
+  tagSpellings: Record<string, string[]>;
+};
+
+/**
+ * `public.clients_summary` (20261203010000): the four counts, the balances and
+ * the tag spellings in one call, made with the person's own key so the
+ * function sees who is asking and checks it itself. Null only when the
+ * database does not have the function yet (PostgREST says PGRST202, Postgres
+ * 42883), so the page keeps working until the migration is applied. A refusal
+ * stays a refusal and any other failure is thrown: neither is answered by
+ * reading the same tables a second way.
+ */
+async function readClientsSummaryFunction(
+  supabase: any,
+  orgId: string,
+  today: string,
+): Promise<ClientsSummary | null> {
+  if (typeof supabase?.rpc !== "function") return null;
+  // Not asked again for a couple of minutes once the database has said it
+  // does not have the function: until the migration is applied, every cold
+  // load would otherwise spend a failed round trip first. This remembers
+  // only that "the function does not exist yet", never an answer, a person
+  // or a business; when it lapses the next load asks again.
+  if (Date.now() < summaryFunctionMissingUntil) return null;
+  const { data, error } = await supabase.rpc("clients_summary" as any, {
+    _org_id: orgId,
+    _today: today,
+    _at_risk_score: AT_RISK_SCORE,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      summaryFunctionMissingUntil = Date.now() + SUMMARY_FUNCTION_RETRY_MS;
+      return null;
+    }
+    if (error.code === "42501") throw new Error("Not authorized");
+    throw new Error(error.message);
+  }
+  const r = data as Record<string, unknown> | null;
+  const num = (k: string) => Number(r?.[k]);
+  const counts = [
+    "total",
+    "active",
+    "at_risk",
+    "no_plan",
+    "outstanding_clients",
+    "owed_total_cents",
+  ].map(num);
+  const spellingsIn = r?.tag_spellings;
+  if (
+    !r ||
+    counts.some((n) => !Number.isFinite(n)) ||
+    !spellingsIn ||
+    typeof spellingsIn !== "object" ||
+    Array.isArray(spellingsIn)
+  ) {
+    // A shape this page does not know is not an answer to show as zeros.
+    throw new Error("clients_summary returned an unexpected answer");
+  }
+  const tagSpellings = Object.fromEntries(
+    Object.entries(spellingsIn as Record<string, unknown>).map(([lc, v]) => [
+      lc,
+      (Array.isArray(v) ? v : []).map(String).slice(0, 20),
+    ]),
+  ) as Record<string, string[]>;
+  const [total, active, atRisk, noPlan, outstanding, owedTotal] = counts;
+  return {
+    stats: { total, active, outstanding, owedTotal, atRisk, noPlan },
+    // Spelled as the list first shows it, in the order the page has always
+    // sorted them.
+    tags: Object.values(tagSpellings)
+      .map((spellings) => spellings[0])
+      .filter((t): t is string => typeof t === "string")
+      .sort((x, y) => x.localeCompare(y)),
+    tagSpellings,
+  };
+}
+
+async function loadClientsSummaryFromTables(
+  { orgId, db: supabase, seesInvoices }: { orgId: string; db: any; seesInvoices: boolean },
+  today: string,
+): Promise<ClientsSummary> {
   const { fetchAllPagesCounted } = await import("@/lib/supabase-paging.server");
   const { outstandingByClient } = await import("@/lib/ar");
-  const today = rosterToday();
   const head = async (status: z.infer<typeof clientsPageSchema>["status"]) => {
     const { count, error } = await applyClientFilters(
       supabase.from("clients").select("id, running:subscriptions(id)", { count: "exact" }),
