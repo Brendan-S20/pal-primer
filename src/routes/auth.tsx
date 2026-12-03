@@ -664,6 +664,7 @@ function AuthPage() {
                 ref={emailInput}
                 id="si-email"
                 type="email"
+                autoComplete="username"
                 required
                 // Not in the app (R2-56): on a cold launch the keyboard came up
                 // over the splash, and on a signed-in launch it flashed over
@@ -712,6 +713,7 @@ function AuthPage() {
               <Input
                 id="si-pw"
                 type="password"
+                autoComplete="current-password"
                 required
                 autoFocus
                 value={password}
