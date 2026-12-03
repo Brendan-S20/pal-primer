@@ -41,10 +41,10 @@ describe("the dialog asks what and when", () => {
     expect(dialog).toMatch(/effectiveServiceId\(serviceId, orgServices, pickerLines\)/);
   });
 
-  it("a business that does not scoop always picks; a scoop-only one sees no picker", () => {
-    expect(dialog).toMatch(
-      /const asksService = serviceOptions\.length > 1 \|\| \(nonWaste && serviceOptions\.length > 0\);/,
-    );
+  // #1137: a scoop-only business used to see no picker, and its visit was
+  // booked as "the default" with no service named in the dialog.
+  it("any business with a service to offer picks it, even when it has only one", () => {
+    expect(dialog).toMatch(/const asksService = serviceOptions\.length > 0;/);
     expect(dialog).toMatch(/\(!asksService \|\| !!bookedServiceId\)/);
   });
 

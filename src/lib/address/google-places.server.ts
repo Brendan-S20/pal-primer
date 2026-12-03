@@ -17,6 +17,15 @@ import { addressFromPlace, type PlaceComponent } from "@/lib/address/from-place"
 const AUTOCOMPLETE_URL = "https://places.googleapis.com/v1/places:autocomplete";
 const DETAILS_URL = "https://places.googleapis.com/v1/places";
 const BIAS_RADIUS_METERS = 50_000;
+/** The lower 48, for a business with no saved location yet (#1137). With no
+ *  bias at all Google biases by the CALLER's IP address, and the caller is
+ *  this server, not the person typing, so a new business in Detroit was
+ *  offered Warsaw, IN and Denver, CO first. A bias, not a fence: Alaska,
+ *  Hawaii and the territories still come back (includedRegionCodes). */
+export const US_BIAS_RECTANGLE = {
+  low: { latitude: 24.396308, longitude: -124.848974 },
+  high: { latitude: 49.384358, longitude: -66.885444 },
+} as const;
 const ADDRESS_TYPES = ["street_address", "premise", "subpremise"];
 
 interface Prediction extends AddressSuggestion {
@@ -107,6 +116,8 @@ export const googlePlacesProvider: AddressProvider = {
       // `origin` is what makes Google return distanceMeters on each
       // prediction, which the server ranks and fences by (#783).
       base.origin = center;
+    } else {
+      base.locationBias = { rectangle: US_BIAS_RECTANGLE };
     }
 
     // USA only, residential addresses first: restrict to precise

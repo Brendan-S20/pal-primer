@@ -39,6 +39,7 @@ import {
   promoAcceptedMessage,
   promoLostMessage,
   signupErrorMessage,
+  signupNextStepLine,
 } from "@/lib/finish-signup";
 import {
   clearSignupDraft,
@@ -252,6 +253,14 @@ function NewBusinessPage() {
   // that decides whether the account is asked for or already there (#882).
   const canFinish = !resuming;
 
+  // What the first "Create my workspace" sent, for Check your email's resend
+  // (#1137). The same server path as the first send, so the same throttles.
+  const sentDetails = useRef<{ data: Record<string, unknown> } | null>(null);
+  const resendSignupLink = () =>
+    sentDetails.current
+      ? registerAccount(sentDetails.current as never)
+      : Promise.reject(new Error("Start again from Get started to send a new link."));
+
   const finish = async () => {
     setError(null);
     setBusy(true);
@@ -260,7 +269,12 @@ function NewBusinessPage() {
         { email, orgName, displayName, phone, smsConsent, promoCode },
         progress.current,
         {
-          registerAccount: (a) => registerAccount(a as never),
+          registerAccount: (a) => {
+            // Kept as sent, so "Send the link again" asks with the same
+            // details: different ones would drop what the account holds.
+            sentDetails.current = a;
+            return registerAccount(a as never);
+          },
           acceptPendingInvite: () => acceptPendingInvite(),
           bootstrapOrganization: (a) => bootstrapOrganization(a as never),
           recordSmsConsent: (a) => recordSmsConsent(a),
@@ -307,11 +321,20 @@ function NewBusinessPage() {
     }
   };
 
+  const nextStepLine = signupNextStepLine({
+    registered: progress.current.registered,
+    purchaseAllowed: saasPurchaseAllowed(platform()),
+  });
+
   if (sentTo) {
     return (
       <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
         <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
-          <CheckYourEmail email={sentTo} inviteToken={pendingInviteToken() ?? undefined} />
+          <CheckYourEmail
+            email={sentTo}
+            inviteToken={pendingInviteToken() ?? undefined}
+            onResend={resendSignupLink}
+          />
         </div>
       </PublicShell>
     );
@@ -513,10 +536,12 @@ function NewBusinessPage() {
                     : "Create my workspace"}
               </Button>
             </div>
-            {/* A store build names no purchase step (app-store-billing). */}
-            {saasPurchaseAllowed(platform()) && (
-              <p className="text-center text-xs text-muted-foreground">
-                Next: pick a plan (or start on the free trial).
+            {/* What actually comes next (#1137): the emailed link for a new
+                account, the plan only for a page already signed in. A store
+                build names no purchase step (app-store-billing). */}
+            {nextStepLine && (
+              <p className="text-center text-xs text-muted-foreground" data-signup-next-step>
+                {nextStepLine}
               </p>
             )}
           </form>
@@ -592,7 +617,15 @@ function JoinTeamPage({ token }: { token: string }) {
     <PublicShell tagline="Join your team on HoundStack." className="max-w-lg">
       <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
         {sentTo ? (
-          <CheckYourEmail email={sentTo} inviteToken={token} />
+          <CheckYourEmail
+            email={sentTo}
+            inviteToken={token}
+            onResend={() =>
+              registerAccount({
+                data: { email: sentTo.trim(), displayName: displayName.trim() },
+              })
+            }
+          />
         ) : q.isLoading ? (
           <p className="text-sm text-muted-foreground">Checking your invitation…</p>
         ) : !invite ? (
