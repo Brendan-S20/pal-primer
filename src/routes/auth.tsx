@@ -740,6 +740,27 @@ function AuthPage() {
           </form>
         )}
 
+        {alert && (
+          <div
+            role={alert.kind === "error" ? "alert" : "status"}
+            className={
+              alert.kind === "error"
+                ? "mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+                : "mt-4 flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+            }
+          >
+            {alert.kind === "info" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
+            <div className="min-w-0 space-y-2 break-words">
+              <p>{alert.text}</p>
+              {inviteRefused && (
+                <Button type="button" variant="outline" size="sm" onClick={switchAccounts}>
+                  Sign out and switch accounts
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ── OAUTH SHIPS IN THE BINARY, 2026-08-27 ────────────────────────
             This block used to be web-only, and the reason it was hidden is
             worth keeping because only half of it has gone away.
@@ -861,27 +882,6 @@ function AuthPage() {
           </div>
         </>
       </div>
-
-      {alert && (
-        <div
-          role={alert.kind === "error" ? "alert" : "status"}
-          className={
-            alert.kind === "error"
-              ? "flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
-              : "flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
-          }
-        >
-          {alert.kind === "info" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-          <div className="min-w-0 space-y-2 break-words">
-            <p>{alert.text}</p>
-            {inviteRefused && (
-              <Button type="button" variant="outline" size="sm" onClick={switchAccounts}>
-                Sign out and switch accounts
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
       {signOutDialog}
     </PublicShell>
   );
