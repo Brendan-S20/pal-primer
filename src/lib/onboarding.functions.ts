@@ -9,6 +9,7 @@ import {
 } from "@/lib/service-lines";
 import { walksPricedForSetup } from "@/lib/setup-walk-prices";
 import { groomSetupDone, staysSavedForSetup } from "@/lib/setup-line-prices";
+import { isEmailVerified } from "@/lib/verify-email-copy";
 
 export type OnboardingStepId =
   "business" | "zones" | "clients" | "staff" | "dump_site" | "payouts" | "texting";
@@ -104,6 +105,7 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
   // with the service role (the registration has no client-side policy), and
   // started now so it runs beside the reads below. A failure is "not held":
   // the step is an offer, and no read failing should add one.
+  const authUserFacts = supabase.auth.getUser().catch(() => ({ data: { user: null } }));
   const textingFacts = import("@/lib/managed-texting.server")
     .then((m) => m.managedTextingFactsFor(orgId))
     .catch(() => null);
@@ -662,6 +664,7 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
     });
   }
 
+  const authUser = (await authUserFacts).data;
   const texting = await textingFacts;
   const textingStep = steps.find((step) => step.id === "texting")!;
   textingStep.done = texting?.state === "under_review" || texting?.state === "active";
@@ -675,7 +678,7 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
     completed,
     total: offered.length,
     dismissed,
-    emailVerified: Boolean(o.email_verified_at),
+    emailVerified: isEmailVerified(o.email_verified_at, authUser?.user?.email_confirmed_at),
   };
 });
 

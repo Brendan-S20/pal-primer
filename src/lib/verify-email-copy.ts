@@ -37,3 +37,15 @@ export function sendWithVerifyNotice(
       },
     );
 }
+
+/** Whether the owner's address counts as verified (#1173). Two links confirm
+ *  it: the app's own verify link sets organizations.email_verified_at, and the
+ *  "Set your password" link Auth sends at signup sets the user's
+ *  email_confirmed_at and nothing on the org. Reading only the first told an
+ *  owner who had just opened the second to verify again. Either one counts. */
+export function isEmailVerified(
+  orgVerifiedAt: string | null | undefined,
+  authConfirmedAt: string | null | undefined,
+): boolean {
+  return Boolean(orgVerifiedAt) || Boolean(authConfirmedAt);
+}
