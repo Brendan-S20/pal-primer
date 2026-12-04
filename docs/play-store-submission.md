@@ -261,7 +261,8 @@ Twilio, Resend, Google Maps, Geocodio) is not "sharing".
   inside the app (Google or Apple sign-in with a new email bootstraps one).
 
 **Data types.** All: collected, **not shared**, not processed ephemerally,
-purpose **App functionality** unless stated.
+purpose **App functionality** unless stated. The one exception is Precise
+location, which is declared **shared** (see "On shared" below).
 
 | Play category | data type | required or optional | notes |
 |---|---|---|---|
@@ -302,9 +303,9 @@ during Terminal transactions"
 So the same **Precise location** entry also covers this: add the purpose
 **Fraud prevention, security, and compliance**, alongside App functionality.
 Stripe acts as our service provider for payments, the same treatment as card
-entry above, so the answer stays "not shared". Because Stripe, not us, decides
-what it does with that location, the exact "shared" answer for this one purpose
-is still worth a glance when Brendan fills in the form. Stripe's own docs say
+entry above. The sharing answer for Precise location is covered once, under
+"On shared" below: as submitted, it is shared, purpose App functionality.
+Stripe's own docs say
 the SDK needs only coarse location on Android 12 and later; the plugin version
 we ship still requires fine, which is why we declare it.
 
@@ -312,9 +313,9 @@ we ship still requires fine, which is why we declare it.
 the "on my way" message sees the technician's first name and position rounded
 to about 100 m. Play's user-initiated exception covers this (the technician
 starts it and can stop it), and the position is processed for us by our hosting
-provider as a service provider, so the answer stays "not shared". To be
-conservative, mark Precise location as **shared**, purpose App functionality;
-it costs nothing in review.
+provider as a service provider, so it could be read as "not shared". To be
+conservative, Precise location is declared **shared**, purpose App
+functionality, as submitted on Dec 4, 2026; it costs nothing in review.
 
 ### ACCESS_FINE_LOCATION declaration (submitted Dec 4, 2026)
 
