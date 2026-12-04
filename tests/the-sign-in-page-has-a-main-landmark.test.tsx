@@ -35,6 +35,7 @@ function render() {
         PublicShell,
         null,
         createElement("form", { "data-testid": "form" }, "Create your account"),
+        createElement("p", { "data-testid": "below" }, "Below the form"),
       ),
     );
   });
@@ -54,5 +55,19 @@ describe("PublicShell landmarks (#1161)", () => {
     const footer = el.querySelector("footer");
     expect(footer).not.toBeNull();
     expect(el.querySelector("main")!.contains(footer)).toBe(false);
+  });
+
+  it("keeps the 24px gap between the children that the page had before main", () => {
+    const el = render();
+    const main = el.querySelector("main")!;
+    // The container's space-y-6 no longer reaches the children, so main repeats it.
+    expect(main.className).toContain("space-y-6");
+    expect([...main.children].map((c) => c.getAttribute("data-testid"))).toEqual(["form", "below"]);
+    // main and the footer are still siblings under the container's own space-y-6,
+    // so the gap above the footer is unchanged.
+    const container = main.parentElement!;
+    expect(container.className).toContain("space-y-6");
+    expect(container.contains(el.querySelector("footer"))).toBe(true);
+    expect(el.querySelector("footer")!.parentElement).toBe(container);
   });
 });
