@@ -5,7 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isEmailVerified } from "@/lib/verify-email-copy";
+import { isEmailVerified, readAuthConfirmedAt } from "@/lib/verify-email-copy";
 
 describe("isEmailVerified", () => {
   it("is true once the set-password link confirmed the address", () => {
@@ -32,5 +32,28 @@ describe("every reader of the flag also asks Auth", () => {
     expect(read("onboarding.functions.ts")).not.toContain("Boolean(o.email_verified_at)");
     expect(read("stripe-connect.functions.ts")).not.toContain("!!data?.email_verified_at");
     expect(read("stripe-connect.functions.ts")).not.toContain("!data?.email_verified_at");
+  });
+});
+
+describe("readAuthConfirmedAt never breaks its caller", () => {
+  it("reads the confirmed time", async () => {
+    const c = { auth: { getUser: async () => ({ data: { user: { email_confirmed_at: "t" } } }) } };
+    expect(await readAuthConfirmedAt(c)).toBe("t");
+  });
+  it("is null for a client with no auth, a throw, or a rejection", async () => {
+    expect(await readAuthConfirmedAt({})).toBeNull();
+    expect(await readAuthConfirmedAt(null)).toBeNull();
+    expect(
+      await readAuthConfirmedAt({
+        auth: {
+          getUser: () => {
+            throw new Error("x");
+          },
+        },
+      }),
+    ).toBeNull();
+    expect(
+      await readAuthConfirmedAt({ auth: { getUser: () => Promise.reject(new Error("x")) } }),
+    ).toBeNull();
   });
 });

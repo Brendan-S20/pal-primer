@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { isEmailVerified } from "@/lib/verify-email-copy";
+import { isEmailVerified, readAuthConfirmedAt } from "@/lib/verify-email-copy";
 
 // Tenant Stripe Connect (Express) management. Connecting the org's own Stripe
 // account (bank/payout/identity onboarding) is an owner-level financial action,
@@ -37,7 +37,7 @@ export const getStripeConnectStatus = createServerFn({ method: "GET" })
       "manage_org_billing",
     );
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: authData } = await context.supabase.auth.getUser();
+    const authConfirmedAt = await readAuthConfirmedAt(context.supabase);
     const { data } = await (supabaseAdmin as any)
       .from("organizations")
       .select(
@@ -46,7 +46,7 @@ export const getStripeConnectStatus = createServerFn({ method: "GET" })
       .eq("id", orgId)
       .maybeSingle();
     return {
-      emailVerified: isEmailVerified(data?.email_verified_at, authData.user?.email_confirmed_at),
+      emailVerified: isEmailVerified(data?.email_verified_at, authConfirmedAt),
       connected: !!data?.stripe_connect_account_id,
       accountId: (data?.stripe_connect_account_id as string) ?? null,
       status: (data?.stripe_connect_status as string) ?? null,
@@ -69,8 +69,8 @@ export const startStripeConnect = createServerFn({ method: "POST" })
       context.userId,
       "manage_org_billing",
     );
+    await requireVerifiedEmail(orgId, await readAuthConfirmedAt(context.supabase));
     const { data: userData } = await context.supabase.auth.getUser();
-    await requireVerifiedEmail(orgId, userData.user?.email_confirmed_at);
     const email = userData.user?.email ?? undefined;
 
     const { ensureExpressAccount, connectStripe } = await import("@/lib/stripe-connect.server");
@@ -95,8 +95,8 @@ export const ensureStripeConnectAccount = createServerFn({ method: "POST" })
       context.userId,
       "manage_org_billing",
     );
+    await requireVerifiedEmail(orgId, await readAuthConfirmedAt(context.supabase));
     const { data: userData } = await context.supabase.auth.getUser();
-    await requireVerifiedEmail(orgId, userData.user?.email_confirmed_at);
     const { ensureExpressAccount, resolveOrgStripeAccount } =
       await import("@/lib/stripe-connect.server");
     const accountId = await ensureExpressAccount(orgId, userData.user?.email ?? undefined);
@@ -137,8 +137,7 @@ export const createStripeAccountSession = createServerFn({ method: "POST" })
       context.userId,
       "manage_org_billing",
     );
-    const { data: authData } = await context.supabase.auth.getUser();
-    await requireVerifiedEmail(orgId, authData.user?.email_confirmed_at);
+    await requireVerifiedEmail(orgId, await readAuthConfirmedAt(context.supabase));
     const { resolveOrgStripeAccount, connectStripe, connectPublishableKey } =
       await import("@/lib/stripe-connect.server");
     const acct = await resolveOrgStripeAccount(orgId);
