@@ -74,7 +74,7 @@ export function LegalShell({
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl pl-[calc(1.5rem+env(safe-area-inset-left))] pr-[calc(1.5rem+env(safe-area-inset-right))] py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto max-w-3xl pl-[calc(1.5rem+env(safe-area-inset-left))] pr-[calc(1.5rem+env(safe-area-inset-right))] pt-10">
         <h1 className="text-3xl font-semibold">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">Last updated: {updated}</p>
         <OperatorIdentity className="mt-3 rounded-md border bg-muted/40 p-3 text-sm" />
@@ -86,8 +86,13 @@ export function LegalShell({
         <div className="mt-8 space-y-8 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_[id]]:scroll-mt-[calc(5rem+env(safe-area-inset-top))] text-[15px] leading-relaxed [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-medium [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6">
           {children}
         </div>
-        <PublicFooter />
       </main>
+      {/* Outside <main>: a <footer> inside it is not a contentinfo landmark,
+          so these pages had no footer landmark for a screen reader (the other
+          public pages do). Same width and insets as <main>. */}
+      <div className="mx-auto max-w-3xl pl-[calc(1.5rem+env(safe-area-inset-left))] pr-[calc(1.5rem+env(safe-area-inset-right))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+        <PublicFooter />
+      </div>
     </div>
   );
 }
