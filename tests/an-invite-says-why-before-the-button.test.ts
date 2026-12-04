@@ -278,7 +278,7 @@ describe("a failed team link is a Team invitation and says who to ask (gaps-r2-1
       "This invite has expired. Ask the owner of Acme for a new link.",
     );
     const page = read("src/routes/invite.$token.tsx");
-    expect(page).toMatch(/<CardTitle>\{inviteTitle\(q\.data\?\.kind\)\}<\/CardTitle>/);
+    expect(page).toMatch(/<h1[^>]*>\s*\{inviteTitle\(q\.data\?\.kind\)\}\s*<\/h1>/);
     expect(page).not.toMatch(/isStaff \? "Team invitation" : "Platform invite"/);
   });
 });
