@@ -148,11 +148,24 @@ App Functionality" and "Linked to the user's identity": Name, Email Address,
 Phone Number, Physical Address; Payment Info; Coarse Location; Emails or Text
 Messages, Photos or Videos; User ID, Device ID; Purchase History; Crash Data,
 Other Diagnostic Data. Not declared: Contacts (the app never reads the phone's
-address book), Precise Location (it stays on the device for the map), Product
-Interaction and Performance Data (no analytics, Sentry runs without tracing),
-Customer Support (no in-app support chat). The label published before this
+address book), Product Interaction and Performance Data (no analytics, Sentry
+runs without tracing), Customer Support (no in-app support chat). The label published before this
 said every type was used for tracking, which would have required the App
 Tracking Transparency prompt the app does not show.
+
+**Location is precise, not approximate** (corrected 2026-12-04, #1169). The
+label above lists Coarse Location, but the app collects **Precise Location**:
+when the business turns on live tracking, the technician's phone posts its
+exact position to our server every 30 seconds (`src/lib/live-tracking.ts`,
+`POST_INTERVAL_MS`), only while the app is open and in use, never in the
+background. The customer only ever sees it rounded to about 100 meters; the
+database does the rounding, so the exact fix never leaves it
+(`PUBLIC_POSITION_DECIMALS`,
+`supabase/migrations/20260929100000_nobody-could-see-the-truck-coming.sql`).
+`ios/App/App/PrivacyInfo.xcprivacy` already declares Precise Location, and
+Play's Data safety form declares it too (§3 of `docs/play-store-submission.md`).
+The App Store Connect label still has to be changed from Coarse Location to
+Precise Location by the owner; this file does not change it.
 
 Two of those types map to third parties the privacy policy names by name since
 2026-10-11 (#394): **Device ID** is the APNs push token (and the FCM token on
@@ -223,10 +236,11 @@ PERMISSIONS
 - Photo library: attaching an existing picture to a visit or property.
 - Location, when in use only, never in the background: showing the
   technician's own position on the route map relative to the next stop. If
-  the business turns on live tracking (off by default), the technician's
-  approximate position, rounded to about 100 meters, is shown to the one
-  customer they are driving to, from the on-my-way message until the visit
-  starts, for at most two hours and only while the app is open. Only the
+  the business turns on live tracking (off by default), the app sends the
+  technician's exact position to our server, and the one customer they are
+  driving to sees it rounded to about 100 meters, from the on-my-way message
+  until the visit starts, for at most two hours and only while the app is
+  open. Only the
   latest position is kept, and it is deleted when the visit starts. The
   technician can stop it at any time. It is not used for advertising or for
   tracking in Apple's sense.
