@@ -37,3 +37,31 @@ export function sendWithVerifyNotice(
       },
     );
 }
+
+/** Whether the owner's address counts as verified (#1173). Two links confirm
+ *  it: the app's own verify link sets organizations.email_verified_at, and the
+ *  "Set your password" link Auth sends at signup sets the user's
+ *  email_confirmed_at and nothing on the org. Reading only the first told an
+ *  owner who had just opened the second to verify again. Either one counts. */
+export function isEmailVerified(
+  orgVerifiedAt: string | null | undefined,
+  authConfirmedAt: string | null | undefined,
+): boolean {
+  return Boolean(orgVerifiedAt) || Boolean(authConfirmedAt);
+}
+
+/** The signed-in user's email_confirmed_at, or null when it cannot be read.
+ *  The read is wrapped so a client without `.auth`, or a getUser that throws
+ *  or rejects, means "not confirmed" and never breaks the caller (#1173). */
+export async function readAuthConfirmedAt(client: unknown): Promise<string | null> {
+  try {
+    const auth = (client as { auth?: { getUser?: () => Promise<unknown> } } | null)?.auth;
+    if (!auth || typeof auth.getUser !== "function") return null;
+    const res = (await auth.getUser()) as {
+      data?: { user?: { email_confirmed_at?: string | null } | null } | null;
+    } | null;
+    return res?.data?.user?.email_confirmed_at ?? null;
+  } catch {
+    return null;
+  }
+}
