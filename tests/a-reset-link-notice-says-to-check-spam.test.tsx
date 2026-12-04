@@ -79,4 +79,25 @@ describe("the reset-link confirmation on /auth", () => {
     expect(box?.textContent).toContain("Not there? Check your spam or junk folder.");
     expect(box?.closest("form")).toBeNull();
   });
+
+  it("scrolls the notice into view once, and not again when the person types", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const forgot = [...container.querySelectorAll("button")].find((b) =>
+      /Forgot password/.test(b.textContent ?? ""),
+    )!;
+    await act(async () => forgot.click());
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    const field = container.querySelector<HTMLInputElement>("input")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    for (const v of ["a", "ab", "abc"]) {
+      await act(async () => {
+        setValue.call(field, v);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    expect(field.value).toBe("abc");
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
 });

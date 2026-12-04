@@ -160,6 +160,12 @@ function AuthPage() {
   // cannot, this says so instead of drawing a sign-in form that asks a person
   // who is signing in for their email (#1136).
   const [landingAfterReset, setLandingAfterReset] = useState(isPasswordJustSet);
+  // Bring a new or changed alert into view once; a re-render (typing) leaves
+  // the page where the person scrolled it.
+  const alertRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (alert) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [alert]);
   const setError = (text: string | null) => setAlert(text ? { kind: "error", text } : null);
   // A refused invitation leaves the person signed in on a sign-in screen.
   // They need a way out of the account they are in, and back to the link.
@@ -754,7 +760,7 @@ function AuthPage() {
 
         {alert && (
           <div
-            ref={(el) => el?.scrollIntoView?.({ block: "nearest" })}
+            ref={alertRef}
             role={alert.kind === "error" ? "alert" : "status"}
             className={
               alert.kind === "error"
