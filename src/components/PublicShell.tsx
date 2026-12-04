@@ -61,7 +61,9 @@ export function PublicShell({
           <Logo variant="landscape" className="h-9 text-primary" />
           {tagline && <p className="mt-3 text-sm text-muted-foreground">{tagline}</p>}
         </div>
-        {children}
+        {/* The one main landmark (#1161). The footer stays outside it so it is
+            still the page's contentinfo landmark. */}
+        <main>{children}</main>
         {/* Legal/compliance links: Twilio verification expects the privacy
             policy and SMS consent disclosures reachable from the pages that
             collect phone numbers. */}
