@@ -261,7 +261,8 @@ Twilio, Resend, Google Maps, Geocodio) is not "sharing".
   inside the app (Google or Apple sign-in with a new email bootstraps one).
 
 **Data types.** All: collected, **not shared**, not processed ephemerally,
-purpose **App functionality** unless stated.
+purpose **App functionality** unless stated. The one exception is Precise
+location, which is declared **shared** (see "On shared" below).
 
 | Play category | data type | required or optional | notes |
 |---|---|---|---|
@@ -302,9 +303,9 @@ during Terminal transactions"
 So the same **Precise location** entry also covers this: add the purpose
 **Fraud prevention, security, and compliance**, alongside App functionality.
 Stripe acts as our service provider for payments, the same treatment as card
-entry above, so the answer stays "not shared". Because Stripe, not us, decides
-what it does with that location, the exact "shared" answer for this one purpose
-is still worth a glance when Brendan fills in the form. Stripe's own docs say
+entry above. The sharing answer for Precise location is covered once, under
+"On shared" below: as submitted, it is shared, purpose App functionality.
+Stripe's own docs say
 the SDK needs only coarse location on Android 12 and later; the plugin version
 we ship still requires fine, which is why we declare it.
 
@@ -312,45 +313,58 @@ we ship still requires fine, which is why we declare it.
 the "on my way" message sees the technician's first name and position rounded
 to about 100 m. Play's user-initiated exception covers this (the technician
 starts it and can stop it), and the position is processed for us by our hosting
-provider as a service provider, so the answer stays "not shared". To be
-conservative, mark Precise location as **shared**, purpose App functionality;
-it costs nothing in review.
+provider as a service provider, so it could be read as "not shared". To be
+conservative, Precise location is declared **shared**, purpose App
+functionality, as submitted on Dec 4, 2026; it costs nothing in review.
 
-### ACCESS_FINE_LOCATION declaration (draft, for Brendan to paste)
+### ACCESS_FINE_LOCATION declaration (submitted Dec 4, 2026)
 
 Play Console now asks apps that request `ACCESS_FINE_LOCATION` why coarse
-location or the Android location button is not enough. Compliance is mandatory
-by **27 Jan 2027**. This is a draft; nothing has been submitted. Brendan pastes
-it into Play Console.
+location or the Android location button is not enough. Play Console shows the
+deadline as **Jan 28, 2027** (the help page says Jan 27). With Brendan's OK,
+Helm saved this declaration in App content and sent it with the Data safety
+change for review on Dec 4, 2026 (#1169). App content no longer lists it under
+"Need attention".
 
-> HoundStack is a field-service app for mobile pet-care professionals. Precise
-> location is a core, in-use feature in three places, all foreground only and
-> all started by the user:
+**User-facing features ticked:** Live tracking, and Other. Not Navigation: the
+app gives no turn-by-turn directions.
+
+**Other, as entered:** "Tap to Pay on Android: businesses take contactless card
+payments on the phone through the Stripe Terminal SDK, which requires the
+location permission to take a payment."
+
+**Precise location reason, as entered:**
+
+> HoundStack is a field-service app for mobile pet-care businesses. Precise
+> location is used only while the app is open and on screen. We do not request
+> ACCESS_BACKGROUND_LOCATION and run no location foreground service.
 >
-> 1. "On my way" live tracking. When a technician taps "on my way" and the
->    business has turned live tracking on, the app shares the technician's
->    position so the customer can watch the technician approach their home on a
->    map, and so the business is told when the technician will likely be late.
->    This needs a continuously updating, street-level position while the
->    technician drives; a one-time location button press or a city-level
->    coarse position cannot show an approaching vehicle or estimate arrival.
->    Sharing ends when the visit starts, when the technician stops it, or when
->    the business turns it off.
-> 2. "Locate me" on the route map, which shows the technician's position among
->    that day's stops. A coarse position would place them blocks away from
->    their actual stop.
-> 3. Tap to Pay on Android (Stripe Terminal), which lets a business accept
->    contactless card payments on the phone. The Stripe payment SDK requires
->    location permission to accept contactless payments and verify where the
->    payment happens, to reduce fraud and disputes; payments are disabled
->    without it. The business starts every payment.
+> 1. Live tracking ("on my way"). When a business turns live tracking on and a
+> technician sends "on my way", the app sends the technician's position every
+> 30 seconds while they drive to that customer. The customer sees the
+> approaching technician on a map, and the business is told if the technician
+> will arrive after the promised window. This needs a continuously updated,
+> street-level position for up to two hours. Coarse location (about 3 km²)
+> cannot show a vehicle approaching a home or estimate arrival time, and the
+> location button grants only a one-time fix, not continuous updates. Sharing
+> stops when the visit starts, when the technician taps Stop, when the business
+> turns tracking off, or after two hours. We keep only the latest point and
+> delete it at those moments and in a nightly cleanup.
 >
-> The app does not request ACCESS_BACKGROUND_LOCATION and does not run a
-> location foreground service. Location is read only while the app is on screen.
-> The customer sees the position rounded to about 100 m; we store only the
-> latest point and delete it at visit start, when sharing stops, when tracking
-> is turned off, and in a nightly cleanup. This is described in our privacy
-> policy at https://app.houndstack.com/legal/privacy.
+> 2. Tap to Pay on Android. Businesses take contactless card payments on the
+> phone through the Stripe Terminal SDK. The SDK will not take a payment
+> without the location permission; Stripe uses the device location to verify
+> where the payment happens and reduce fraud and disputes. The business starts
+> every payment.
+>
+> The route map's "locate me" button also reads the position once and keeps it
+> on the device. Location is never used for advertising or analytics and is
+> never sold. This is described in our privacy policy at
+> https://app.houndstack.com/legal/privacy.
+
+**Data safety as submitted the same day:** Precise location collected, not
+ephemeral, Optional, purposes App functionality and Fraud prevention, security,
+and compliance; shared, purpose App functionality. Everything else unchanged.
 
 **The iOS notes do not agree yet:** `docs/app-store-submission.md` §3 still
 calls the live-tracking location "approximate", but the privacy policy and the
