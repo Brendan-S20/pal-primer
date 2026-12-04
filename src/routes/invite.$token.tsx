@@ -13,7 +13,7 @@ import { acceptPendingInvite, rememberInviteToken } from "@/lib/ensure-workspace
 import { useOfflineSignOut } from "@/hooks/useOfflineSignOut";
 import { humanizeRole } from "@/lib/humanize";
 import { Logo } from "@/components/Logo";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle } from "lucide-react";
@@ -113,13 +113,15 @@ function InvitePage() {
   });
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-8">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-8">
       <Link to="/" aria-label="HoundStack" className="flex justify-center">
         <Logo variant="landscape" className="h-9 text-primary" />
       </Link>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>{inviteTitle(q.data?.kind)}</CardTitle>
+          {/* The page's one h1 (CardTitle is a div), so the heading list and
+              "next heading" land on what the page is. */}
+          <h1 className="font-semibold leading-none tracking-tight">{inviteTitle(q.data?.kind)}</h1>
         </CardHeader>
         <CardContent className="space-y-4">
           {q.isLoading || checkingSession ? (
@@ -223,6 +225,6 @@ function InvitePage() {
         <a className="underline" href="/legal/privacy">Privacy</a>
       </p>
       {signOutDialog}
-    </div>
+    </main>
   );
 }
