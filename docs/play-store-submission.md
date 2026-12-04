@@ -265,7 +265,7 @@ purpose **App functionality** unless stated.
 
 | Play category | data type | required or optional | notes |
 |---|---|---|---|
-| Location | **Precise location** | Optional | Collected, not ephemeral. Only when a business turns on live tracking: from "on my way" until the visit starts, for at most two hours, app open only. The technician's GPS position and accuracy are sent off the device (`src/lib/live-tracking.functions.ts` upserts lat, lng and accuracy into `visit_live_locations`). Only the latest point is stored, until the visit starts, the technician stops sharing, the business turns live tracking off, or the nightly cleanup. The customer sees it rounded to about 100 m, which still counts as Precise under Play's definition (an area under 3 square kilometers), so do not declare Approximate instead. Used only for the customer's map and late-arrival alerts. Matches `/legal/privacy` (`src/routes/legal.privacy.tsx`). Foreground only: no background-location permission is declared. The route map's "locate me" fix stays on the device and is not collected. Also collected for **Fraud prevention, security, and compliance** when a business uses Tap to Pay on Android: the Stripe Terminal SDK reports the device's location to Stripe during Terminal transactions (see the note below). |
+| Location | **Precise location** | Optional | Collected, not ephemeral. Only when a business turns on live tracking: from "on my way" until the visit starts, for at most two hours, app open only. The technician's GPS position and accuracy are sent off the device (`src/lib/live-tracking.functions.ts` upserts lat, lng and accuracy into `visit_live_locations`). Only the latest point is stored, until the visit starts, the technician stops sharing, the business turns live tracking off, or the nightly cleanup. The customer sees it rounded to about 100 m, which still counts as Precise under Play's definition (an area under 3 square kilometers), so do not declare Approximate instead. Used only for the customer's map and late-arrival alerts. The live-tracking part matches `/legal/privacy` (`src/routes/legal.privacy.tsx`); the Tap to Pay purpose is not in the policy yet (see the Tap to Pay note below). Foreground only: no background-location permission is declared. The route map's "locate me" fix stays on the device and is not collected. Also collected for **Fraud prevention, security, and compliance** when a business uses Tap to Pay on Android: the Stripe Terminal SDK reports the device's location to Stripe during Terminal transactions (see the note below). |
 | Personal info | Name | Required | Also Account management |
 | Personal info | Email address | Required | Also Account management |
 | Personal info | Phone number | Optional | SMS sign-in codes and texting consent |
@@ -293,10 +293,12 @@ rejects the call unless `ACCESS_FINE_LOCATION` is granted, so Tap to Pay uses
 the same permission. Stripe's docs say the SDK needs the device location to
 reduce fraud risk and disputes, and that payments are disabled if it cannot be
 determined (https://docs.stripe.com/terminal/sdk/android, location permission
-section; also https://docs.stripe.com/terminal/payments/setup-reader/tap-to-pay?platform=android).
+section).
 Stripe's support page says "We collect GPS data for location verification
 during Terminal transactions"
 (https://support.stripe.com/questions/tap-to-pay-on-iphone-or-android-and-stripe-terminal).
+**Policy gap:** `/legal/privacy` does not yet say that Stripe receives the device location during Tap to Pay. That needs its own policy follow-up and Brendan's OK before the Play form claims it. Proposal, not applied (from Rigel's review of #1170): "If a business uses Tap to Pay on Android, Stripe, our payment processor, also receives the device's location during each payment to verify where it happens and reduce fraud."
+
 So the same **Precise location** entry also covers this: add the purpose
 **Fraud prevention, security, and compliance**, alongside App functionality.
 Stripe acts as our service provider for payments, the same treatment as card
