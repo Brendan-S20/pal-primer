@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { signOutAndClearDevice } from "@/lib/offline/read-cache";
 import { getPlatformContext } from "@/lib/platform.functions";
 import { PublicShell } from "@/components/PublicShell";
+import { NoWorkspaceSignedOut } from "@/components/NoWorkspaceSignedOut";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,6 +79,8 @@ function NoWorkspacePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState<string | null>(null);
+  // null until the session check answers; false means no session at all.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [orgName, setOrgName] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -98,7 +101,11 @@ function NoWorkspacePage() {
     let cancelled = false;
     (async () => {
       const { data } = await supabase.auth.getUser();
-      if (!cancelled) setEmail(data.user?.email ?? null);
+      if (!cancelled) {
+        setEmail(data.user?.email ?? null);
+        setSignedIn(!!data.user);
+      }
+      if (!data.user) return;
       // Belt-and-braces: if someone reaches this page directly while holding
       // platform-admin rights, still offer the console rather than a dead end.
       try {
@@ -193,6 +200,14 @@ function NoWorkspacePage() {
     await signOutAndClearDevice();
     window.location.href = "/auth";
   };
+
+  if (signedIn === false) {
+    return (
+      <PublicShell tagline="Sign in to continue">
+        <NoWorkspaceSignedOut />
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell tagline="One more step to set up your workspace">
