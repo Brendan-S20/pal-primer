@@ -10,6 +10,8 @@ export type AppRole = "owner" | "office_manager" | "dispatcher" | "tech";
 export function useMyRole(): {
   role: AppRole | null;
   orgId: string | null;
+  /** The business's name, from the same org read; null until it answers. */
+  orgName: string | null;
   loading: boolean;
   /** The owner turned this person's access off since the shell loaded. */
   accessTurnedOff: boolean;
@@ -32,6 +34,7 @@ export function useMyRole(): {
   return {
     role,
     orgId,
+    orgName: (data?.organization?.name as string | undefined)?.trim() || null,
     loading: isLoading,
     accessTurnedOff: !!data?.accessTurnedOff,
     permissions: permissionsOf(data?.organization),
