@@ -853,7 +853,10 @@ function MyDay() {
                   here and nothing else on the page names it. It is the
                   office's own text, so a <bdi> child, never interpolated. */}
               {orgName ? (
-                <p className="truncate text-xs text-muted-foreground" data-testid="my-day-business">
+                <p
+                  className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                  data-testid="my-day-business"
+                >
                   <bdi>{orgName}</bdi>
                 </p>
               ) : null}
