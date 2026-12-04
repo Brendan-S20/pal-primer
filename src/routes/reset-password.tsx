@@ -217,9 +217,14 @@ function ResetPasswordPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               aria-invalid={(confirm.length > 0 && confirm !== password) || undefined}
+              aria-describedby={
+                confirm.length > 0 && confirm !== password ? "pw2-mismatch" : undefined
+              }
             />
             {confirm.length > 0 && confirm !== password && (
-              <p className="text-xs text-destructive">Passwords don't match.</p>
+              <p id="pw2-mismatch" className="text-xs text-destructive">
+                Passwords don't match.
+              </p>
             )}
           </div>
           <Button
