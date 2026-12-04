@@ -265,7 +265,7 @@ purpose **App functionality** unless stated.
 
 | Play category | data type | required or optional | notes |
 |---|---|---|---|
-| Location | **Precise location** | Optional | Collected, not ephemeral. Only when a business turns on live tracking: from "on my way" until the visit starts, for at most two hours, app open only. The technician's GPS position and accuracy are sent off the device (`src/lib/live-tracking.functions.ts` upserts lat, lng and accuracy into `visit_live_locations`). Only the latest point is stored, until the visit starts, the technician stops sharing, the business turns live tracking off, or the nightly cleanup. The customer sees it rounded to about 100 m, which still counts as Precise under Play's definition (an area under 3 square kilometers), so do not declare Approximate instead. Used only for the customer's map and late-arrival alerts. Matches `/legal/privacy` (`src/routes/legal.privacy.tsx`). Foreground only: no background-location permission is declared. The route map's "locate me" fix stays on the device and is not collected. |
+| Location | **Precise location** | Optional | Collected, not ephemeral. Only when a business turns on live tracking: from "on my way" until the visit starts, for at most two hours, app open only. The technician's GPS position and accuracy are sent off the device (`src/lib/live-tracking.functions.ts` upserts lat, lng and accuracy into `visit_live_locations`). Only the latest point is stored, until the visit starts, the technician stops sharing, the business turns live tracking off, or the nightly cleanup. The customer sees it rounded to about 100 m, which still counts as Precise under Play's definition (an area under 3 square kilometers), so do not declare Approximate instead. Used only for the customer's map and late-arrival alerts. Matches `/legal/privacy` (`src/routes/legal.privacy.tsx`). Foreground only: no background-location permission is declared. The route map's "locate me" fix stays on the device and is not collected. Also collected for **Fraud prevention, security, and compliance** when a business uses Tap to Pay on Android: the Stripe Terminal SDK reports the device's location to Stripe during Terminal transactions (see the note below). |
 | Personal info | Name | Required | Also Account management |
 | Personal info | Email address | Required | Also Account management |
 | Personal info | Phone number | Optional | SMS sign-in codes and texting consent |
@@ -282,11 +282,29 @@ Do **not** declare: contacts, calendar, SMS or email on the device, web
 browsing history, audio, health, files and docs, app interactions or search
 history (no analytics SDK), advertising ID (none).
 
-**Approximate location: not listed.** The app only requests and uses
-`ACCESS_FINE_LOCATION` fixes (coarse is declared in the manifest too, but the
-app never reads or sends a coarse-only value). Everything sent off the device
-is Precise, so Approximate would be a second, inaccurate entry. If Play Console
-asks whether Approximate is also collected, answer **No**.
+**Approximate location: not listed.** The app asks for the location permission
+group and never asks for coarse alone. If a user grants only Approximate, the OS
+may deliver a coarse fix, which is still sent as lat/lng, so Precise location
+covers it. Do not add a separate Approximate entry. If Play Console asks
+whether Approximate is also collected, answer **No**.
+
+**Tap to Pay on Android (Stripe Terminal).** `@capacitor-community/stripe-terminal`
+rejects the call unless `ACCESS_FINE_LOCATION` is granted, so Tap to Pay uses
+the same permission. Stripe's docs say the SDK needs the device location to
+reduce fraud risk and disputes, and that payments are disabled if it cannot be
+determined (https://docs.stripe.com/terminal/sdk/android, location permission
+section; also https://docs.stripe.com/terminal/payments/setup-reader/tap-to-pay?platform=android).
+Stripe's support page says "We collect GPS data for location verification
+during Terminal transactions"
+(https://support.stripe.com/questions/tap-to-pay-on-iphone-or-android-and-stripe-terminal).
+So the same **Precise location** entry also covers this: add the purpose
+**Fraud prevention, security, and compliance**, alongside App functionality.
+Stripe acts as our service provider for payments, the same treatment as card
+entry above, so the answer stays "not shared". Because Stripe, not us, decides
+what it does with that location, the exact "shared" answer for this one purpose
+is still worth a glance when Brendan fills in the form. Stripe's own docs say
+the SDK needs only coarse location on Android 12 and later; the plugin version
+we ship still requires fine, which is why we declare it.
 
 **On "shared":** when a business turns on live tracking, the client who got
 the "on my way" message sees the technician's first name and position rounded
@@ -304,8 +322,8 @@ by **27 Jan 2027**. This is a draft; nothing has been submitted. Brendan pastes
 it into Play Console.
 
 > HoundStack is a field-service app for mobile pet-care professionals. Precise
-> location is a core, in-use feature in two places, both foreground only and
-> both started by the user:
+> location is a core, in-use feature in three places, all foreground only and
+> all started by the user:
 >
 > 1. "On my way" live tracking. When a technician taps "on my way" and the
 >    business has turned live tracking on, the app shares the technician's
@@ -319,6 +337,11 @@ it into Play Console.
 > 2. "Locate me" on the route map, which shows the technician's position among
 >    that day's stops. A coarse position would place them blocks away from
 >    their actual stop.
+> 3. Tap to Pay on Android (Stripe Terminal), which lets a business accept
+>    contactless card payments on the phone. The Stripe payment SDK requires
+>    location permission to accept contactless payments and verify where the
+>    payment happens, to reduce fraud and disputes; payments are disabled
+>    without it. The business starts every payment.
 >
 > The app does not request ACCESS_BACKGROUND_LOCATION and does not run a
 > location foreground service. Location is read only while the app is on screen.
@@ -327,10 +350,11 @@ it into Play Console.
 > is turned off, and in a nightly cleanup. This is described in our privacy
 > policy at https://app.houndstack.com/legal/privacy.
 
-**The iOS notes already agree:** `docs/app-store-submission.md` §3 describes
-live tracking (opt-in per business, approximate, only while driving to that
-client) the same way the privacy policy does. An earlier version of this file
-asked for that correction; it was made before the 2026-10-07 listing update.
+**The iOS notes do not agree yet:** `docs/app-store-submission.md` §3 still
+calls the live-tracking location "approximate", but the privacy policy and the
+Precise answer above say the technician's precise position is sent to us and
+only the customer's view is rounded to about 100 m. That file needs its own
+follow-up (it also feeds Apple's privacy labels) and is not edited here.
 
 ---
 
