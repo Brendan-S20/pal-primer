@@ -44,6 +44,13 @@ if (typeof window !== "undefined") initClientMonitoring();
 // instead of landing it (lib/password-recovery.ts).
 if (typeof window !== "undefined") captureRecoveryFromUrl(window.location.href);
 
+// A wrapper of its own: the router's code splitter needs the function named in
+// notFoundComponent to appear nowhere else in this file (tests/a-not-found-
+// component-is-its-own-function.test.ts).
+function PageNotFoundRoute() {
+  return <PageNotFound />;
+}
+
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
@@ -182,7 +189,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   }),
   shellComponent: RootShell,
   component: RootComponent,
-  notFoundComponent: PageNotFound,
+  notFoundComponent: PageNotFoundRoute,
   errorComponent: ErrorComponent,
 });
 
