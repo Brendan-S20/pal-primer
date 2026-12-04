@@ -37,6 +37,12 @@ describe("the privacy policy on location", () => {
     expect(page).toMatch(/technician can stop it at any time/);
   });
 
+  it("says Stripe reads the phone's location during a Tap to Pay payment (#1169)", () => {
+    expect(page).toMatch(
+      /When a business takes a card payment with Tap to Pay on an Android phone, Stripe&apos;s payment software reads the phone&apos;s location during that payment to verify where it happens and to prevent fraud\. Stripe receives this location; \{APP_NAME\} does not store it\./,
+    );
+  });
+
   it("says who sees it", () => {
     expect(page).toMatch(/customer who received the &ldquo;on my way&rdquo; message can see/);
   });

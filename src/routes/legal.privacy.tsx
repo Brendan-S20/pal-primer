@@ -57,7 +57,10 @@ function PrivacyPage() {
             tell the business when the technician is likely to arrive late. Only the latest position
             is kept. It is deleted when the visit starts, when the technician stops sharing, when
             the business turns live tracking off, and by a nightly cleanup. Live tracking is off
-            unless the business turns it on, and the technician can stop it at any time.
+            unless the business turns it on, and the technician can stop it at any time. When a
+            business takes a card payment with Tap to Pay on an Android phone, Stripe&apos;s payment
+            software reads the phone&apos;s location during that payment to verify where it happens
+            and to prevent fraud. Stripe receives this location; {APP_NAME} does not store it.
           </li>
           <li>
             <strong>Sign-in providers:</strong> if you sign in with Google, Apple or Facebook, we
