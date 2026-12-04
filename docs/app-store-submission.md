@@ -150,8 +150,8 @@ Messages, Photos or Videos; User ID, Device ID; Purchase History; Crash Data,
 Other Diagnostic Data. Not declared: Contacts (the app never reads the phone's
 address book), Product Interaction and Performance Data (no analytics, Sentry
 runs without tracing), Customer Support (no in-app support chat). The label
-published before this said every type was used for tracking, which would have required the App
-Tracking Transparency prompt the app does not show.
+published before this said every type was used for tracking, which would have
+required the App Tracking Transparency prompt the app does not show.
 
 **Location is precise, not approximate** (corrected 2026-12-04, #1169). The
 label above lists Coarse Location, but the app collects **Precise Location**:
