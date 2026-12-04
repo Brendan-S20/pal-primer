@@ -60,15 +60,19 @@ function UnsubscribePage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center border rounded-xl p-8 bg-card">
         <h1 className="text-2xl font-semibold">Email preferences</h1>
         {state.kind === "loading" && <p className="mt-4 text-muted-foreground">Loading…</p>}
         {state.kind === "invalid" && (
-          <p className="mt-4 text-muted-foreground">This unsubscribe link is invalid or has expired.</p>
+          <p className="mt-4 text-muted-foreground">
+            This unsubscribe link is invalid or has expired.
+          </p>
         )}
         {state.kind === "already" && (
-          <p className="mt-4 text-muted-foreground">You're already unsubscribed. Nothing else to do.</p>
+          <p className="mt-4 text-muted-foreground">
+            You're already unsubscribed. Nothing else to do.
+          </p>
         )}
         {state.kind === "ready" && (
           <>
@@ -84,12 +88,12 @@ function UnsubscribePage() {
           </>
         )}
         {state.kind === "success" && (
-          <p className="mt-4 text-muted-foreground">You've been unsubscribed. Sorry to see you go.</p>
+          <p className="mt-4 text-muted-foreground">
+            You've been unsubscribed. Sorry to see you go.
+          </p>
         )}
-        {state.kind === "error" && (
-          <p className="mt-4 text-destructive">{state.message}</p>
-        )}
+        {state.kind === "error" && <p className="mt-4 text-destructive">{state.message}</p>}
       </div>
-    </div>
+    </main>
   );
 }
