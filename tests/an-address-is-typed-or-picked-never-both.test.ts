@@ -436,6 +436,46 @@ describe("(d) setup step 1: a whole typed business address gets suggestions", ()
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  // Each query's street part IS the bad name, so only the type rule can drop
+  // locality/admin/route; "Center" is a fragment of the real street part.
+  it.each([
+    ["Detroit", "locality", "100 Detroit, MI"],
+    ["Center", "establishment", "100 Renaissance Center, Detroit"],
+    ["Michigan", "administrative_area_level_1", "100 Michigan, Detroit"],
+    ["Main Street", "route", "100 Main Street, Detroit"],
+  ])("drops a loose suggestion named %s (%s) (#1174 item 7)", async (name, type, query) => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (body.includedPrimaryTypes) return Response.json({});
+      return Response.json({
+        suggestions: [
+          {
+            placePrediction: {
+              placeId: "rencen",
+              types: ["establishment", "point_of_interest"],
+              structuredFormat: {
+                mainText: { text: "Renaissance Center" },
+                secondaryText: { text: "East Jefferson Avenue, Detroit, MI, USA" },
+              },
+            },
+          },
+          {
+            placePrediction: {
+              placeId: "bad",
+              types: [type],
+              structuredFormat: { mainText: { text: name }, secondaryText: { text: "MI, USA" } },
+            },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await googlePlacesProvider.autocomplete(query, {});
+    expect(out.map((s) => s.id)).not.toContain("bad");
+    expect(out.map((s) => s.id)).toEqual(query.includes("Renaissance") ? ["rencen"] : []);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("a partial street line is NOT retried loosely — that is how the far-away list grows", async () => {
     const fetchMock = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetchMock);

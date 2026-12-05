@@ -85,6 +85,8 @@ export function looksLikeFullAddress(query: string): boolean {
   return /^\d+\s+\S/.test(q) && (q.includes(",") || /\b\d{5}(?:-\d{4})?\s*$/.test(q));
 }
 
+const NOT_A_BUILDING = /^(route|locality|administrative_area_level_\d+)$/;
+
 /** Still an address a form can be filled from: typed as one, or at least
  *  led by a house number. */
 export function isAddressLevel(p: Prediction, query = ""): boolean {
@@ -94,12 +96,17 @@ export function isAddressLevel(p: Prediction, query = ""): boolean {
   // A numbered building Google names rather than numbers: "100 Renaissance
   // Center, Detroit" comes back as the establishment "Renaissance Center", so
   // the strict-type call and the number test above both drop it (#1174 item
-  // 7). Keep it when its name is in what the person typed after the house
-  // number; "Test Kitchen" for "100 Test St" stays out. A pick is still
-  // all-or-nothing at details (isCompletePick), so this cannot put a partial
-  // address on a form.
+  // 7). Keep it when its whole name is the street part of what was typed (the
+  // text after the house number, before the first comma). Places, regions
+  // and bare streets never qualify, and a pick is still all-or-nothing at
+  // details (isCompletePick), so this cannot put a partial address on a form.
+  if (p.types.some((t) => NOT_A_BUILDING.test(t))) return false;
   const name = p.mainText.trim().toLowerCase();
-  return name.length >= 3 && query.toLowerCase().includes(name);
+  const street = (query.split(",")[0] ?? "")
+    .replace(/^\s*\d+[A-Za-z]?\s+/, "")
+    .trim()
+    .toLowerCase();
+  return name.length >= 3 && name === street;
 }
 
 function apiKey(): string | undefined {
