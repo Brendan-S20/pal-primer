@@ -150,12 +150,22 @@ function AuthPage() {
   // set during the request (every button stays disabled, so two flows cannot
   // start at once); this decides only which words are on which button.
   const [resetting, setResetting] = useState(false);
-  const [alert, setAlert] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  const [alert, setAlert] = useState<{
+    kind: "error" | "info";
+    text: string;
+    hint?: string;
+  } | null>(null);
   // Opened by a password just saved on /reset-password: the session is there
   // and the mount effect below is landing it. Until it has, or finds it
   // cannot, this says so instead of drawing a sign-in form that asks a person
   // who is signing in for their email (#1136).
   const [landingAfterReset, setLandingAfterReset] = useState(isPasswordJustSet);
+  // Bring a new or changed alert into view once; a re-render (typing) leaves
+  // the page where the person scrolled it.
+  const alertRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (alert) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [alert]);
   const setError = (text: string | null) => setAlert(text ? { kind: "error", text } : null);
   // A refused invitation leaves the person signed in on a sign-in screen.
   // They need a way out of the account they are in, and back to the link.
@@ -176,7 +186,7 @@ function AuthPage() {
     }
     setStage("email");
   };
-  const setInfo = (text: string) => setAlert({ kind: "info", text });
+  const setInfo = (text: string, hint?: string) => setAlert({ kind: "info", text, hint });
   const emailInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     // A STALE FILL (#785, 2026-11-11). This page is server-rendered, and a
@@ -626,7 +636,13 @@ function AuthPage() {
     const r = await requestPasswordReset(supabase, email, await passwordResetRedirectHere());
     setLoading(false);
     if (!r.ok) setError(r.message);
-    else setInfo(`Check ${r.sentTo} for a reset link. It works once, for an hour.`);
+    else
+      setInfo(
+        `Check ${r.sentTo} for a reset link. It works once, for an hour.`,
+        // #1174 item 6: the box sits below the form, where a phone's keyboard
+        // can hide it, and a link that does not arrive is usually in spam.
+        "Not there? Check your spam or junk folder.",
+      );
   };
 
   if (landingAfterReset) {
@@ -744,6 +760,7 @@ function AuthPage() {
 
         {alert && (
           <div
+            ref={alertRef}
             role={alert.kind === "error" ? "alert" : "status"}
             className={
               alert.kind === "error"
@@ -753,7 +770,8 @@ function AuthPage() {
           >
             {alert.kind === "info" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
             <div className="min-w-0 space-y-2 break-words">
-              <p>{alert.text}</p>
+              <p className={alert.kind === "info" ? "font-medium" : undefined}>{alert.text}</p>
+              {alert.hint && <p className="text-xs opacity-90">{alert.hint}</p>}
               {inviteRefused && (
                 <Button type="button" variant="outline" size="sm" onClick={switchAccounts}>
                   Sign out and switch accounts
