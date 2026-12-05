@@ -187,7 +187,21 @@ export function SummaryTab({
     activeProps.every((p: any) => !p.earliest_service_time && !p.latest_service_time)
   )
     alerts.push({ severity: "info", text: "No arrival window configured (visits can happen anytime).", tab: "services" });
-  if (activeProps.some((p: any) => !p.boundary))
+  // The boundary only prices and times a pet waste visit (#768, #1188), so a
+  // property is nagged only when an active plan on it is pet waste. A plan
+  // with no service row is a legacy zone-priced plan, which is pet waste (the
+  // same reading ServicesTab uses); a plan with no property counts everywhere.
+  type PlanLine = {
+    property_id?: string | null;
+    services?: { service_line?: string | null } | null;
+  };
+  const isPetWastePlan = (s: PlanLine) =>
+    !s.services?.service_line || s.services.service_line === "pet_waste";
+  const petWasteOn = (propertyId: string) =>
+    (activeSubs as PlanLine[]).some(
+      (s) => (!s.property_id || s.property_id === propertyId) && isPetWastePlan(s),
+    );
+  if (activeProps.some((p: { id: string; boundary?: unknown }) => !p.boundary && petWasteOn(p.id)))
     alerts.push({
       severity: "info",
       text: "A property has no boundary drawn, so property size and time estimates are incomplete.",
