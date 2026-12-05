@@ -203,7 +203,7 @@ function ReviewCard({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}
-                  placeholder="e.g. Confirmed with the tech, the yard was serviced, the tablet clock was wrong."
+                  placeholder="e.g. Confirmed with the tech, the visit was done, the tablet clock was wrong."
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button
