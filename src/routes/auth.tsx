@@ -713,6 +713,25 @@ function AuthPage() {
             <Button type="submit" disabled={loading || !emailValid} className="w-full">
               Continue
             </Button>
+            {/* #1109 item 2: someone who knows they forgot their password looks
+                for this on the first screen. The same request and notice as the
+                password step's link, for the address in the box (an empty or
+                invalid one gets the same "Enter your email address first.").
+                Not on an invitation: that flow creates an account. */}
+            {!inviteToken && (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetting(true);
+                  void forgotPassword().finally(() => setResetting(false));
+                }}
+                disabled={loading}
+                aria-busy={resetting || undefined}
+                className="inline-flex min-h-11 w-full items-center justify-center text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-primary"
+              >
+                {resetting ? "Sending reset link…" : "Forgot password?"}
+              </button>
+            )}
             {/* A new owner's way in, as a control rather than a line of footer
                 copy (#791). The screen read as sign-in only. */}
             {newHere}
