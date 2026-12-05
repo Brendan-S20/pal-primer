@@ -273,7 +273,9 @@ describe("an invoice for a client with no email does not claim it will be sent",
 
   it("the drawer says why, and offers an email, the pay link or the PDF, never a text", () => {
     const out = drawer(noEmail);
-    expect(out).toContain("This invoice can&#x27;t be emailed. There&#x27;s no email address.");
+    expect(out).toContain(
+      "Not scheduled to send: this client has no email address, so it can&#x27;t be emailed.",
+    );
     expect(out).toContain("Add an email");
     expect(out).toContain('data-search="{&quot;edit&quot;:true}"');
     expect(out).toContain("copy the pay link or ");
