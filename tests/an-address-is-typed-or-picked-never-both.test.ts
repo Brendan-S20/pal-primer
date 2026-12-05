@@ -400,6 +400,42 @@ describe("(d) setup step 1: a whole typed business address gets suggestions", ()
     expect(out.map((s) => s.id)).toEqual(["addr", "premise"]);
   });
 
+  it("a numbered building Google names (not numbers) still gets a suggestion, with no ZIP typed (#1174 item 7)", async () => {
+    const QUERY = "100 Renaissance Center, Detroit";
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (body.includedPrimaryTypes) return Response.json({});
+      return Response.json({
+        suggestions: [
+          {
+            placePrediction: {
+              placeId: "rencen",
+              types: ["establishment", "point_of_interest"],
+              structuredFormat: {
+                mainText: { text: "Renaissance Center" },
+                secondaryText: { text: "East Jefferson Avenue, Detroit, MI, USA" },
+              },
+            },
+          },
+          {
+            placePrediction: {
+              placeId: "unrelated",
+              types: ["establishment"],
+              structuredFormat: {
+                mainText: { text: "Coney Island Diner" },
+                secondaryText: { text: "Detroit, MI, USA" },
+              },
+            },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await googlePlacesProvider.autocomplete(QUERY, {});
+    expect(out.map((s) => s.id)).toEqual(["rencen"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("a partial street line is NOT retried loosely — that is how the far-away list grows", async () => {
     const fetchMock = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
