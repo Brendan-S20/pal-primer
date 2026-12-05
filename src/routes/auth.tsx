@@ -727,7 +727,7 @@ function AuthPage() {
                 }}
                 disabled={loading}
                 aria-busy={resetting || undefined}
-                className="w-full text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-primary"
+                className="inline-flex min-h-11 w-full items-center justify-center text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-primary"
               >
                 {resetting ? "Sending reset link…" : "Forgot password?"}
               </button>
