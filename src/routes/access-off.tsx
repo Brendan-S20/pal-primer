@@ -44,10 +44,27 @@ function AccessOffPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [state, setState] = useState<AccessOffState>({ kind: "checking" });
+  // The shell sent this person here because its own read of the org said
+  // "off" (RoleGuard), and that answer is still in the cache. Say so at once
+  // instead of a bare "Loading…" for the second the fresh read takes (#1109
+  // item 3); the fresh read below still decides. Only ever "off", never an
+  // opening: no cache, or a cache that says anything else, starts on checking.
+  const [seeded] = useState(() => {
+    const cached = queryClient.getQueryData<{
+      accessTurnedOff?: { organizationName?: string | null } | null;
+    }>(["my-org"]);
+    return cached?.accessTurnedOff ? cached.accessTurnedOff : null;
+  });
+  const [state, setState] = useState<AccessOffState>(
+    seeded
+      ? { kind: "off", business: seeded.organizationName || null, checkedAgain: false }
+      : { kind: "checking" },
+  );
 
   const check = async (again: boolean) => {
-    setState({ kind: "checking" });
+    // Arrival on a cached "off" keeps its text while the fresh read runs.
+    const quiet = !again && !!seeded;
+    if (!quiet) setState({ kind: "checking" });
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
@@ -74,7 +91,8 @@ function AccessOffPage() {
       queryClient.removeQueries({ queryKey: ["my-org"] });
       navigate({ to: "/dashboard", replace: true });
     } catch {
-      setState({ kind: "error" });
+      // A failed read never opens anything: the seeded "off" stays.
+      if (!quiet) setState({ kind: "error" });
     }
   };
 
