@@ -189,6 +189,17 @@ export async function callerRoleOrNull(supabase: unknown, userId: string): Promi
  * multi-org membership arrives, and it must revisit this function rather than
  * work around it — see docs/MASTER_BRIEF.md.
  */
+let impersonationGate: Promise<typeof import("@/lib/impersonation-session.server")> | undefined;
+/** The gate's module, imported once rather than on every call. A failed import
+ *  is forgotten so the next call tries again. */
+function loadImpersonationGate() {
+  impersonationGate ??= import("@/lib/impersonation-session.server").catch((e) => {
+    impersonationGate = undefined;
+    throw e;
+  });
+  return impersonationGate;
+}
+
 export async function resolveCaller(
   // `unknown`, narrowed once below — deliberately NOT `AuthzQueryClient` on the
   // signature and deliberately not `any`.
@@ -211,14 +222,23 @@ export async function resolveCaller(
   const db = supabase as AuthzQueryClient;
 
   // BUG-2: an impersonated session past its window is no longer a valid
-  // identity. Checking here — ahead of the role lookup — means every server
-  // function that goes through requirePermission stops honoring an expired
-  // impersonation, rather than continuing to serve the target user's data
-  // because their JWT still refreshes. A no-op for ordinary sessions.
-  const { assertImpersonationSessionActive } = await import("@/lib/impersonation-session.server");
+  // identity. Checked ahead of the role result is used: it is awaited FIRST,
+  // so an expired impersonation throws before anything about the role is looked
+  // at, exactly as when the two ran one after the other. Every server function
+  // that goes through requirePermission stops honoring an expired
+  // impersonation. A no-op for ordinary sessions.
+  //
+  // The role-and-access read does not depend on that check's answer, so it is
+  // started alongside it instead of after it (#1174 item 5): the two used to
+  // wait on each other for nothing. Its result is only read once the check has
+  // passed, and a rejection while the check is still pending is parked, not
+  // dropped as unhandled, then re-thrown below only if the check passed.
+  const roleAndAccess = readRoleAndAccess(db, userId);
+  roleAndAccess.catch(() => {});
+  const { assertImpersonationSessionActive } = await loadImpersonationGate();
   await assertImpersonationSessionActive();
 
-  const { data, off } = await readRoleAndAccess(db, userId);
+  const { data, off } = await roleAndAccess;
   if (!data) throw new Error("No organization for user");
 
   // Narrow explicitly instead of asserting. A row that reached here without a
