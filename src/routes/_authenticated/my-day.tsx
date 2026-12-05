@@ -373,7 +373,7 @@ function MyDay() {
   // it runs before i18n has read the device's choice.
   useDocumentTitle(pageTitle(t("nav.item.my-day")));
   const locale = useIntlLocale();
-  const { role, orgId } = useMyRole();
+  const { role, orgId, orgName } = useMyRole();
   const isOfficeRole = role === "owner" || role === "office_manager" || role === "dispatcher";
   // One "Log an expense" sheet for the page, opened from any card's More
   // options. Never while previewing somebody else's day: the expense would
@@ -849,6 +849,17 @@ function MyDay() {
               <h1 className="truncate text-2xl font-bold tracking-tight md:text-xl md:font-semibold">
                 {t("myDay.title")}
               </h1>
+              {/* The business they work for (#1174): a new technician lands
+                  here and nothing else on the page names it. It is the
+                  office's own text, so a <bdi> child, never interpolated. */}
+              {orgName ? (
+                <p
+                  className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                  data-testid="my-day-business"
+                >
+                  <bdi>{orgName}</bdi>
+                </p>
+              ) : null}
               {/* Your own name under your own heading is noise, and it cost a
                   line on the one screen that has none to spare. It is still
                   drawn for the two cases that are NOT "this is me": an office
