@@ -6,6 +6,7 @@ import {
   lookupInviteByToken,
   acceptPlatformInvite,
   checkInviteReadiness,
+  inviteNeedsNewAccount,
 } from "@/lib/platform-onboarding.functions";
 import { inviteProblem, inviteTitle, otherOrgReason } from "@/lib/invite-copy";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +36,8 @@ function InvitePage() {
   const lookupFn = useServerFn(lookupInviteByToken);
   const acceptFn = useServerFn(acceptPlatformInvite);
   const readinessFn = useServerFn(checkInviteReadiness);
+  const needsAccountFn = useServerFn(inviteNeedsNewAccount);
+  const [continuing, setContinuing] = useState(false);
   const [session, setSession] = useState<{ email: string | null } | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const { signOut, dialog: signOutDialog } = useOfflineSignOut();
@@ -86,6 +89,26 @@ function InvitePage() {
     isStaff
       ? navigate({ to: "/auth", search: { invite: token } as any })
       : navigate({ to: "/auth", search: { redirect: `/invite/${token}` } as any });
+
+  // #1109 item 1: a teammate invitation whose address has no account goes
+  // straight to the join form, which already holds the invited address. An
+  // address that has one, or an answer that cannot be had, takes today's path
+  // to sign in.
+  const continueFromInvite = async () => {
+    if (!isStaff) return signInTo();
+    setContinuing(true);
+    try {
+      const r = await needsAccountFn({ data: { token } });
+      if (r.newAccount) {
+        await navigate({ to: "/get-started", search: { invite: token } as never });
+        return;
+      }
+    } catch {
+      // Falls through to sign-in.
+    }
+    setContinuing(false);
+    signInTo();
+  };
 
   const acceptM = useMutation({
     mutationFn: async () => {
@@ -159,7 +182,7 @@ function InvitePage() {
                       <>Sign in as <strong>{q.data.email}</strong> to accept.</>
                     )}
                   </div>
-                  <Button className="w-full" onClick={signInTo}>
+                  <Button className="w-full" disabled={continuing} onClick={continueFromInvite}>
                     {isStaff ? "Continue" : "Sign in"}
                   </Button>
                 </div>

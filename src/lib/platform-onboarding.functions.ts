@@ -240,6 +240,38 @@ export const lookupInviteByToken = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * #1109 item 1: does the address a teammate invitation was sent to still need
+ * an account? Asked by the invite page's Continue so a brand-new invitee goes
+ * straight to the join form instead of through /auth first.
+ *
+ * Takes only the token. It answers for the address that token was sent to,
+ * and only while the invitation is pending and unexpired; any other token,
+ * and any address, gets `false`. The auth server's own list is read by the
+ * existing exact-match lookup (lib/signup-account.server.ts), and the address
+ * is never returned. When it cannot tell, the answer is `false`: today's path
+ * through sign-in, which is always safe.
+ */
+export const inviteNeedsNewAccount = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
+  .handler(async ({ data }): Promise<{ newAccount: boolean }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: inv, error } = await supabaseAdmin
+      .from("org_invites")
+      .select("email, status, expires_at")
+      .eq("token", data.token)
+      .maybeSingle();
+    if (error || !inv?.email) return { newAccount: false };
+    if (inv.status !== "pending") return { newAccount: false };
+    if (new Date(inv.expires_at).getTime() < Date.now()) return { newAccount: false };
+    try {
+      const { findAccountByEmail } = await import("@/lib/signup-account.server");
+      return { newAccount: (await findAccountByEmail(inv.email)) === null };
+    } catch {
+      return { newAccount: false };
+    }
+  });
+
 async function lookupStaffInvite(admin: any, token: string): Promise<InviteLookupResult> {
   const { data: inv, error } = await admin
     .from("org_invites")

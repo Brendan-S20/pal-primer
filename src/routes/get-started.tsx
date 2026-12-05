@@ -670,6 +670,8 @@ function JoinTeamPage({ token }: { token: string }) {
                 type="email"
                 required
                 value={email}
+                // The invitation's address, and the only one that can join it.
+                readOnly={!!invite.email}
                 onChange={(e) => setEmail(e.target.value)}
               />
               {email.trim().length > 0 && !emailMatches && (
