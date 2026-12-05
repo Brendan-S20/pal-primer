@@ -13,6 +13,7 @@ import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { useServiceLines } from "@/components/CommercialOnly";
 import { ServiceLinesChoices } from "@/components/ServiceLinesChoices";
 import { DayEndPanel } from "@/components/SetupDayEndPanel";
+import { businessAddressForDumpSite } from "@/lib/setup-dump-site";
 import { WalkPricesForm } from "@/components/SetupWalkPrices";
 import { GroomSetupForm, StayPricesForm, TrainingSetupForm } from "@/components/SetupLinePrices";
 import { ServiceAreaOnlyForm } from "@/components/SetupServiceArea";
@@ -499,8 +500,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   // 08:00-17:00 for a new business) and saved with the step, so the hours
   // every arrival window is computed from are hours the owner has seen.
   const dispatch = dispatchQ.data?.settings as
-    | { workday_start?: string | null; workday_end?: string | null }
-    | undefined;
+    { workday_start?: string | null; workday_end?: string | null } | undefined;
   const dayStartVal =
     dayStart ?? workdayField(dispatch?.workday_start, SETUP_WORKDAY_DEFAULTS.start);
   const dayEndVal = dayEnd ?? workdayField(dispatch?.workday_end, SETUP_WORKDAY_DEFAULTS.end);
@@ -1602,7 +1602,8 @@ function ClientsPanel({ step }: { step: OnboardingStep }) {
       <p className="text-sm">
         The new-client form takes their address, dogs and plan, and quotes the price from your
         service area. When you save, come back here with the setup bar at the top of the page.
-        Nothing is emailed to the client unless you tick "Email them a welcome" on the form's last step before you save.
+        Nothing is emailed to the client unless you tick "Email them a welcome" on the form's last
+        step before you save.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild data-setup-action="add-client">
@@ -1630,8 +1631,7 @@ function StaffPanel({ onSaved }: { onSaved: () => void }) {
   const [email, setEmail] = useState("");
 
   const mine = (staffQ.data?.staff ?? []).find((s: any) => s.id === me?.id) as
-    | { id: string; is_field_tech: boolean | null }
-    | undefined;
+    { id: string; is_field_tech: boolean | null } | undefined;
   const iRunRoutes = !!mine?.is_field_tech;
 
   const selfMut = useMutation(
@@ -1782,6 +1782,7 @@ function DumpSitePanel({ done, onSaved }: { done: boolean; onSaved: () => void }
   );
 
   const start = brandingQ.data?.contact_address;
+  const businessAddress = businessAddressForDumpSite(start);
 
   if (done && !adding) {
     return (
@@ -1841,6 +1842,17 @@ function DumpSitePanel({ done, onSaved }: { done: boolean; onSaved: () => void }
           placeholder="Landfill or transfer station address"
           maxLength={300}
         />
+        {businessAddress && (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0 text-xs"
+            data-setup-action="dump-site-use-business-address"
+            onClick={() => setAddress(businessAddress)}
+          >
+            Use my business address
+          </Button>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
         If the day ends somewhere else, like home, set a start and end per person in{" "}
