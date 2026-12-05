@@ -28,6 +28,7 @@ vi.mock("@/lib/platform-onboarding.functions", () => ({
   lookupInviteByToken: h.lookup,
   acceptPlatformInvite: vi.fn(),
   checkInviteReadiness: vi.fn(),
+  inviteNeedsNewAccount: vi.fn(),
 }));
 vi.mock("@/lib/ensure-workspace", () => ({
   acceptPendingInvite: vi.fn(),
