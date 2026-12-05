@@ -430,7 +430,7 @@ function NewBusinessPage() {
                 required
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
-                placeholder="Acme Pet Waste Removal"
+                placeholder="Riverside Pet Care"
               />
               {orgName.trim().length > 0 && !isValidOrgName(orgName) && (
                 <p className="text-xs text-destructive">
