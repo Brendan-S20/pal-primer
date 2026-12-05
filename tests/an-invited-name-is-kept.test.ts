@@ -127,7 +127,7 @@ describe("the invited address is prefilled and kept out of the URL", () => {
   it("/auth prefills the address from the invitation", () => {
     const src = read("src/routes/auth.tsx");
     expect(src).toMatch(/lookupInviteFn\(\{ data: \{ token: inviteToken \} \}\)/);
-    expect(src).toMatch(/setEmail\(\(typed\) => \(typed\.trim\(\) \? typed : r\.email!\)\)/);
+    expect(src).toMatch(/setEmail\(r\.email\);/);
   });
 
   it("no navigation to /get-started carries an email", () => {
