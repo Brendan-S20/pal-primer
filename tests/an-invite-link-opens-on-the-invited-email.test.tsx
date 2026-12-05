@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 //
+// #1174 item 1: the page also names the business as text.
 // #1013. The owner invites a technician, signs out, and opens the invite link
 // in the same browser. /auth?invite=… showed "Welcome back" with the OWNER's
 // remembered address (the sign-in step kept in this tab). It must open on the
@@ -25,7 +26,12 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: {} } }));
 vi.mock("@/lib/auth-entry.functions", () => ({ checkEmailAccount: async () => ({}) }));
 vi.mock("@/lib/platform-onboarding.functions", () => ({
-  lookupInviteByToken: async () => ({ ok: true, kind: "staff", email: "tech@invited.test" }),
+  lookupInviteByToken: async () => ({
+    ok: true,
+    kind: "staff",
+    email: "tech@invited.test",
+    organization_name: "Waggin <b>Tails</b> Co",
+  }),
 }));
 vi.mock("@/lib/offline/identity", () => ({
   resolveIdentity: () => new Promise(() => {}),
@@ -80,6 +86,12 @@ describe("an invitation link on a browser the owner used", () => {
     expect(container.textContent).not.toContain("Forgot password?");
     expect(container.textContent).not.toContain("owner@example.com");
     expect(emailBox()!.value).toBe("tech@invited.test");
+  });
+
+  it("names the business the invitation is from, as plain text (#1174)", async () => {
+    await mount("/auth?invite=tok-1");
+    expect(container.textContent).toContain("You're joining Waggin <b>Tails</b> Co.");
+    expect(container.querySelector("b")).toBeNull();
   });
 
   it("warns when a different address is typed", async () => {

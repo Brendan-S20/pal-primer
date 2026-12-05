@@ -251,6 +251,9 @@ function AuthPage() {
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   // Who the invitation was sent to, once looked up (#1013).
   const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
+  // The business that sent it, from the same lookup (it already returns the
+  // name to a signed-out caller on /invite/<token>). Shown as text (#1174).
+  const [invitedOrg, setInvitedOrg] = useState<string | null>(null);
   useEffect(() => {
     rememberInviteToken();
     setInviteToken(pendingInviteToken());
@@ -267,6 +270,7 @@ function AuthPage() {
       .then((r) => {
         if (cancelled || !r.ok || r.kind !== "staff" || !r.email) return;
         setInvitedEmail(r.email);
+        setInvitedOrg(r.organization_name?.trim() || null);
         setEmail((typed) => (typed.trim() ? typed : r.email!));
       })
       .catch(() => {
@@ -671,6 +675,11 @@ function AuthPage() {
               : "Enter your work email to continue."
             : email}
         </p>
+        {inviteToken && invitedOrg && (
+          <p className="mt-1 text-sm">
+            You're joining <span className="font-medium">{invitedOrg}</span>.
+          </p>
+        )}
 
         {stage === "email" ? (
           <form onSubmit={continueWithEmail} className="mt-4 space-y-3">
