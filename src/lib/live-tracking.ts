@@ -96,6 +96,18 @@ export function trackingHeadline(status: PublicTrackingStatus, techName: string 
   }
 }
 
+/** The tab title for each state of the public page. The route's static title
+ *  cannot know the state, and "Your tech is on the way" over an invalid or
+ *  ended link contradicts the page. */
+export function trackingTabTitle(
+  state: "error" | "invalid" | "found",
+  data?: { status: PublicTrackingStatus; techName: string | null },
+): string {
+  if (state === "error") return "Couldn't load tracking";
+  if (state === "invalid" || !data) return "Tracking link not valid";
+  return trackingHeadline(data.status, data.techName);
+}
+
 /** "Updated just now" / "Updated 3 min ago", for a fix the database stamped. */
 export function updatedAgo(recordedAt: string | null | undefined, now: Date = new Date()): string | null {
   if (!recordedAt) return null;
