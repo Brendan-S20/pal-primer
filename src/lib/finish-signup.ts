@@ -188,9 +188,24 @@ export async function finishSignup(
   return "workspace";
 }
 
+// The browser's words for "no answer came back" (Chrome, Safari, Firefox).
+// They say nothing a person can act on, so the screen words it itself.
+const NO_ANSWER = /failed to fetch|load failed|networkerror|network request failed|fetch failed/i;
+
+/** The sentence a Get started step shows for a failure: a real message from
+ *  the server is kept as it is; the browser's "Failed to fetch" is replaced
+ *  by one that says what to do. */
+export function signupFailureText(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : "";
+  if (!message) return "Something went wrong. Try again.";
+  if (NO_ANSWER.test(message))
+    return "We couldn't reach HoundStack. Check your connection and try again.";
+  return message;
+}
+
 /** What the screen says when a step failed, given how far it got. */
 export function signupErrorMessage(err: unknown, progress: SignupProgress): string {
-  const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
+  const message = signupFailureText(err);
   return progress.registered
     ? `Your account is created, but setup did not finish: ${message} Press Try again to finish it.`
     : message;

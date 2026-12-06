@@ -39,6 +39,7 @@ import {
   promoAcceptedMessage,
   promoLostMessage,
   signupErrorMessage,
+  signupFailureText,
   signupNextStepLine,
 } from "@/lib/finish-signup";
 import {
@@ -610,7 +611,7 @@ function JoinTeamPage({ token }: { token: string }) {
       setSentTo(email);
     } catch (err) {
       setBusy(false);
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(signupFailureText(err));
     }
   };
 
