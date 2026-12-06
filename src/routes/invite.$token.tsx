@@ -8,7 +8,7 @@ import {
   checkInviteReadiness,
   inviteNeedsNewAccount,
 } from "@/lib/platform-onboarding.functions";
-import { inviteProblem, inviteTitle, otherOrgReason } from "@/lib/invite-copy";
+import { inviteProblem, inviteTitle, inviteTokenCanExist, otherOrgReason } from "@/lib/invite-copy";
 import { supabase } from "@/integrations/supabase/client";
 import { acceptPendingInvite, rememberInviteToken } from "@/lib/ensure-workspace";
 import { useOfflineSignOut } from "@/hooks/useOfflineSignOut";
@@ -45,6 +45,9 @@ function InvitePage() {
   const q = useQuery({
     queryKey: ["invite", token],
     queryFn: () => lookupFn({ data: { token } }),
+    // A token the server refuses unread is "Invite not found" now, not after
+    // three retries (#1195).
+    enabled: inviteTokenCanExist(token),
   });
 
   useEffect(() => {
