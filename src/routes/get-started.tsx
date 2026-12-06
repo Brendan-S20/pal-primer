@@ -326,9 +326,17 @@ function NewBusinessPage() {
     purchaseAllowed: saasPurchaseAllowed(platform()),
   });
 
+  const webSignup = saasPurchaseAllowed(platform());
+  // On the first step "No credit card" sits under the heading, not above it.
+  const tagline = !webSignup
+    ? "Set up your workspace in about two minutes."
+    : step === 0 && !sentTo
+      ? undefined
+      : "No credit card";
+
   if (sentTo) {
     return (
-      <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
+      <PublicShell tagline={tagline} className="max-w-lg">
         <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm">
           <CheckYourEmail
             email={sentTo}
@@ -341,7 +349,7 @@ function NewBusinessPage() {
   }
 
   return (
-    <PublicShell tagline="Set up your workspace in about two minutes." className="max-w-lg">
+    <PublicShell tagline={tagline} className="max-w-lg">
       {/* Not on step 0, which asks only for the sign-in details (#651). */}
       {step > 0 && (
         <div className="flex items-center gap-2">
@@ -379,13 +387,16 @@ function NewBusinessPage() {
             }}
           >
             <div>
-              <h1 className="text-lg font-semibold">Create your account</h1>
+              <h1 className="text-lg font-semibold">
+                {webSignup ? "Start your 14-day free trial" : "Create your account"}
+              </h1>
+              {webSignup && <p className="text-sm font-medium">No credit card</p>}
               <p className="text-sm text-muted-foreground">
                 You'll use this to sign in. We'll email you a link to set your password.
               </p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="gs-email">Work email</Label>
+              <Label htmlFor="gs-email">Email</Label>
               <Input
                 id="gs-email"
                 type="email"
@@ -393,7 +404,7 @@ function NewBusinessPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@yourbusiness.com"
+                placeholder="you@example.com"
               />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
