@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { customerTitle } from "@/lib/page-title";
 
+// What a failed request says, instead of the browser's own words ("Failed to
+// fetch", "Unexpected token '<'"): see #1199.
+const COULD_NOT_REACH =
+  "We couldn't reach HoundStack. Check your connection and reload this page to try again.";
+
 const searchSchema = z.object({ token: z.string().optional() });
 
 export const Route = createFileRoute("/unsubscribe")({
@@ -36,7 +41,7 @@ function UnsubscribePage() {
         if (body.valid === true) return setState({ kind: "ready" });
         setState({ kind: "invalid" });
       } catch (e) {
-        setState({ kind: "error", message: (e as Error).message });
+        setState({ kind: "error", message: COULD_NOT_REACH });
       }
     })();
   }, [token]);
@@ -55,7 +60,7 @@ function UnsubscribePage() {
       else if (body.reason === "already_unsubscribed") setState({ kind: "already" });
       else setState({ kind: "error", message: body.error || "Failed" });
     } catch (e) {
-      setState({ kind: "error", message: (e as Error).message });
+      setState({ kind: "error", message: COULD_NOT_REACH });
     }
   };
 
