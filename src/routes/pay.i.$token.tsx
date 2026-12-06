@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { LineQuantity } from "@/components/LineQuantity";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 // The /pure entry adds js.stripe.com only when loadStripe() runs, on a
 // payment screen. The bare entry adds it the moment this module is imported,
 // which put Stripe on every page, /auth included (R2-52).
@@ -168,6 +169,20 @@ function PublicPayPage() {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin shrink-0" /> Loading invoice…
+      </div>
+    );
+  }
+
+  // A lookup that failed says nothing about the link (#1209), so don't call it
+  // invalid. A token that isn't a UUID is refused by the server every time, so
+  // that one still reads as a bad link.
+  if (invoiceQ.isError && !data && z.string().uuid().safeParse(token).success) {
+    return (
+      <div role="alert" className="mx-auto max-w-lg space-y-2 p-8 text-center">
+        <h1 className="text-lg font-semibold">We couldn't load this invoice</h1>
+        <p className="text-sm text-muted-foreground">
+          Check your connection and reload this page to try again.
+        </p>
       </div>
     );
   }
