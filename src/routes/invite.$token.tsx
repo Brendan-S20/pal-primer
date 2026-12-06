@@ -152,7 +152,7 @@ function InvitePage() {
         <CardContent className="space-y-4">
           {q.isLoading || checkingSession ? (
             <div className="text-sm text-muted-foreground">Checking invite…</div>
-          ) : q.isError && token.length >= MIN_TOKEN_LENGTH ? (
+          ) : q.isError && !q.data && token.length >= MIN_TOKEN_LENGTH ? (
             // The lookup request itself failed (offline, server down). That
             // says nothing about the invite, so it must not read "not found".
             <div role="alert" className="flex items-start gap-2 text-sm">
@@ -161,7 +161,7 @@ function InvitePage() {
                 <div className="font-medium">Couldn't check this invite</div>
                 <div className="text-muted-foreground">
                   We couldn't reach HoundStack. Check your connection and reload this page to try
-                  again. The invite itself is fine.
+                  again.
                 </div>
               </div>
             </div>

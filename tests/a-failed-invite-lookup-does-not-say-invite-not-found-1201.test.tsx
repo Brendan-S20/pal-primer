@@ -55,11 +55,12 @@ const Page = (Route as unknown as { options: { component: () => ReactNode } }).o
 let root: Root;
 let container: HTMLDivElement;
 
+let client: QueryClient;
 async function show() {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     root.render(createElement(QueryClientProvider, { client }, createElement(Page)));
   });
@@ -80,6 +81,7 @@ describe("the invite page when the lookup request fails", () => {
     expect(text).toContain("couldn't reach HoundStack");
     expect(text).not.toContain("Invite not found");
     expect(text).not.toContain("Failed to fetch");
+    expect(text).not.toContain("invite itself is fine");
   });
 
   it("still says not found when the server answers that it is not found", async () => {
@@ -96,5 +98,30 @@ describe("the invite page when the lookup request fails", () => {
     };
     const text = await show();
     expect(text).toContain("Invite not found.");
+  });
+
+  it("keeps a valid invite on screen when a later refetch fails", async () => {
+    token = "abcdefghijklmnop1234";
+    lookup = async () => ({
+      ok: true,
+      kind: "platform",
+      email: "a@b.test",
+      organization_name: "Riverside Pet Care",
+      role: "owner",
+    });
+    expect(await show()).toContain("Riverside Pet Care");
+    lookup = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["invite", token] });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(client.getQueryState(["invite", token])?.status).toBe("error");
+    const text = container.textContent ?? "";
+    expect(text).toContain("Riverside Pet Care");
+    expect(text).not.toContain("Couldn't check this invite");
   });
 });
