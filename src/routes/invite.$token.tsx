@@ -30,6 +30,9 @@ export const Route = createFileRoute("/invite/$token")({
   component: InvitePage,
 });
 
+// lookupInviteByToken rejects a token shorter than this before it reads anything.
+const MIN_TOKEN_LENGTH = 10;
+
 function InvitePage() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
@@ -149,6 +152,19 @@ function InvitePage() {
         <CardContent className="space-y-4">
           {q.isLoading || checkingSession ? (
             <div className="text-sm text-muted-foreground">Checking invite…</div>
+          ) : q.isError && token.length >= MIN_TOKEN_LENGTH ? (
+            // The lookup request itself failed (offline, server down). That
+            // says nothing about the invite, so it must not read "not found".
+            <div role="alert" className="flex items-start gap-2 text-sm">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+              <div>
+                <div className="font-medium">Couldn't check this invite</div>
+                <div className="text-muted-foreground">
+                  We couldn't reach HoundStack. Check your connection and reload this page to try
+                  again. The invite itself is fine.
+                </div>
+              </div>
+            </div>
           ) : !q.data?.ok ? (
             <div className="flex items-start gap-2 text-sm">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
