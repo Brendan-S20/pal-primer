@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { pageTitle, useDocumentTitle } from "@/lib/page-title";
 
 /**
  * The root 404 page. It is a <main> landmark and its h1 is the words
@@ -6,6 +7,8 @@ import { Link } from "@tanstack/react-router";
  * jumps to the main region or lists headings lands on what the page says.
  */
 export function PageNotFound() {
+  // The root head says only "HoundStack"; a dead link gets its own tab title (#1197).
+  useDocumentTitle(pageTitle("Page not found"));
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
