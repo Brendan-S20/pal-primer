@@ -32,6 +32,7 @@ import {
   QUOTE_FREQUENCIES,
   asSentence,
   currentPlanNote,
+  leadServiceBlankNote,
   type QuoteCurrentPlan,
   type QuotePricingZone,
   type QuoteStandardPricing,
@@ -65,7 +66,13 @@ export type EditorLine = {
    *  zone's, or the standard price), so the line can say where its number
    *  came from -- and say so honestly once somebody has typed over it. Never
    *  saved: a quote line stores what it charges, not why. */
-  pricedFrom?: { note: string; breakdown: string; description: string; price: string };
+  pricedFrom?: {
+    note: string;
+    breakdown: string;
+    description: string;
+    price: string;
+    recurring: boolean;
+  };
 };
 
 /** A line nobody has written anything on. Ignored on save, so the editor can
@@ -78,8 +85,17 @@ export function isBlankLine(l: Pick<EditorLine, "description" | "price">): boole
 /** A line still exactly as a price filled it. Safe to re-price. */
 function isUntouchedPrefill(l: EditorLine): boolean {
   return (
-    !!l.pricedFrom && l.description === l.pricedFrom.description && l.price === l.pricedFrom.price
+    !!l.pricedFrom &&
+    l.description === l.pricedFrom.description &&
+    l.price === l.pricedFrom.price &&
+    l.recurring === l.pricedFrom.recurring
   );
+}
+
+/** The line a price may be written into: a blank per-visit line, or an
+ *  earlier prefill nobody touched (a per-night one is a one-time line). */
+function isFillableLine(l: EditorLine): boolean {
+  return isUntouchedPrefill(l) || (l.recurring && isBlankLine(l));
 }
 
 function lineFromChoice(c: PricingChoice, key?: string): EditorLine {
@@ -93,6 +109,7 @@ function lineFromChoice(c: PricingChoice, key?: string): EditorLine {
       breakdown: c.breakdown,
       description: line.description,
       price: line.price,
+      recurring: line.recurring,
     },
   };
 }
@@ -126,10 +143,11 @@ export type QuotePricingData = {
 export const quotePricingKey = (clientId: string | null, leadId: string | null) =>
   ["quote-pricing", clientId, leadId] as const;
 
-/** Who a quote prices from: the client when one is picked, else its lead. */
+/** Who a quote prices from: the client when one is picked, and the lead the
+ *  quote came from, which says what service was asked for (#1224). */
 export function pricingSubjectIds(v: Pick<QuoteEditorValues, "mode" | "clientId" | "leadId">) {
   const clientId = v.mode === "client" && v.clientId ? v.clientId : null;
-  const leadId = !clientId && v.leadId ? v.leadId : null;
+  const leadId = v.leadId || null;
   return { clientId, leadId };
 }
 
@@ -147,7 +165,7 @@ export function prefillServiceLine(
   const suggestion = pricing.subject
     ? suggestedServicePrice(pricing.zones, pricing.standard, pricing.subject)
     : null;
-  const i = values.lines.findIndex((l) => l.recurring && (isBlankLine(l) || isUntouchedPrefill(l)));
+  const i = values.lines.findIndex(isFillableLine);
   if (i === -1) return values;
   const old = values.lines[i];
   const next = suggestion
@@ -332,7 +350,7 @@ export function QuoteEditor({
   const svcChoices = pricing ? pricingChoices(pricing.zones, pricing.standard, svcSubject) : [];
   const addService = (c: PricingChoice) => {
     setV((s) => {
-      const i = s.lines.findIndex((l) => l.recurring && (isBlankLine(l) || isUntouchedPrefill(l)));
+      const i = s.lines.findIndex(isFillableLine);
       if (i !== -1) {
         return {
           ...s,
@@ -365,7 +383,11 @@ export function QuoteEditor({
       ? pickedClient
       : ((heldQ.data?.clients?.[0] as PickedClient | undefined) ?? null);
   // The line the app priced for this client, and what their plan bills now.
-  const planNoteKey = v.lines.find((l) => l.recurring && isUntouchedPrefill(l))?.key ?? null;
+  // Not for a non-yard lead: their plan's price is for a different service.
+  const planNoteKey = subject?.leadService
+    ? null
+    : (v.lines.find((l) => l.recurring && isUntouchedPrefill(l))?.key ?? null);
+  const blankNote = quoteId ? null : leadServiceBlankNote(subject);
 
   // Each line parsed once, for the totals, the per-line total and the errors.
   const parsed = useMemo(
@@ -683,8 +705,7 @@ export function QuoteEditor({
                       {l.pricedFrom.note
                         .replace(/^Priced from /, "")
                         .replace(/\. The yard is not measured yet.*$/, "")}{" "}
-                      at $
-                      {l.pricedFrom.price}, then changed here.
+                      at ${l.pricedFrom.price}, then changed here.
                     </>
                   )}
                 </p>
@@ -717,6 +738,11 @@ export function QuoteEditor({
             </div>
           );
         })}
+        {blankNote && (
+          <p className="text-xs text-muted-foreground" data-testid="quote-lead-service-blank">
+            {blankNote}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -811,8 +837,9 @@ export function QuoteEditor({
             </div>
             {svcChoices.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No prices are set yet. Set a standard price in Settings &gt; Business defaults, or
-                give a zone a base price on the Zones page, and they will be offered here.
+                {subject?.leadService
+                  ? "No price is set for what this lead asked for. Type it on the line."
+                  : "No prices are set yet. Set a standard price in Settings > Business defaults, or give a zone a base price on the Zones page, and they will be offered here."}
               </p>
             ) : (
               <ul className="space-y-2">
@@ -831,9 +858,10 @@ export function QuoteEditor({
                       variant="secondary"
                       className="shrink-0"
                       onClick={() => addService(c)}
-                      aria-label={`Add ${c.label}, ${formatQuoteMoney(c.priceCents)} ${RECURRING_LABEL}`}
+                      aria-label={`Add ${c.label}, ${formatQuoteMoney(c.priceCents)} ${c.recurring === false ? "per night" : RECURRING_LABEL}`}
                     >
-                      {formatQuoteMoney(c.priceCents)} {RECURRING_LABEL}
+                      {formatQuoteMoney(c.priceCents)}{" "}
+                      {c.recurring === false ? "per night" : RECURRING_LABEL}
                     </Button>
                   </li>
                 ))}

@@ -40,7 +40,7 @@ export const getQuotePricing = createServerFn({ method: "GET" })
         .order("name"),
       supabase
         .from("organizations")
-        .select("frequency_multipliers, one_off_price_cents")
+        .select("frequency_multipliers, one_off_price_cents, service_lines")
         .eq("id", orgId)
         .single(),
     ]);
@@ -144,24 +144,42 @@ export const getQuotePricing = createServerFn({ method: "GET" })
         };
         subjectLabel = p?.street || p?.postal_code || null;
       }
-    } else if (data.leadId) {
+    }
+
+    // The lead, for a quote started from one: also when it is quoted as the
+    // existing client with its email, whose property says nothing about which
+    // service was asked for (#1224).
+    if (data.leadId && (!data.clientId || subject)) {
       // A lead's "Service address or ZIP" is free text; the ZIP at its end
       // is the one thing parsed from it. A lead the caller cannot read is
-      // simply not used: the quote still opens, with the picker.
+      // not priced from: the quote still opens.
+      let lead = null;
       try {
         const { loadLeadForConversion } = await import("@/lib/lead-conversion.server");
+        lead = await loadLeadForConversion(supabase, orgId, data.leadId);
+      } catch {
+        lead = null;
+      }
+      const { loadQuoteLeadService, UNKNOWN_LEAD_SERVICE } =
+        await import("@/lib/quote-lead-service");
+      const leadService = lead
+        ? await loadQuoteLeadService(supabase, orgId, lead.service_id, orgRes.data.service_lines)
+        : UNKNOWN_LEAD_SERVICE;
+      if (data.clientId && subject) {
+        if (leadService) {
+          subject = { ...subject, leadService, dogCount: lead?.dog_count ?? subject.dogCount };
+        }
+      } else if (lead) {
         const { parseLeadLocation, normalizeLeadFrequency } = await import("@/lib/lead-conversion");
-        const lead = await loadLeadForConversion(supabase, orgId, data.leadId);
         const loc = parseLeadLocation(lead.location);
         subject = {
           postalCode: loc.postalCode || null,
           accountType: "residential",
           dogCount: lead.dog_count ?? null,
           frequency: normalizeLeadFrequency(lead.frequency),
+          ...(leadService ? { leadService } : {}),
         };
         subjectLabel = loc.postalCode || null;
-      } catch {
-        subject = null;
       }
     }
 
