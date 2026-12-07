@@ -608,7 +608,7 @@ export const BASE_STUBS: Record<string, Stub> = {
         id: "payouts",
         label: "Get paid",
         description:
-          "Connect Stripe so clients can pay by card and the money lands in your bank. Verify your email first. You can do this later.",
+          "Connect Stripe so clients can pay by card and the money lands in your bank. You can do this later.",
         done: false,
         to: "/payments",
         cta: "Set up payouts",
