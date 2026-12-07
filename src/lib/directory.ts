@@ -10,7 +10,7 @@
 // request a quote. Reviews, held for moderation, are in lib/directory-reviews.ts.
 
 import { SERVICE_LINE_LABEL, type ServiceLine } from "@/lib/service-lines";
-import { DIRECTORY_REF } from "@/lib/directory-site";
+import { DIRECTORY_REF, directoryCanonicalUrl } from "@/lib/directory-site";
 import type { PublicBookingMode } from "@/lib/public-booking-mode";
 
 /** The lines a visitor can search for. `other` is accepted by the database
@@ -167,7 +167,8 @@ export function coverageLabel(
 export function directoryHead(input: {
   title: string;
   description: string;
-  /** The page's own path, e.g. `/pros/acme-scoop`. */
+  /** The page's own path in the app, e.g. `/pros/acme-scoop`; on the
+   *  directory's site that is `/acme-scoop` (directoryCanonicalUrl). */
   path: string;
   origin: string;
   indexable?: false;
@@ -175,7 +176,7 @@ export function directoryHead(input: {
   meta: Array<Record<string, string | undefined>>;
   links: Array<{ rel: string; href: string }>;
 } {
-  const url = `${input.origin}${input.path}`;
+  const url = directoryCanonicalUrl(input.path, input.origin);
   return {
     meta: [
       { title: input.title },

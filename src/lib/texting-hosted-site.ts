@@ -1,4 +1,4 @@
-import { DIRECTORY_BRAND } from "@/lib/directory-site";
+import { DIRECTORY_BRAND, DIRECTORY_SITE_ORIGIN } from "@/lib/directory-site";
 
 // #969: the website, Privacy Policy and Terms a texting registration files
 // when the owner has no website of their own.
@@ -40,7 +40,7 @@ export function hostedSiteUrls(slug: string): {
   privacy_url: string;
   terms_url: string;
 } {
-  const base = `https://${HOSTED_SITE_HOST}/${slug}`;
+  const base = `${DIRECTORY_SITE_ORIGIN}/${slug}`;
   return { website_url: base, privacy_url: `${base}/privacy`, terms_url: `${base}/terms` };
 }
 

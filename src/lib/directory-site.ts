@@ -2,30 +2,60 @@
 // THE ONE PLACE the directory's domain is written down.
 //
 // Brendan, 2026-11-09: the directory's domain and brand is mypets.services.
-// Later the same day: it is registered on HoundStack's Vercel team, but not
-// yet attached to the directory's deployment. So:
+// Since then the domain has been attached: the directory app
+// (Brendan-S20/mypets) serves every listing at https://{brand}/{slug}, with
+// its quote form at /{slug}/quote and the search at /. It 308-redirects
+// the old /pros/... paths to those. So, from 2026-12-07 (Brendan: "Let's
+// utilize the mypets.services"):
 //   * the name appears here and nowhere else in src/ (a test counts);
-//   * no DNS record, Vercel project domain or deployment step is in the
-//     code; attaching the domain is a post-merge step done in Vercel;
-//   * canonicals keep pointing at the host that actually serves /pros until
-//     it is attached. On that day, set DIRECTORY_ORIGIN in the server's
-//     environment to the domain's https origin and every canonical follows;
-//     nothing else in the code has to change.
+//   * every link to a business's public listing is built by
+//     directoryListingUrl(), never by hand. Settings > Directory's "View
+//     profile" used to open the app's own relative /pros/{slug};
+//   * the canonical and og:url of the app's /pros pages name the same page
+//     on the directory's domain, at the directory's own path
+//     (directorySitePath), not at a /pros path the domain only redirects.
+//     DIRECTORY_ORIGIN in the server's environment still overrides it.
+// No DNS record, Vercel project domain or deployment step is in this code.
 
 import { appOrigin } from "@/lib/app-origin";
 
 /** The directory's brand, as a visitor reads it in the page header and the
- *  tab title. A name, not a link, until the domain serves these pages. */
+ *  tab title. */
 export const DIRECTORY_BRAND = "mypets.services";
+
+/** The directory's own site: where a listing lives for the public. */
+export const DIRECTORY_SITE_ORIGIN = `https://${DIRECTORY_BRAND}`;
+
+/** The slug pattern a listing address may have (Settings > Directory saves
+ *  3 to 60 of these; mypets accepts up to 80). */
+const LISTING_SLUG = /^[a-z0-9-]{1,80}$/;
+
+/**
+ * The public address of one business's listing, https://{brand}/{slug}.
+ * Null for a missing or malformed slug, so a caller shows no link rather
+ * than one to the search page: an empty slug used to make "View profile"
+ * open /pros/, which redirects to the directory's search.
+ */
+export function directoryListingUrl(slug: string | null | undefined): string | null {
+  const s = (slug ?? "").trim();
+  return LISTING_SLUG.test(s) ? `${DIRECTORY_SITE_ORIGIN}/${s}` : null;
+}
+
+/**
+ * The directory site's path for one of the app's /pros paths:
+ * /pros -> /, /pros/compare -> /compare, /pros/{slug} -> /{slug},
+ * /pros/{slug}/quote -> /{slug}/quote. Anything else is returned unchanged.
+ */
+export function directorySitePath(appPath: string): string {
+  if (appPath === "/pros" || appPath === "/pros/") return "/";
+  return appPath.startsWith("/pros/") ? appPath.slice("/pros".length) : appPath;
+}
 
 /**
  * The origin directory pages call their own (canonical, og:url).
  *
  * `DIRECTORY_ORIGIN` when the server's environment sets it to an https URL;
- * otherwise the app's own origin, which is where the pages are actually
- * served today. Never defaults to the brand domain: a canonical pointing at a
- * host that does not serve the page tells a search engine it lives somewhere
- * it does not.
+ * otherwise the directory's own site, which serves every listing.
  */
 export function directoryOrigin(): string {
   const env = typeof process !== "undefined" ? process.env : undefined;
@@ -33,7 +63,13 @@ export function directoryOrigin(): string {
   if (configured && /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(configured)) {
     return configured.replace(/\/+$/, "");
   }
-  return appOrigin();
+  return DIRECTORY_SITE_ORIGIN;
+}
+
+/** The canonical URL for one of the app's /pros paths: on the directory's
+ *  site at its own path, or unchanged when the origin is the app itself. */
+export function directoryCanonicalUrl(appPath: string, origin = directoryOrigin()): string {
+  return `${origin}${origin === appOrigin() ? appPath : directorySitePath(appPath)}`;
 }
 
 /**
