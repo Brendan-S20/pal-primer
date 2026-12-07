@@ -100,8 +100,9 @@ export function DirectoryPhotosSettings({ disabled }: { disabled: boolean }) {
         <div className="min-w-0">
           <h3 className="font-medium">Photos</h3>
           <p className="text-xs text-muted-foreground">
-            Up to {DIRECTORY_PHOTOS_MAX} of your own photos. HoundStack checks each one before it
-            shows on your listing. Describe each photo for people who cannot see it.
+            Photos of your work that pet owners see on your listing. HoundStack checks each one
+            before it shows, because the listing is public. Up to {DIRECTORY_PHOTOS_MAX}; describe
+            each photo for people who cannot see it.
           </p>
         </div>
         {q.data?.canEdit ? (

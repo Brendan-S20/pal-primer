@@ -13,7 +13,7 @@
  * personal one.
  */
 import { Link } from "@tanstack/react-router";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, SlidersHorizontal, User as UserIcon } from "lucide-react";
 import type { ReactElement } from "react";
 
 import {
@@ -80,6 +80,13 @@ export function AccountMenu({
           <Link to="/profile" className="cursor-pointer">
             <UserIcon className="mr-2 h-4 w-4 shrink-0" />
             Your account
+          </Link>
+        </DropdownMenuItem>
+        {/* PROTOTYPE: Preferences moved out of Settings. This device only. */}
+        <DropdownMenuItem asChild>
+          <Link to="/settings/preferences" className="cursor-pointer">
+            <SlidersHorizontal className="mr-2 h-4 w-4 shrink-0" />
+            My preferences
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

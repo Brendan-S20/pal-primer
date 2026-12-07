@@ -405,16 +405,28 @@ function DirectorySettings() {
               placeholder="Who you are, how long you've been doing this, what makes you different. No phone numbers or addresses: quotes come through the form."
             />
           </div>
-          <label className="flex min-h-11 items-center gap-3 md:col-span-2">
-            <Checkbox
-              checked={showLogo}
-              onCheckedChange={(v) => setShowLogo(v === true)}
-              disabled={!data.hasLogo || !canEdit}
-            />
-            <span className="min-w-0 text-sm">
-              Show my logo{data.hasLogo ? "" : " (add one in Client portal settings first)"}
-            </span>
-          </label>
+          <div className="md:col-span-2">
+            <h3 className="text-sm font-semibold">Logo</h3>
+            <label className="flex min-h-11 items-center gap-3">
+              <Checkbox
+                checked={showLogo}
+                onCheckedChange={(v) => setShowLogo(v === true)}
+                disabled={!data.hasLogo || !canEdit}
+                aria-describedby="dir-logo-source"
+              />
+              <span className="min-w-0 text-sm">Show my logo</span>
+            </label>
+            {/* The listing has no logo of its own: it shows the one set in
+                Client portal → Branding. Say so, and link there, whether or
+                not one is set yet. Placeholder wording until Marlowe's. */}
+            <p id="dir-logo-source" className="text-xs text-muted-foreground">
+              {data.hasLogo ? "Uses your logo from " : "No logo yet. Add one in "}
+              <Link to="/settings/branding" className="underline underline-offset-2">
+                Settings → Branding
+              </Link>
+              {data.hasLogo ? ". Change it there." : ", then come back to show it here."}
+            </p>
+          </div>
         </div>
 
         <TaglineAndHighlights

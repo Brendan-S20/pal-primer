@@ -75,8 +75,8 @@ function PreferencesPage() {
       {/* See the note in settings.deep-clean: this page also opened straight
           into a card while the other eighteen led with a heading. */}
       <div>
-        <h2 className="text-lg font-semibold">{t("preferences.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("preferences.subtitleDevice")}</p>
+        <h2 className="text-lg font-semibold">My preferences</h2>
+        <p className="text-sm text-muted-foreground">This phone or computer only. Nothing here changes anything for anyone else.</p>
       </div>
       <Card>
         <CardHeader>

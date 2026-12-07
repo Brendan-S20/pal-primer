@@ -21,57 +21,44 @@ export const Route = createFileRoute("/_authenticated/settings")({
 type Tab = { label: string; to: string; techVisible?: boolean; petWasteOnly?: boolean };
 type TabGroup = { title: string; tabs: Tab[] };
 
-// Grouped to match the main app sidebar's high-level buckets.
+// PROTOTYPE (proto/settings-map, do not merge): the grouping from Helm's
+// settings map, revised after Marlowe's review (Dec 7 2026). Nav only: every
+// old URL still opens its page. Preferences leaves Settings for the account
+// menu ("My preferences"); a technician still reaches it there.
 const TAB_GROUPS: TabGroup[] = [
   {
-    title: "Business setup",
+    title: "Your business",
     tabs: [
-      // Preferences is THIS DEVICE (language, light or dark, haptics, the
-      // phone menu) and is the one section a technician sees. Business
-      // defaults is what the whole business uses and was on the same page
-      // until 2026-10-02, which is why an owner could not tell the two kinds
-      // of switch apart.
-      { label: "Preferences", to: "/settings/preferences", techVisible: true },
+      { label: "Branding", to: "/settings/branding" },
       { label: "Business defaults", to: "/settings/business" },
+    ],
+  },
+  {
+    title: "Schedule",
+    tabs: [
       { label: "Scheduling", to: "/settings/scheduling" },
-      // A zone's own price overrides the standard price inside that zone
-      // (#860). Inside the Settings layout since #864: it was /zones, and
-      // opening it from here took the owner out of Settings.
-      { label: "Zones & pricing", to: "/settings/zones" },
-      // What the business sells: a walk, a sit, a groom, pet waste removal
-      // (docs/other-trades-service-catalog.md, phase 1). Beside zones,
-      // because both answer "what do I charge".
-      { label: "Services", to: "/settings/services" },
-      { label: "Skip rules", to: "/settings/skip-rules" },
       { label: "Blackouts", to: "/settings/blackouts" },
-      { label: "Add-ons", to: "/settings/addons" },
+      { label: "Skip rules", to: "/settings/skip-rules" },
+    ],
+  },
+  {
+    title: "Services & prices",
+    tabs: [
+      // Add-ons would become a section of Services (/settings/addons redirects).
+      { label: "Services", to: "/settings/services" },
+      { label: "Zones & pricing", to: "/settings/zones" },
+      // The seasonal deep-clean campaign would move in from Automation.
       { label: "Deep clean", to: "/settings/deep-clean", petWasteOnly: true },
     ],
   },
   {
-    title: "Client-facing",
+    title: "For your clients",
     tabs: [
-      // The portal is the first thing a customer meets, so it sits at the top
-      // of the group that is about them. It was under Preferences until
-      // 2026-08-28, which is where a reader looking for a brand colour would
-      // never have thought to go.
       { label: "Client portal", to: "/settings/client-portal" },
-      // ONE entry since 2026-10-08. "Lead form" and "Online signup" were two
-      // settings pages for two public forms that asked a stranger the same
-      // questions; the forms are one now (/signup/{slug}, which prices the
-      // yard and lets the visitor start service or ask for a quote) and so
-      // are their settings. /settings/lead-form forwards here.
       { label: "Signup & quote form", to: "/settings/online-signup" },
-      { label: "Promotions", to: "/settings/promotions" },
-      // Moved from Communications (launch pass, 2026-10). The page is
-      // "Reviews & referrals": the Google review link customers are sent to
-      // and the reward a customer earns for referring a neighbour, both
-      // things the customer sees, so they sit beside Promotions. The label
-      // now matches the page's own heading.
-      { label: "Reviews & referrals", to: "/settings/reviews" },
-      // HoundStack's own directory (#630): the owner's opt-in profile, off
-      // by default. Client-facing because what it shows, a pet owner reads.
       { label: "Directory listing", to: "/settings/directory" },
+      { label: "Promotions", to: "/settings/promotions" },
+      { label: "Reviews & referrals", to: "/settings/reviews" },
     ],
   },
   {
@@ -84,59 +71,30 @@ const TAB_GROUPS: TabGroup[] = [
     ],
   },
   {
-    title: "Financial",
-    tabs: [
-      { label: "Invoicing", to: "/settings/invoicing" },
-      { label: "Accounting", to: "/settings/accounting" },
-    ],
+    title: "Money",
+    // Overdue reminders and failed-payment steps would move in from Automation.
+    tabs: [{ label: "Invoicing", to: "/settings/invoicing" }],
   },
   {
-    // Outbound webhooks, so a business can send its events to Zapier, Make,
-    // n8n or its own systems. Its own group rather than under Financial:
-    // most of what people connect is not money (new clients to a mailing
-    // list, completed visits to a review tool).
-    //
-    // Labelled by the thing an owner has heard of. Nobody running two trucks
-    // goes looking for "Webhooks"; they go looking for how to hook this up to
-    // Zapier, and the page's own first sentence names Zapier, Make and n8n.
-    title: "Integrations",
-    tabs: [{ label: "Zapier & webhooks", to: "/settings/webhooks" }],
+    title: "Connections",
+    tabs: [
+      { label: "QuickBooks", to: "/settings/accounting" },
+      { label: "Zapier & webhooks", to: "/settings/webhooks" },
+    ],
   },
   {
     title: "Team",
     tabs: [
       { label: "Users & roles", to: "/settings/users" },
-      // What each role may do (#863). Owner only (ROUTE_ROLES), so the rail
-      // hides it from everyone else through the same canAccess filter.
       { label: "Roles & permissions", to: "/settings/roles" },
     ],
   },
   {
-    // ── THE BUSINESS'S OWN ACCOUNT WITH HOUNDSTACK ──────────────────────────
-    //
-    // Until the launch pass (2026-10) these four were scattered. "Billing" sat
-    // under Financial beside Invoicing: two words for money, where one is what
-    // you charge your customers and the other is what HoundStack charges you.
-    // "Refer a business" and "Franchise" sat under Customer-facing, although
-    // no customer ever sees either. All four are about this business's
-    // relationship with HoundStack, so they are one group.
-    //
-    // "Plan & billing" is also what onboarding and the plan picker already
-    // told people to look for, in a rail that said "Billing". "AI usage"
-    // because that is what the page shows (the monthly allowance, the ceiling,
-    // what has been spent); there are no tools on it to configure.
-    //
-    // tests/a-signpost-names-a-real-setting.test.ts holds every
-    // "Settings → X" in the product's copy to a label in this list.
     title: "Your HoundStack account",
     tabs: [
       { label: "Plan & billing", to: "/settings/billing" },
       { label: "AI usage", to: "/settings/ai" },
-      { label: "Refer a business", to: "/settings/referrals" },
-      // BUILD-6: the child side of a franchise. Reachable by any plan on
-      // purpose — a franchisee is a location someone else recruited, and
-      // gating this behind Enterprise would make joining impossible for the
-      // orgs that actually need to join.
+      { label: "Refer HoundStack", to: "/settings/referrals" },
       { label: "Franchise", to: "/settings/franchise" },
     ],
   },
