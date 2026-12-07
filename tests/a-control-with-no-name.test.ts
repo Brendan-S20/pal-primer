@@ -106,7 +106,6 @@ const STILL_UNNAMED: Record<string, number> = {
   "src/components/ProvisionLocation.tsx": 1,
   "src/lib/portal-ui.tsx": 5,
   "src/routes/_authenticated/inventory.tsx": 4,
-  "src/routes/_authenticated/settings.deep-clean.tsx": 1,
   "src/routes/_authenticated/settings.promotions.tsx": 2,
   "src/routes/_authenticated/settings.reviews.tsx": 1,
   "src/routes/platform.addons.tsx": 1,
