@@ -163,14 +163,26 @@ async function stubDirectory(context: BrowserContext): Promise<Report> {
 }
 
 const PAGES = [
-  { key: "search", path: "/pros?line=pet_waste&zip=48201", marker: LONG_NAME },
+  // `site` is the same page's path on the directory's own site (#1233).
+  { key: "search", path: "/pros?line=pet_waste&zip=48201", site: "/", marker: LONG_NAME },
   {
     key: "compare",
     path: "/pros/compare?slugs=wagging-tails,doo-be-gone,motor-city-scoop&line=pet_waste",
+    site: "/compare",
     marker: "Motor City Scoop",
   },
-  { key: "profile", path: "/pros/wagging-tails", marker: "4.7 out of 5 from 3 reviews" },
-  { key: "quote", path: "/pros/wagging-tails/quote?line=pet_waste", marker: "Send quote request" },
+  {
+    key: "profile",
+    path: "/pros/wagging-tails",
+    site: "/wagging-tails",
+    marker: "4.7 out of 5 from 3 reviews",
+  },
+  {
+    key: "quote",
+    path: "/pros/wagging-tails/quote?line=pet_waste",
+    site: "/wagging-tails/quote",
+    marker: "Send quote request",
+  },
 ] as const;
 
 async function openAndSettle(page: Page, path: string, marker: string) {
@@ -212,13 +224,18 @@ for (const { w, h, label } of WIDTHS) {
         expect(await findSilentlyClippedText(page), `${pg.path} at ${w}px`).toEqual([]);
         if (w < 768) expect(await findControlsUnder44px(page), `${pg.path} at ${w}px`).toEqual([]);
 
-        // Its own robots tag and a self-canonical, whatever the root says.
+        // Its own robots tag and a canonical naming this same page with no
+        // query, whatever the root says. Since #1233 that is the page's path on
+        // the directory's site (directoryCanonicalUrl); the app's own /pros path
+        // only when DIRECTORY_ORIGIN is the app itself.
         const robots = await page
           .locator('meta[name="robots"]')
           .evaluateAll((els) => els.map((e) => e.getAttribute("content")));
         expect(robots.every((c) => /noindex/.test(c ?? ""))).toBe(true);
         const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
-        expect(canonical).toMatch(new RegExp(`/pros(/|$|/compare$)`));
+        const canon = new URL(canonical ?? "", "http://no-canonical.invalid");
+        expect(canon.search, `${pg.path} canonical carries a query`).toBe("");
+        expect([pg.site, new URL(pg.path, "http://x").pathname]).toContain(canon.pathname);
 
         if (SHOTS) {
           mkdirSync(SHOTS, { recursive: true });
