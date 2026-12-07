@@ -38,6 +38,13 @@ export function sendWithVerifyNotice(
     );
 }
 
+/** The "Get paid" step's line, on setup step 6 and the dashboard's Get started
+ *  card (#1228). Only an unverified owner is told to verify first. */
+export function payoutsStepDescription(emailVerified: boolean): string {
+  const verifyFirst = emailVerified ? "" : "Verify your email first. ";
+  return `Connect Stripe so clients can pay by card and the money lands in your bank. ${verifyFirst}You can do this later.`;
+}
+
 /** Whether the owner's address counts as verified (#1173). Two links confirm
  *  it: the app's own verify link sets organizations.email_verified_at, and the
  *  "Set your password" link Auth sends at signup sets the user's

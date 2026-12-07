@@ -9,7 +9,11 @@ import {
 } from "@/lib/service-lines";
 import { walksPricedForSetup } from "@/lib/setup-walk-prices";
 import { groomSetupDone, staysSavedForSetup } from "@/lib/setup-line-prices";
-import { isEmailVerified, readAuthConfirmedAt } from "@/lib/verify-email-copy";
+import {
+  isEmailVerified,
+  payoutsStepDescription,
+  readAuthConfirmedAt,
+} from "@/lib/verify-email-copy";
 
 export type OnboardingStepId =
   "business" | "zones" | "clients" | "staff" | "dump_site" | "payouts" | "texting";
@@ -406,8 +410,8 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
       // payouts. Done now means what the step says: Stripe will pay out.
       id: "payouts",
       label: "Get paid",
-      description:
-        "Connect Stripe so clients can pay by card and the money lands in your bank. Verify your email first. You can do this later.",
+      // Reworded below once Auth has answered whether to ask for a verify.
+      description: payoutsStepDescription(true),
       done: Boolean(o.stripe_connect_charges_enabled),
       to: "/payments",
       cta: "Set up payouts",
@@ -664,7 +668,8 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
     });
   }
 
-  const authConfirmedAt = await authUserFacts;
+  const emailVerified = isEmailVerified(o.email_verified_at, await authUserFacts);
+  steps.find((step) => step.id === "payouts")!.description = payoutsStepDescription(emailVerified);
   const texting = await textingFacts;
   const textingStep = steps.find((step) => step.id === "texting")!;
   textingStep.done = texting?.state === "under_review" || texting?.state === "active";
@@ -678,7 +683,7 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
     completed,
     total: offered.length,
     dismissed,
-    emailVerified: isEmailVerified(o.email_verified_at, authConfirmedAt),
+    emailVerified,
   };
 });
 
