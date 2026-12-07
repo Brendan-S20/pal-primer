@@ -1,7 +1,8 @@
-// A business's logo file: where it goes and what it may be. The bucket is
-// created by supabase/migrations/20261207100000_a-business-uploads-its-logo.sql
-// and the address is kept in organizations.logo_url, the column the portal,
-// signup form, emails and directory already read.
+// A business's logo file: where it goes and what it may be. The bucket comes
+// from its own migration, which may not have run; until it has, the Branding
+// page takes a web address only. Either way the address is kept in
+// organizations.logo_url, the column the portal, signup form, emails and
+// directory already read.
 
 export const ORG_LOGO_BUCKET = "org-logos";
 /** What the picker takes. SVG is left out: it can carry script. */
