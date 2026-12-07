@@ -55,6 +55,10 @@ vi.mock("@/lib/org.functions", () => ({
   setPortalSlug: vi.fn(),
   suggestPortalSlug: vi.fn(),
 }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/lib/branding.functions", () => ({
+  getLogoUpload: vi.fn(async () => ({ available: false, orgId: "org" })),
+}));
 vi.mock("@/lib/stations.functions", () => ({
   listFacilities: vi.fn(async () => ({ facilities: [] })),
 }));
@@ -87,7 +91,8 @@ vi.mock("@/components/AddressAutocomplete", () => ({
 }));
 
 import { BusinessDetailsCard } from "@/components/settings/BusinessDetailsCards";
-import { BrandingCard } from "@/components/settings/ClientPortalCards";
+import { BrandingCard } from "@/components/settings/BrandingCard";
+import { PortalSelfServeCard } from "@/components/settings/ClientPortalCards";
 
 /** A response the test releases by hand. */
 function held<T>() {
@@ -186,21 +191,21 @@ describe("Settings → Business details waits for the saved name (#945)", () => 
   });
 });
 
-describe("Settings → Client portal waits for the saved row before Save can send it (#945)", () => {
+describe("Settings → Branding waits for the saved row before Save can send it (#945)", () => {
   it("draws no field and no Save until the row is here, then the saved values", async () => {
     const res = held<typeof SAVED>();
     getOrgBranding.mockReturnValue(res.promise);
     await mount(createElement(BrandingCard));
 
-    expect(field("portal-org-name")).toBeNull();
+    expect(field("branding-name")).toBeNull();
     expect(editable()).toEqual([]);
-    const save = button(/Save portal settings/);
+    const save = button(/Save branding/);
     expect(save === undefined || save.disabled).toBe(true);
 
     res.resolve(SAVED);
     await settle();
-    expect(field("portal-org-name")?.value).toBe(SAVED.name);
-    expect(button(/Save portal settings/)?.disabled).toBe(false);
+    expect(field("branding-name")?.value).toBe(SAVED.name);
+    expect(button(/Save branding/)?.disabled).toBe(false);
     expect(updateOrgBranding).not.toHaveBeenCalled();
   });
 
@@ -209,7 +214,37 @@ describe("Settings → Client portal waits for the saved row before Save can sen
     await mount(createElement(BrandingCard));
     await settle();
 
-    expect(field("portal-org-name")).toBeNull();
+    expect(field("branding-name")).toBeNull();
+    expect(button(/Save branding/)).toBeUndefined();
+    expect(button(/Try again/)).toBeDefined();
+    expect(updateOrgBranding).not.toHaveBeenCalled();
+  });
+});
+
+describe("Settings → Client portal waits for the saved row before Save can send it (#945)", () => {
+  it("draws no field and no Save until the row is here, then the saved values", async () => {
+    const res = held<typeof SAVED>();
+    getOrgBranding.mockReturnValue(res.promise);
+    await mount(createElement(PortalSelfServeCard));
+
+    expect(field("portal-address")).toBeNull();
+    expect(editable()).toEqual([]);
+    const save = button(/Save portal settings/);
+    expect(save === undefined || save.disabled).toBe(true);
+
+    res.resolve(SAVED);
+    await settle();
+    expect(field("portal-address")?.value).toBe(SAVED.contact_address);
+    expect(button(/Save portal settings/)?.disabled).toBe(false);
+    expect(updateOrgBranding).not.toHaveBeenCalled();
+  });
+
+  it("a failed read offers Try again and never a Save of the defaults", async () => {
+    getOrgBranding.mockRejectedValueOnce(new Error("network"));
+    await mount(createElement(PortalSelfServeCard));
+    await settle();
+
+    expect(field("portal-address")).toBeNull();
     expect(button(/Save portal settings/)).toBeUndefined();
     expect(button(/Try again/)).toBeDefined();
     expect(updateOrgBranding).not.toHaveBeenCalled();

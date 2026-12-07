@@ -97,6 +97,7 @@
                 <data android:pathPrefix="/settings/ai" />
                 <data android:pathPrefix="/settings/automation" />
                 <data android:pathPrefix="/settings/blackouts" />
+                <data android:pathPrefix="/settings/branding" />
                 <data android:pathPrefix="/settings/business" />
                 <data android:pathPrefix="/settings/client-portal" />
                 <data android:pathPrefix="/settings/deep-clean" />

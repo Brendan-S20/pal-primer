@@ -99,6 +99,7 @@ export const APP_LINK_PATH_PREFIXES: readonly string[] = [
   "/settings/ai",
   "/settings/automation",
   "/settings/blackouts",
+  "/settings/branding",
   "/settings/business",
   "/settings/client-portal",
   "/settings/deep-clean",

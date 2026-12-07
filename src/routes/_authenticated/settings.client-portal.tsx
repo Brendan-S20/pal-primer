@@ -8,10 +8,10 @@
 // These two are the clearest case of the owner's own rule, stated about
 // Profile and applying in both directions: a preference belongs under
 // Preferences, and a thing that is not one does not. A sign-in address a
-// CUSTOMER types and a brand colour a CUSTOMER sees belong with the rest of
-// the customer-facing settings.
+// CUSTOMER types belongs with the rest of the customer-facing settings. The
+// logo and colors have since moved on to Settings → Branding.
 import { createFileRoute } from "@tanstack/react-router";
-import { BrandingCard, PortalAddressCard } from "@/components/settings/ClientPortalCards";
+import { PortalAddressCard, PortalSelfServeCard } from "@/components/settings/ClientPortalCards";
 import { PortalBookingCard } from "@/components/settings/PortalBookingCard";
 import { PortalChangePolicyCard } from "@/components/settings/PortalChangePolicyCard";
 import { titleHead } from "@/lib/page-title";
@@ -32,7 +32,7 @@ function ClientPortalSettings() {
   return (
     <div className="space-y-6">
       <PortalAddressCard />
-      <BrandingCard />
+      <PortalSelfServeCard />
       <PortalChangePolicyCard />
       <PortalBookingCard />
     </div>

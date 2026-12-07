@@ -106,7 +106,7 @@ describe("contact details under the headline (#526)", () => {
   it("is listed in Settings with where to edit it", () => {
     const page = read("src/routes/_authenticated/settings.online-signup.tsx");
     expect(page).toContain("What the page says about you");
-    expect(page).toMatch(/to="\/settings\/client-portal"/);
+    expect(page).toMatch(/to="\/settings\/branding"/);
     expect(page).toMatch(/to="\/settings\/zones"/);
   });
 });

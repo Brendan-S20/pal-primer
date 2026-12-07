@@ -404,7 +404,7 @@ function WhatThePageShows({
       </dl>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <Link
-          to="/settings/client-portal"
+          to="/settings/branding"
           className="inline-flex items-center text-primary underline touch:min-h-11"
         >
           Edit phone and email
@@ -568,7 +568,8 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Leave these empty to use the logo and color from Settings → Client portal.
+        Uses the logo and color from Settings → Branding when these are empty. Anything you type
+        here changes this form only.
       </p>
 
       <div>

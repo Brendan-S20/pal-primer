@@ -8,7 +8,7 @@ const spots: [string, string, string][] = [
   ["src/routes/get-started.tsx", 'placeholder="Riverside Pet Care"', "Acme Pet Waste Removal"],
   ["src/routes/no-workspace.tsx", 'placeholder="Riverside Pet Care"', "Acme Pet Waste Removal"],
   [
-    "src/components/settings/ClientPortalCards.tsx",
+    "src/components/settings/BrandingCard.tsx",
     'placeholder="Riverside Pet Care"',
     "Acme Pet Waste Removal",
   ],

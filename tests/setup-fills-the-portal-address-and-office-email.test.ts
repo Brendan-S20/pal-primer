@@ -101,7 +101,8 @@ describe("setup step 1", () => {
     expect(setup).toMatch(/contactEmail:/);
     const cards = read("src/components/settings/ClientPortalCards.tsx");
     expect(cards).toMatch(/setPortalSlug/);
-    expect(cards).toMatch(/contactEmail:/);
+    // The office email is set on Settings → Branding.
+    expect(read("src/components/settings/BrandingCard.tsx")).toMatch(/contactEmail:/);
   });
 });
 
@@ -113,6 +114,7 @@ describe("Settings > Client portal, for a business set up before this", () => {
   });
 
   it("offers the owner's own email in one tap where the office email is empty", () => {
+    const cards = read("src/components/settings/BrandingCard.tsx");
     expect(cards).toMatch(/authEmail/);
     expect(cards).toMatch(/data-use-sign-in-email/);
   });

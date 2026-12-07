@@ -101,31 +101,20 @@ test("client portal: the reschedule cutoff saves, survives a refresh, and geocod
   await signIn(page);
   await page.goto("/settings/client-portal");
 
-  // The branding card renders its defaults BEFORE its query answers and only
-  // effect-syncs afterwards — a premature edit gets stomped. The business
-  // name is "" until hydration, so a non-empty value is the hydration signal.
-  await expect
-    .poll(async () => (await page.getByPlaceholder("Riverside Pet Care").inputValue()).length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0);
-
+  // The card draws its fields only once the saved row is in them (#945), so a
+  // visible cutoff is the hydration signal.
   const cutoff = page.locator('input[type="number"][max="168"]');
+  await expect(cutoff).toBeVisible({ timeout: 30_000 });
   await cutoff.fill(String(next));
   await page.getByRole("button", { name: "Save portal settings" }).click();
-  await expect(page.getByText("Business details saved")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Portal settings saved")).toBeVisible({ timeout: 20_000 });
 
   await expect
     .poll(async () => (await orgRow(orgId)).portal_reschedule_cutoff_hours, { timeout: 20_000 })
     .toBe(next);
 
   await page.reload();
-  await expect
-    .poll(async () => (await page.getByPlaceholder("Riverside Pet Care").inputValue()).length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0);
-  await expect(cutoff).toHaveValue(String(next));
+  await expect(cutoff).toHaveValue(String(next), { timeout: 30_000 });
 
   // And the address really did stay empty — the save wrote no geocode.
   expect((await orgRow(orgId)).contact_address ?? null).toBeNull();

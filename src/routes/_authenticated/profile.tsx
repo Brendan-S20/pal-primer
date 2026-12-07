@@ -279,7 +279,7 @@ function ProfilePage() {
                   see is the business's office phone, a different field, and
                   a blank here next to a filled portal read as lost data. */}
               <p id="pf-phone-hint" className="text-xs text-muted-foreground">
-                Your own number. Clients see the office phone in Settings → Client portal.
+                Your own number. Clients see the office phone in Settings → Branding.
               </p>
             </div>
           </div>
