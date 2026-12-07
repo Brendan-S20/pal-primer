@@ -184,17 +184,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Add-on services (and billing them from the field)",
     section: "Business setup",
     body: [
-      "Add-ons are extra billable services on top of the regular cleanup: haul-away, deodorizer, deck scrub. Define them with a price in [Add-ons](/settings/addons).",
+      "Add-ons are extra billable services on top of the regular cleanup: haul-away, deodorizer, deck scrub. Define them with a price under Add-on services, in [Services](/settings/services).",
       "Techs can bill an add-on mid-visit from [My Day](article:my-day): the charge is capped per-visit (Settings -> Preferences), the office sees every field charge for review, and prepaid clients are debited from credit while postpaid clients see it on the next invoice.",
       "If the Bill button in the field says there's nothing to bill, the add-on catalog is empty. Add services first.",
     ],
     steps: [
-      "Open [Settings -> Add-ons](/settings/addons) and create each service with a name and price.",
+      "Open [Settings -> Services](/settings/services) and, under Add-on services, create each one with a name and price.",
       "Set the per-visit field-charge cap in Settings -> Preferences if the default doesn't fit.",
       "On a visit in [My Day](/my-day), a tech taps the add-on panel, picks the service and quantity, and confirms the charge.",
       "Review field charges from the office; they land on the client's next invoice (or debit prepaid credit immediately).",
     ],
-    appLink: { to: "/settings/addons", label: "Open Add-ons" },
+    appLink: { to: "/settings/services", label: "Open Services" },
     related: ["my-day", "generate-invoices", "platform-addons"],
   },
   {

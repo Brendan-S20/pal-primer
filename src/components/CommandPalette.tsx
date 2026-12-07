@@ -72,7 +72,7 @@ const NAV: NavEntry[] = [
   { label: "Emails", to: "/settings/emails", group: "Settings" },
   { label: "Business defaults", to: "/settings/business", group: "Settings" },
   { label: "Reviews & referrals", to: "/settings/reviews", group: "Settings" },
-  { label: "Add-ons", to: "/settings/addons", group: "Settings" },
+  { label: "Add-ons", to: "/settings/services", group: "Settings" },
   { label: "Services", to: "/settings/services", group: "Settings" },
   { label: "QuickBooks", to: "/settings/accounting", group: "Settings" },
   { label: "Zapier & webhooks", to: "/settings/webhooks", group: "Settings" },

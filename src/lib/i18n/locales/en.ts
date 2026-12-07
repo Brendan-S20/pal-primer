@@ -30,7 +30,8 @@ const en = {
   petSafety: {
     open: "Safety log",
     title: "Safety log",
-    description: "Safety notes and incidents for this pet, with when, who reported it and any photo. Entries cannot be edited or deleted; add a new one to correct a mistake.",
+    description:
+      "Safety notes and incidents for this pet, with when, who reported it and any photo. Entries cannot be edited or deleted; add a new one to correct a mistake.",
     entryType: "Entry type",
     type: {
       incident: "Incident",
@@ -553,7 +554,8 @@ const en = {
     noteForClient: "Note for the client",
     noteForClientPlaceholder: "Happy walk, sniffed every tree",
     emptyReportTitle: "End the walk with no report?",
-    emptyReportBody: "Pee, poo and the note for the client are all empty. The client gets nothing about this walk.",
+    emptyReportBody:
+      "Pee, poo and the note for the client are all empty. The client gets nothing about this walk.",
     endAnyway: "End anyway",
     addReport: "Fill in report",
     /** Property drawer, when property_access_codes did not return the row. */
@@ -641,7 +643,8 @@ const en = {
     started: "Started",
     startQueued: "Queued. Starts when back online",
     vaccineStartWarn: "Started. Missing or expired vaccine: {{pets}}",
-    vaccineStartBlocked: "Not started. A required vaccine is missing or expired, and this business does not start a visit until it is updated. Ask the office.",
+    vaccineStartBlocked:
+      "Not started. A required vaccine is missing or expired, and this business does not start a visit until it is updated. Ask the office.",
     completed: "Completed",
     completedWithNotices: "Completed. Client notices: {{notices}}.",
     completedWithNoticesPending:
@@ -755,7 +758,7 @@ const en = {
   addon: {
     billed: "Add-on billed",
     noneSetUp:
-      "No add-on services are set up yet, so there's nothing to bill. Ask the office to add them under Settings → Add-ons.",
+      "No add-on services are set up yet, so there's nothing to bill. Ask the office to add them under Settings → Services.",
     offlineNoList:
       "You're offline, so the add-on price list isn't available. Note it on the visit and bill it when you have signal, or call the office.",
     heading: "Bill an add-on to this client",
@@ -992,7 +995,8 @@ const en = {
     left_other: "{{count}} left",
     allDone: "all done",
     loadFailed: "Your schedule couldn't load, and no saved copy is on this device.",
-    loadFailedOffline: "You're offline. Your schedule couldn't load, and no saved copy is on this device.",
+    loadFailedOffline:
+      "You're offline. Your schedule couldn't load, and no saved copy is on this device.",
     cachedOffline: "Offline: saved copy, {{age}}",
     cachedRefreshFailed: "Couldn't refresh: saved copy, {{age}}",
   },
@@ -1303,7 +1307,8 @@ const en = {
     save: "Save progress",
     saving: "Saving…",
     saved: "Progress saved",
-    offline: "You're offline. Progress can be recorded when you're back online. Scores you tap here stay on this screen until then.",
+    offline:
+      "You're offline. Progress can be recorded when you're back online. Scores you tap here stay on this screen until then.",
     noSkills: "No skills are set up yet. Ask the office to add them in Settings, Services.",
     history: "Earlier lessons",
     historyForDog: "Earlier lessons for <dog>{{dog}}</dog>",
@@ -1340,7 +1345,8 @@ const en = {
     bookAnyway: "Book anyway, overlapping the trainer's other lesson",
     dog: "Dog",
     chooseDog: "Choose a dog",
-    dogRequiredHint: "This household has more than one dog. Progress and homework are kept per dog.",
+    dogRequiredHint:
+      "This household has more than one dog. Progress and homework are kept per dog.",
     shareProgress: "Share lesson notes and homework with clients",
     seriesSkipClosed: "New lesson series skip holidays and closed days",
     seriesSkipClosedHint:
@@ -1361,7 +1367,8 @@ const en = {
     couldNotCheck: "Couldn't check right now. Try again in a moment.",
     stillOff: "Still turned off. Ask the owner to turn it back on.",
     startOwn: "Start my own business",
-    startOwnExplain: "This removes you from <business/>. You can't undo this yourself: to come back, they have to invite you again. You can then start a business of your own or join another with this email. Their records stay with them.",
+    startOwnExplain:
+      "This removes you from <business/>. You can't undo this yourself: to come back, they have to invite you again. You can then start a business of your own or join another with this email. Their records stay with them.",
     startOwnConfirm: "Leave and start my own",
     startOwnCancel: "Keep waiting",
     startOwnBusy: "Leaving…",

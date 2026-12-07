@@ -29,7 +29,7 @@ describe("Oct 11 audit copy and UI fixes", () => {
   });
 
   it("hides raw add-on codes and names add-on cadence for people", () => {
-    const addons = read("src/routes/_authenticated/settings.addons.tsx");
+    const addons = read("src/components/settings/AddonsCatalog.tsx");
     expect(addons).toMatch(/FREQUENCY_LABELS/);
     expect(addons).toMatch(/One-time/);
     expect(addons).not.toMatch(/\(\{s\.code\}\)/);

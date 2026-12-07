@@ -10,7 +10,7 @@
  * 44pt floor on nine pages:
  *
  *   settings/accounting        3 buttons at 36px, 1 checkbox at 20px
- *   settings/addons            2 selects at 40px
+ *   settings/addons            2 selects at 40px (now on settings/services)
  *   settings/ai-receptionist   2 checkboxes at 20px
  *   settings/deep-clean       12 month buttons at 34px
  *   settings/preferences       1 timezone select at 40px
@@ -77,6 +77,8 @@ const REDIRECTS = new Set([
   "zones",
   // Forwards to settings/users, the address people type for it (#1030).
   "settings/team",
+  // Forwards to settings/services, where the add-on catalog moved (2026-12-07).
+  "settings/addons",
 ]);
 
 /**

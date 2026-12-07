@@ -17,8 +17,8 @@
 // this app, but staff test their own links, and an owner who taps a
 // customer's pay link to check it should see what the customer sees.
 //
-// So does everything that BUYS HoundStack: /billing, /settings/billing and
-// /settings/addons. The binary hides those purchase flows by store rule (see
+// So does everything that BUYS HoundStack: /billing and /settings/billing.
+// The binary hides those purchase flows by store rule (see
 // src/lib/app-store-billing.ts), so a "your trial ends, update billing" email
 // that opened the app would land the owner on a page that says billing is
 // managed elsewhere, with no way to do the thing the email asked. The browser
@@ -93,6 +93,8 @@ export const APP_LINK_PATH_PREFIXES: readonly string[] = [
   "/zones",
   // Settings, page by page, without billing and addons.
   "/settings/accounting",
+  // Forwards to /settings/services, where the add-on catalog moved (2026-12-07).
+  "/settings/addons",
   "/settings/ai",
   "/settings/automation",
   "/settings/blackouts",
@@ -159,7 +161,6 @@ export const STAYS_IN_BROWSER: Readonly<Record<string, string>> = {
   "/settings/billing": "buys HoundStack; the app hides that purchase by store rule",
   "/settings/team":
     "alias that forwards to /settings/users; a typed or bookmarked address, never a shared link",
-  "/settings/addons": "buys HoundStack add-ons; the app hides that purchase by store rule",
 };
 
 /** Does Android open this path in the app (given a verified domain)? */
