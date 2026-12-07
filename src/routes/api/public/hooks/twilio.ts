@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { verifyTwilioInbound } from "@/lib/twilio-inbound-auth.server";
 import { classifyReply } from "@/lib/platform-replies";
+import type { ThreadState } from "@/lib/receptionist-thread.server";
 
 // Inbound SMS webhook.
 // Configure in Twilio Console for each number as the "A MESSAGE COMES IN" URL:
@@ -106,8 +107,9 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
           if (dup) return xml("<Response/>", 200);
         }
 
-        // Match client by digits(primary_phone) == digits(from)
-        const fromDigits = from.replace(/\D/g, "");
+        // Match the client by phone. Twilio sends +1XXXXXXXXXX and the office
+        // may have typed ten digits, so compare as `samePhone` does: comparing
+        // every digit left that client a stranger, and their STOP unrecorded.
         // Sanitized sender for the history filter — strip anything that isn't a
         // phone char so it can't inject PostgREST .or() filter syntax (L5).
         const safeFrom = from.replace(/[^+\d]/g, "");
@@ -116,14 +118,29 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
           .select("id, primary_phone, sms_opt_out")
           .eq("organization_id", org.id)
           .not("primary_phone", "is", null);
-        const client = (candidates ?? []).find(
-          (c) => (c.primary_phone ?? "").replace(/\D/g, "") === fromDigits,
-        );
+        const client = (candidates ?? []).find((c) => samePhone(c.primary_phone, from));
+
+        // What has already been said to this phone, when the receptionist is
+        // on for this business (receptionist-thread.server).
+        const receptionistOn = !!(RECEPTIONIST_LAUNCHED && org.ai_receptionist_enabled);
+        let thread: ThreadState | null = null;
+        if (receptionistOn && body) {
+          const { receptionistThread } = await import("@/lib/receptionist-thread.server");
+          thread = await receptionistThread(supabaseAdmin, {
+            orgId: org.id,
+            clientId: client?.id ?? null,
+            phone: from,
+          });
+        }
 
         // STOP / START / HELP keyword handling per carrier rules.
         const upper = body.toUpperCase();
         const isStop = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(upper);
-        const isStart = ["START", "YES", "UNSTOP"].includes(upper);
+        // YES also answers a question ("Book Tuesday?"). It is one when the
+        // sender is not opted out and the last thing sent to them was the
+        // receptionist's or a person's. START and UNSTOP always resubscribe.
+        const yesIsAnAnswer = upper === "YES" && !client?.sms_opt_out && !!thread?.awaitingAnswer;
+        const isStart = ["START", "YES", "UNSTOP"].includes(upper) && !yesIsAnAnswer;
         let reply: string | null = null;
         let aiHandled = false;
         let escalated = false;
@@ -220,10 +237,11 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
           senderThrottled = (count ?? 0) >= AI_REPLIES_PER_SENDER_PER_HOUR;
         }
 
-        // AI receptionist: only if enabled, not a keyword, not opted out, and
-        // not past the per-sender limit.
+        // AI receptionist: only if enabled, not a keyword, not opted out, not
+        // past the per-sender limit, and not while a person has the thread.
         if (
           !reply &&
+          !thread?.paused &&
           RECEPTIONIST_LAUNCHED &&
           org.ai_receptionist_enabled &&
           !(client?.sms_opt_out) &&
@@ -258,7 +276,11 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
             history,
           });
           if (result.reply) {
-            reply = result.reply;
+            // Said by the code, not left to the model: the first text this
+            // phone gets from the receptionist says it is automated.
+            reply = thread?.firstReply
+              ? `${brand} automated assistant: ${result.reply}`
+              : result.reply;
             aiHandled = true;
           }
           escalated = !!result.escalated;
@@ -267,7 +289,7 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
             inbound_message_id: inboundMsg?.id ?? null,
             from_number: from,
             user_text: body,
-            reply_text: result.reply,
+            reply_text: aiHandled ? reply : result.reply,
             tool_calls: result.toolCalls as any,
             model: result.model,
             latency_ms: result.latencyMs,
