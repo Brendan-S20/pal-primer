@@ -1,8 +1,9 @@
 // A locked account reaches the plan picker and nothing else (spec NP-12).
 //
 //   Day 14 with no plan    locked until a plan is chosen; data kept 30 days.
-//   A cancelled plan,      locked the same way, but may export its data for
-//   once it has ended      30 days.
+//   A cancelled plan,      locked the same way.
+//   once it has ended
+//   Data export            either kind of lock, for 30 days (#1220).
 //   Choosing a plan        unlocks at once.
 //   Deletion               30 days after the lock (or after the deploy, for
 //                          accounts already locked), by a job that SHIPS OFF.
@@ -50,7 +51,7 @@ describe("who is locked", () => {
       locked: true,
       reason: "trial_ended",
       since: "2026-10-01T00:00:00Z",
-      exportUntil: null,
+      exportUntil: "2026-10-31T00:00:00.000Z",
     });
   });
 
@@ -92,8 +93,11 @@ describe("who is locked", () => {
     expect(exportAllowed(lock, new Date("2026-11-10T00:00:00Z"))).toBe(false);
   });
 
-  it("does not let a trial lock export", () => {
-    expect(exportAllowed(accountLockFor(base, NOW), NOW)).toBe(false);
+  it("lets a trial lock export for 30 days after the trial ended, and not after (#1220)", () => {
+    const lock = accountLockFor(base, NOW);
+    expect(exportAllowed(lock, NOW)).toBe(true);
+    expect(exportAllowed(lock, new Date("2026-10-31T00:00:00Z"))).toBe(true);
+    expect(exportAllowed(lock, new Date("2026-10-31T00:00:01Z"))).toBe(false);
     expect(exportAllowed({ locked: false }, NOW)).toBe(true);
   });
 

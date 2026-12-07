@@ -3,9 +3,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Export your data (NP-12): one file with the business's records, for an owner.
 //
-// Open on any plan, and for 30 days after a cancelled plan ends. NOT during a
-// trial lock: a trial that ended without a plan reaches the plan picker and
-// checkout only (owner, Oct 9).
+// Open on any plan, and for 30 days after a cancelled plan ends or a trial
+// ends without a plan. The owner decided on Oct 9, 2026 that a trial lock
+// could not export; Brendan reversed that on Dec 7, 2026 (#1220).
 //
 // Read through the service role and filtered to the caller's organization on
 // every table, so what is in the file is decided here and not by whichever
@@ -45,11 +45,7 @@ export const exportAccountData = createServerFn({ method: "POST" })
     ]);
     const lock = await lockForOrg(orgId);
     if (!exportAllowed(lock)) {
-      throw new Error(
-        lock.locked && lock.reason === "plan_ended"
-          ? "The 30 days to export this account's data have passed."
-          : "Your account is locked. Choose a plan to unlock it.",
-      );
+      throw new Error("The 30 days to export this account's data have passed.");
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
