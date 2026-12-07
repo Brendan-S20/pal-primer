@@ -302,7 +302,7 @@ function NewInvoiceDialog() {
                 <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                   <Input
                     aria-label={`Line ${i + 1} description`}
-                    placeholder="Description (e.g. Extra yard)"
+                    placeholder="Description (e.g. Extra dog)"
                     className="min-w-0 basis-full sm:basis-auto sm:flex-1"
                     value={item.description}
                     onChange={(e) => set({ description: e.target.value })}

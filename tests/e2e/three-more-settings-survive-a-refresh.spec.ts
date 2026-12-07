@@ -105,7 +105,7 @@ test("client portal: the reschedule cutoff saves, survives a refresh, and geocod
   // effect-syncs afterwards — a premature edit gets stomped. The business
   // name is "" until hydration, so a non-empty value is the hydration signal.
   await expect
-    .poll(async () => (await page.getByPlaceholder("Acme Pet Waste Removal").inputValue()).length, {
+    .poll(async () => (await page.getByPlaceholder("Riverside Pet Care").inputValue()).length, {
       timeout: 30_000,
     })
     .toBeGreaterThan(0);
@@ -121,7 +121,7 @@ test("client portal: the reschedule cutoff saves, survives a refresh, and geocod
 
   await page.reload();
   await expect
-    .poll(async () => (await page.getByPlaceholder("Acme Pet Waste Removal").inputValue()).length, {
+    .poll(async () => (await page.getByPlaceholder("Riverside Pet Care").inputValue()).length, {
       timeout: 30_000,
     })
     .toBeGreaterThan(0);

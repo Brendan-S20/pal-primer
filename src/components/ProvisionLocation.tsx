@@ -224,7 +224,7 @@ export function ProvisionLocation({
             id="loc-name"
             value={name}
             maxLength={120}
-            placeholder="Scoop Troop North Austin"
+            placeholder="Riverside Pet Care North Austin"
             onChange={(e) => setName(e.target.value)}
           />
         </div>

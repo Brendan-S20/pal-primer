@@ -241,7 +241,7 @@ export function BrandingCard() {
                 className="mt-1"
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
-                placeholder="Acme Pet Waste Removal"
+                placeholder="Riverside Pet Care"
               />
               {orgName.trim().length > 0 && !isValidOrgName(orgName) && (
                 <p className="pt-1 text-xs text-destructive">
