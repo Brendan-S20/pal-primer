@@ -37,3 +37,27 @@ export function referralRewardCents(raw: string): number | null {
   const cents = Math.round(n * 100);
   return cents > REFERRAL_REWARD_MAX_CENTS ? null : cents;
 }
+
+export const REVIEW_URL_FIELD_ID = "review-url";
+export const REVIEW_REWARD_FIELD_ID = "review-reward";
+
+/** The id of the first field a blocked save should take the owner to. */
+export function firstProblemFieldId(
+  urlProblem: string | null,
+  rewardProblem: string | null,
+): string | null {
+  if (urlProblem) return REVIEW_URL_FIELD_ID;
+  if (rewardProblem) return REVIEW_REWARD_FIELD_ID;
+  return null;
+}
+
+// Rigel, #1239 at 390×664: Save sits below the fold, so a blocked save put
+// its message above the screen and the tap looked like it did nothing. Bring
+// the field into view and put the cursor in it.
+export function revealField(doc: Pick<Document, "getElementById">, id: string | null): boolean {
+  const el = id ? doc.getElementById(id) : null;
+  if (!el) return false;
+  el.scrollIntoView({ block: "center" });
+  el.focus({ preventScroll: true });
+  return true;
+}

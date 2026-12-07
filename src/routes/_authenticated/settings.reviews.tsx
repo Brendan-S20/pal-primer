@@ -14,8 +14,11 @@ import { titleHead } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { SettingsLoadError, SettingsLoadingFields } from "@/components/settings/SettingsLoadGate";
 import {
+  REVIEW_REWARD_FIELD_ID,
   REWARD_PROBLEM,
+  firstProblemFieldId,
   referralRewardCents,
+  revealField,
   reviewUrlProblem,
 } from "@/lib/review-settings-form";
 
@@ -95,6 +98,7 @@ function ReviewsSettings() {
   const onSave = () => {
     if (urlProblem || rewardProblem) {
       setShowProblems(true);
+      revealField(document, firstProblemFieldId(urlProblem, rewardProblem));
       return;
     }
     save.mutate();
@@ -219,6 +223,7 @@ function ReviewsSettings() {
             $
           </span>
           <Input
+            id={REVIEW_REWARD_FIELD_ID}
             className="w-32"
             type="number"
             min="0"
