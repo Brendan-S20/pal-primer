@@ -64,6 +64,7 @@ const NAV: NavEntry[] = [
   { label: "Review replies", to: "/settings/reviews", group: "Operations" },
   { label: "Churn risk", to: "/clients", group: "Insights" },
   { label: "Import", to: "/imports", group: "Setup" },
+  { label: "Branding", to: "/settings/branding", group: "Settings" },
   { label: "Skip rules", to: "/settings/skip-rules", group: "Settings" },
   { label: "Blackouts", to: "/settings/blackouts", group: "Settings" },
   { label: "Texting", to: "/settings/sms", group: "Settings" },

@@ -16,16 +16,20 @@ import {
   orgLogoPath,
   reencodeLogo,
 } from "@/lib/org-logo";
+import { logoUrlProblem, normalizeLogoUrl } from "@/lib/branding-form";
 
 export function LogoField({
   value,
   onChange,
   onBusy,
+  addressProblem,
 }: {
   value: string;
   onChange: (url: string) => void;
   /** True while a file is on its way, so Save cannot go out without it. */
   onBusy: (busy: boolean) => void;
+  /** What is wrong with the web address, once a Save has been stopped by it. */
+  addressProblem: string | null;
 }) {
   const uploadFn = useServerFn(getLogoUpload);
   // A failed check reads as "no upload": the address box always works.
@@ -35,7 +39,9 @@ export function LogoField({
   const [problem, setProblem] = useState<string | null>(null);
   const [showAddress, setShowAddress] = useState(false);
   const [broken, setBroken] = useState<string | null>(null);
-  const url = value.trim();
+  // What Save would store, so a bare domain previews as it will be saved.
+  const url = normalizeLogoUrl(value);
+  const invalid = !!logoUrlProblem(value);
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
@@ -70,7 +76,7 @@ export function LogoField({
       <p className="text-xs font-medium">Logo</p>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-20 w-40 shrink-0 items-center justify-center rounded-md border bg-white p-2">
-          {url && broken !== url ? (
+          {url && !invalid && broken !== url ? (
             <img
               src={url}
               alt="Your logo"
@@ -118,7 +124,7 @@ export function LogoField({
           ) : null}
         </div>
       ) : null}
-      {!canUpload || showAddress ? (
+      {!canUpload || showAddress || invalid ? (
         <div>
           <Label htmlFor="branding-logo-url" className="text-xs">
             Logo web address
@@ -129,8 +135,18 @@ export function LogoField({
             className="mt-1"
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            // Stays open while it is being corrected.
+            onFocus={() => setShowAddress(true)}
+            onBlur={() => onChange(normalizeLogoUrl(value))}
             placeholder="https://…/logo.png"
+            aria-invalid={!!addressProblem}
+            aria-describedby={addressProblem ? "branding-logo-url-problem" : undefined}
           />
+          {addressProblem ? (
+            <p id="branding-logo-url-problem" className="mt-1 text-xs text-destructive">
+              {addressProblem}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

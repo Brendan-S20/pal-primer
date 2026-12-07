@@ -13,6 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyProfile } from "@/hooks/useMyProfile";
 import { useMyRole } from "@/hooks/useMyRole";
+import {
+  colorProblem,
+  emailProblem,
+  logoUrlProblem,
+  normalizeColor,
+  normalizeLogoUrl,
+  revealField,
+} from "@/lib/branding-form";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { getOrgBranding, updateOrgBranding } from "@/lib/org.functions";
 
@@ -26,7 +34,7 @@ export function BrandingCard() {
   const { authEmail } = useMyProfile();
 
   const [orgName, setOrgName] = useState("");
-  const [brandColor, setBrandColor] = useState("#16a34a");
+  const [brandColor, setBrandColor] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -39,7 +47,7 @@ export function BrandingCard() {
     if (!q.data) return;
     setSeeded(true);
     setOrgName(q.data.name ?? "");
-    setBrandColor(q.data.brand_color ?? "#16a34a");
+    setBrandColor(q.data.brand_color ?? "");
     setLogoUrl(q.data.logo_url ?? "");
     setContactPhone(q.data.contact_phone ?? "");
     setContactEmail(q.data.contact_email ?? "");
@@ -50,8 +58,9 @@ export function BrandingCard() {
       setFn({
         data: {
           name: orgName.trim(),
-          brandColor: brandColor || null,
-          logoUrl: logoUrl.trim() || null,
+          // A color nobody chose is not saved: blank stays blank.
+          brandColor: normalizeColor(brandColor) || null,
+          logoUrl: normalizeLogoUrl(logoUrl) || null,
           contactPhone: contactPhone.trim() || null,
           contactEmail: contactEmail.trim() || null,
         },
@@ -73,8 +82,41 @@ export function BrandingCard() {
         qc.invalidateQueries({ queryKey: [key] });
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    // A validator failure arrives as a JSON list, which is not for reading.
+    onError: (e: Error) =>
+      toast.error(
+        e.message.trim().startsWith("[")
+          ? "Couldn't save. Check the fields and try again."
+          : e.message,
+      ),
   });
+
+  const logoProblem = logoUrlProblem(logoUrl);
+  const badColor = colorProblem(brandColor);
+  const badEmail = emailProblem(contactEmail);
+  const [showProblems, setShowProblems] = useState(false);
+  const pickerColor = /^#[0-9a-f]{6}$/i.test(normalizeColor(brandColor))
+    ? normalizeColor(brandColor)
+    : "#16a34a";
+
+  const onSave = () => {
+    const first = logoProblem
+      ? "branding-logo-url"
+      : badColor
+        ? "branding-color-code"
+        : badEmail
+          ? "branding-email"
+          : null;
+    if (first) {
+      setShowProblems(true);
+      revealField(document, first);
+      return;
+    }
+    // Show what is about to be saved.
+    setLogoUrl(normalizeLogoUrl(logoUrl));
+    setBrandColor(normalizeColor(brandColor));
+    mut.mutate();
+  };
 
   if (!canEdit) return null;
 
@@ -100,6 +142,7 @@ export function BrandingCard() {
               </Label>
               <Input
                 id="branding-name"
+                maxLength={120}
                 className="mt-1"
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
@@ -111,7 +154,12 @@ export function BrandingCard() {
                 </p>
               )}
             </div>
-            <LogoField value={logoUrl} onChange={setLogoUrl} onBusy={setUploading} />
+            <LogoField
+              value={logoUrl}
+              onChange={setLogoUrl}
+              onBusy={setUploading}
+              addressProblem={showProblems ? logoProblem : null}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Label htmlFor="branding-color" className="text-xs">
@@ -121,18 +169,29 @@ export function BrandingCard() {
                   <Input
                     id="branding-color"
                     type="color"
-                    value={brandColor}
+                    value={pickerColor}
                     onChange={(e) => setBrandColor(e.target.value)}
                     className="h-10 w-14 shrink-0 p-1"
                   />
                   <Input
+                    id="branding-color-code"
                     aria-label="Brand color, as a hex code"
+                    aria-invalid={showProblems && !!badColor}
+                    aria-describedby={
+                      showProblems && badColor ? "branding-color-problem" : undefined
+                    }
                     value={brandColor}
                     onChange={(e) => setBrandColor(e.target.value)}
+                    onBlur={() => setBrandColor(normalizeColor(brandColor))}
                     placeholder="#16a34a"
                     className="min-w-0 sm:max-w-40"
                   />
                 </div>
+                {showProblems && badColor ? (
+                  <p id="branding-color-problem" className="mt-1 text-xs text-destructive">
+                    {badColor}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <Label htmlFor="branding-phone" className="text-xs">
@@ -140,6 +199,7 @@ export function BrandingCard() {
                 </Label>
                 <Input
                   id="branding-phone"
+                  maxLength={30}
                   type="tel"
                   className="mt-1"
                   value={contactPhone}
@@ -161,7 +221,14 @@ export function BrandingCard() {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder="hello@your-company.com"
+                  aria-invalid={showProblems && !!badEmail}
+                  aria-describedby={showProblems && badEmail ? "branding-email-problem" : undefined}
                 />
+                {showProblems && badEmail ? (
+                  <p id="branding-email-problem" className="mt-1 text-xs text-destructive">
+                    {badEmail}
+                  </p>
+                ) : null}
                 {/* This is the reply-to on every email customers get (BUILD-5). */}
                 {contactEmail.trim() ? (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -195,7 +262,7 @@ export function BrandingCard() {
               {/* Kept on one line: tests/an-oauth-signup-was-named-after-the-
                   person-not-the-business.test.ts reads this spelling. */}
               {/* prettier-ignore */}
-              <Button onClick={() => mut.mutate()} disabled={mut.isPending || uploading || !isValidOrgName(orgName)}>
+              <Button onClick={onSave} disabled={mut.isPending || uploading || !isValidOrgName(orgName)}>
                 {mut.isPending ? "Saving…" : "Save branding"}
               </Button>
             </div>

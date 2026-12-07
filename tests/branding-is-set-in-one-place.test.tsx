@@ -26,7 +26,10 @@ const SAVED = {
   portal_auto_apply_changes: true,
 };
 
-const state = vi.hoisted(() => ({ upload: false }));
+const state = vi.hoisted(() => ({
+  upload: false,
+  saved: {} as Record<string, unknown>,
+}));
 const update = vi.fn(async (_: { data: Record<string, unknown> }) => ({}));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
@@ -40,7 +43,7 @@ vi.mock("@/lib/branding.functions", () => ({
   getLogoUpload: async () => ({ available: state.upload, orgId: "org" }),
 }));
 vi.mock("@/lib/org.functions", () => ({
-  getOrgBranding: async () => SAVED,
+  getOrgBranding: async () => ({ ...SAVED, ...state.saved }),
   updateOrgBranding: (a: { data: Record<string, unknown> }) => update(a),
   getMyOrg: vi.fn(),
   setPortalSlug: vi.fn(),
@@ -53,11 +56,18 @@ vi.mock("@/components/AddressAutocomplete", () => ({ AddressAutocomplete: () => 
 import { BrandingCard } from "@/components/settings/BrandingCard";
 import { PortalSelfServeCard } from "@/components/settings/ClientPortalCards";
 import { logoFileProblem, orgLogoPath } from "@/lib/org-logo";
+import {
+  COLOR_PROBLEM,
+  EMAIL_PROBLEM,
+  LOGO_ADDRESS_PROBLEM,
+  normalizeLogoUrl,
+} from "@/lib/branding-form";
 
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   state.upload = false;
+  state.saved = {};
   update.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -83,6 +93,15 @@ async function press(label: string) {
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent === label);
   expect(button, label).toBeDefined();
   await act(async () => button!.click());
+}
+
+async function type(selector: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(selector)!;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
 describe("Branding is set in one place", () => {
@@ -113,6 +132,74 @@ describe("Branding is set in one place", () => {
     ]);
   });
 
+  it("a color nobody chose is not saved over a blank one", async () => {
+    state.saved = { brand_color: null, logo_url: null };
+    await mount(createElement(BrandingCard));
+    await press("Save branding");
+    expect(update.mock.calls[0][0].data).toMatchObject({ brandColor: null, logoUrl: null });
+  });
+
+  it("adds the https:// and the # that were left off", async () => {
+    await mount(createElement(BrandingCard));
+    await type("#branding-logo-url", " maple-street.example/logo.png ");
+    await type("#branding-color-code", "2563eb");
+    await press("Save branding");
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      logoUrl: "https://maple-street.example/logo.png",
+      brandColor: "#2563eb",
+    });
+  });
+
+  it.each([
+    ["#branding-logo-url", "logo.png", LOGO_ADDRESS_PROBLEM],
+    ["#branding-logo-url", "javascript:alert(1)", LOGO_ADDRESS_PROBLEM],
+    ["#branding-color-code", "blue", COLOR_PROBLEM],
+    ["#branding-color-code", "#12345", COLOR_PROBLEM],
+    ["#branding-email", "office@", EMAIL_PROBLEM],
+  ])("saves nothing while %s holds %s, and says why on the field", async (field, value, why) => {
+    await mount(createElement(BrandingCard));
+    await type(field, value);
+    await press("Save branding");
+    expect(update).not.toHaveBeenCalled();
+    const input = host.querySelector(field)!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(input);
+    expect(host.querySelector(`#${input.getAttribute("aria-describedby")}`)?.textContent).toBe(why);
+  });
+
+  it("goes to the first bad field when there are several", async () => {
+    await mount(createElement(BrandingCard));
+    await type("#branding-email", "office@");
+    await type("#branding-color-code", "blue");
+    await press("Save branding");
+    expect(document.activeElement?.id).toBe("branding-color-code");
+  });
+
+  it("opens the address box to show a bad saved address behind the upload", async () => {
+    state.upload = true;
+    state.saved = { logo_url: "not an address" };
+    await mount(createElement(BrandingCard));
+    await press("Save branding");
+    expect(update).not.toHaveBeenCalled();
+    expect(document.activeElement?.id).toBe("branding-logo-url");
+    await type("#branding-logo-url", "https://example.test/new.png");
+    expect(host.querySelector("#branding-logo-url")).not.toBeNull();
+  });
+
+  it("Branding is in the Settings menu and in search", () => {
+    const menu = readFileSync("src/routes/_authenticated/settings.tsx", "utf8");
+    expect(menu).toMatch(/title: "Business setup",[\s\S]{0,120}?tabs: \[\s*\{ label: "Branding"/);
+    const search = readFileSync("src/components/CommandPalette.tsx", "utf8");
+    expect(search).toContain('{ label: "Branding", to: "/settings/branding", group: "Settings" }');
+  });
+
+  it("saving the signup form keeps the old saved logo and color", () => {
+    const src = readFileSync("src/lib/leads.functions.ts", "utf8");
+    expect(src).toContain("brandColor: saved.brandColor,");
+    expect(src).toContain("logoUrl: saved.logoUrl,");
+    expect(src).toContain("if (readError) throw new Error(readError.message);");
+  });
+
   it("with no bucket yet, the web address box is the way in", async () => {
     await mount(createElement(BrandingCard));
     expect(host.querySelector("#branding-logo-url")).not.toBeNull();
@@ -127,6 +214,14 @@ describe("Branding is set in one place", () => {
     expect(host.querySelector("#branding-logo-url")).toBeNull();
     await press("Use a web address instead");
     expect(host.querySelector("#branding-logo-url")).not.toBeNull();
+  });
+
+  it("tells a bare domain from a scheme or a file name", () => {
+    expect(normalizeLogoUrl("example.com")).toBe("https://example.com");
+    expect(normalizeLogoUrl("//cdn.example.com/a.png")).toBe("https://cdn.example.com/a.png");
+    expect(normalizeLogoUrl("http://example.com/a.png")).toBe("http://example.com/a.png");
+    expect(normalizeLogoUrl("logo.png")).toBe("logo.png");
+    expect(normalizeLogoUrl("my logo")).toBe("my logo");
   });
 
   it("takes PNG, JPG and WebP, never SVG, under the business's own folder", () => {
