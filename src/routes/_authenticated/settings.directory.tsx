@@ -38,7 +38,7 @@ import {
   PUBLIC_EMAIL_PROBLEM,
   PUBLIC_PHONE_PROBLEM,
 } from "@/lib/directory";
-import { DIRECTORY_BRAND } from "@/lib/directory-site";
+import { DIRECTORY_BRAND, directoryListingUrl } from "@/lib/directory-site";
 import { getDirectoryTextingLock } from "@/lib/texting-hosted-site.functions";
 import { DIRECTORY_LOCKED_BY_TEXTING } from "@/lib/texting-hosted-site";
 import { DirectoryPhotosSettings } from "@/components/directory/DirectoryPhotosSettings";
@@ -281,7 +281,10 @@ function DirectorySettings() {
   }
   const canEdit = data.canEdit;
   const lockedSlug = textingLock?.slug ?? null;
-  const profileUrl = `/pros/${encodeURIComponent(data.profile?.slug ?? "")}`;
+  // The saved listing on the directory's own site (Brendan, 2026-12-07). Was
+  // the app's relative /pros/{slug}. Null when there is no valid saved slug,
+  // and then there is no button: a link to /pros/ lands on the search page.
+  const profileUrl = directoryListingUrl(data.profile?.slug);
   const publishProblem = !slugOk
     ? "Choose a web address of 3 to 60 lowercase letters, numbers and dashes."
     : !displayName.trim()
@@ -317,7 +320,7 @@ function DirectorySettings() {
             on.
           </p>
         </div>
-        {data.profile?.published ? (
+        {data.profile?.published && profileUrl ? (
           <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5">
             <a href={profileUrl} target="_blank" rel="noreferrer">
               <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -391,7 +394,7 @@ function DirectorySettings() {
               </p>
             ) : null}
             <p className="text-xs break-all text-muted-foreground" dir="ltr">
-              /pros/{slug.trim().toLowerCase() || "…"}
+              {DIRECTORY_BRAND}/{slug.trim().toLowerCase() || "…"}
             </p>
           </div>
           <div className="space-y-1.5 md:col-span-2">

@@ -169,7 +169,9 @@ describe("the pages", () => {
       origin: "https://x.test",
     });
     expect(h.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
-    expect(h.links).toEqual([{ rel: "canonical", href: "https://x.test/pros/acme" }]);
+    // 2026-12-07: the canonical names the page on the directory's own site,
+    // where /pros/acme is /acme (directorySitePath).
+    expect(h.links).toEqual([{ rel: "canonical", href: "https://x.test/acme" }]);
   });
 
   it("does not touch the root's head (#738 owns __root.tsx)", () => {

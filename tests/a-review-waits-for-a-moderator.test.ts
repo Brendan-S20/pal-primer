@@ -217,7 +217,7 @@ describe("what a visitor reads", () => {
   });
 });
 
-describe("the domain (mypets.services: registered, attached after merge)", () => {
+describe("the domain (mypets.services: attached, serves every listing)", () => {
   afterEach(() => {
     delete process.env.DIRECTORY_ORIGIN;
   });
@@ -244,7 +244,7 @@ describe("the domain (mypets.services: registered, attached after merge)", () =>
     expect(DIRECTORY_BRAND).toBe("mypets.services");
   });
 
-  it("is not linked to, and no DNS, Vercel, deployment or Android config names it", () => {
+  it("is linked to only through the brand constant, and no DNS, Vercel, deployment or Android config names it", () => {
     expect(read("src/lib/directory-site.ts")).not.toMatch(/https?:\/\/(www\.)?mypets/i);
     for (const f of [
       "vite.config.ts",
@@ -257,9 +257,9 @@ describe("the domain (mypets.services: registered, attached after merge)", () =>
     }
   });
 
-  it("does not become the canonical until DIRECTORY_ORIGIN says so", () => {
+  it("is the canonical origin, and DIRECTORY_ORIGIN may override it with https only", () => {
     delete process.env.DIRECTORY_ORIGIN;
-    expect(directoryOrigin()).not.toMatch(/mypets/);
+    expect(directoryOrigin()).toBe("https://mypets.services");
     process.env.DIRECTORY_ORIGIN = "https://mypets.services/";
     expect(directoryOrigin()).toBe("https://mypets.services");
     process.env.DIRECTORY_ORIGIN = "javascript:alert(1)";
