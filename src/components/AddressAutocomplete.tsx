@@ -19,6 +19,16 @@ export interface ResolvedAddress {
   zoneName: string | null;
 }
 
+export type AddressPickProblem = "missing-zip" | "unfilled";
+
+/** What a form with separate City / State / ZIP boxes says after a pick that
+ *  could not fill them all. One wording for every such form. */
+export const ADDRESS_PICK_MESSAGES: Record<AddressPickProblem, string> = {
+  "missing-zip": "That match has no ZIP code. We filled the street, city and state. Add the ZIP.",
+  unfilled:
+    "We couldn't fill in the rest of that address. Check the street, then type the city, state and ZIP.",
+};
+
 /** What the control renders, given its state.
  *
  *  This is a value rather than four inline `&&`s in the JSX because the
@@ -89,7 +99,7 @@ export function AddressAutocomplete({
    *  place that lacks only the ZIP is applied through onResolved with an
    *  empty ZIP ("missing-zip"); "unfilled" means the pick changed nothing.
    *  Without it, both keep the typed text, as before. */
-  onPickProblem?: (problem: "missing-zip" | "unfilled") => void;
+  onPickProblem?: (problem: AddressPickProblem) => void;
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;

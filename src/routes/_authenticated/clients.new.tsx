@@ -42,7 +42,12 @@ import { RadioGroup, RadioGroupSegment } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { BoundarySketch, formatArea, type PolygonGeoJSON } from "@/components/BoundarySketch";
-import { AddressAutocomplete, type ResolvedAddress } from "@/components/AddressAutocomplete";
+import {
+  ADDRESS_PICK_MESSAGES,
+  AddressAutocomplete,
+  type AddressPickProblem,
+  type ResolvedAddress,
+} from "@/components/AddressAutocomplete";
 import { partsFromPick } from "@/lib/address/pick";
 import { Check, ChevronRight, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -624,7 +629,7 @@ function NewClientWizardForm({
   // setRegion(...)`, which kept a typed state under a suggestion's city; the
   // shared helper is the one place that decides what a pick replaces.
   // #1059: a pick that could not fill every box used to say nothing at all.
-  const [pickProblem, setPickProblem] = useState<"missing-zip" | "unfilled" | null>(null);
+  const [pickProblem, setPickProblem] = useState<AddressPickProblem | null>(null);
   function applyResolvedAddress(r: ResolvedAddress) {
     setPickProblem(null);
     const parts = partsFromPick(r.address);
@@ -1506,11 +1511,7 @@ function NewClientWizardForm({
                   role="status"
                   className={pickProblem ? "text-sm text-muted-foreground" : "sr-only"}
                 >
-                  {pickProblem === "missing-zip"
-                    ? "That match has no ZIP code. We filled the street, city and state. Add the ZIP."
-                    : pickProblem === "unfilled"
-                      ? "We couldn't fill in the rest of that address. Check the street, then type the city, state and ZIP."
-                      : null}
+                  {pickProblem && ADDRESS_PICK_MESSAGES[pickProblem]}
                 </p>
               </div>
               <div className="space-y-2">
