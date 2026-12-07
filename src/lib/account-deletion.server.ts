@@ -62,6 +62,7 @@ export const ORG_STORAGE_BUCKETS = [
   "dna-samples",
   "expense-receipts",
   "directory-photos",
+  "org-logos",
 ] as const;
 
 export type DeletionCandidate = {

@@ -142,6 +142,7 @@ describe("the migration", () => {
       "20261202040000_the-platform-reads-who-signed-in-and-who-changed-roles.sql", // does not touch the directory view
       "20261203010000_the-clients-tiles-and-tags-come-from-one-read.sql", // only names the view_client_directory permission
       "20261206210000_turning-a-person-off-signs-them-out.sql", // does not touch the directory view
+      "20261207100000_a-business-uploads-its-logo.sql", // a storage bucket for logos only
       "20261207110000_a-website-box-answer-is-kept-with-the-request.sql", // does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
