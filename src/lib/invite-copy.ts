@@ -21,6 +21,15 @@ export function resentInviteExpiry(
   return new Date(Number.isFinite(current) ? Math.max(current, renewed) : renewed).toISOString();
 }
 
+/** The lookup refuses a token shorter than 10 or longer than 200 characters
+ *  (platform-onboarding.functions.ts) before it reads anything. A link cut
+ *  short, or typed by hand, can therefore never be an invitation: the page says
+ *  so at once instead of asking, being refused, and asking again with backoff
+ *  for about ten seconds. Same bounds as the server's validator. */
+export function inviteTokenCanExist(token: string): boolean {
+  return token.length >= 10 && token.length <= 200;
+}
+
 export type InviteKind = "platform" | "staff";
 export type InviteProblemReason = "not_found" | "expired" | "revoked" | "accepted";
 
