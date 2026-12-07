@@ -20,12 +20,15 @@ import {
 import { pageTitle } from "@/lib/page-title";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
+import { TextingNotLiveText } from "@/components/TextingNotLive";
+import { useClientTexting } from "@/hooks/useClientTexting";
 
 const key = ["automation"] as const;
 const taxKey = ["sales-tax-settings"] as const;
 
 // B9: the discoverable home for client-invoicing settings (net terms, grace
-// period, auto-send). Lives in the Financial settings group next to the
+// period, auto-send, and since the Settings regroup the overdue reminders and
+// the failed-payment steps, which used to sit on Automation). Lives in the Financial settings group next to the
 // platform-subscription "Billing" page, which is HoundStack's OWN SaaS bill,
 // not the tenant's client invoicing. Both this page and Settings > Automation
 // read/write the same org columns through the one owning server fn
@@ -40,35 +43,60 @@ function InvoicingPage() {
   const save = useServerFn(updateAutomationSettings);
   const opts = queryOptions({ queryKey: key, queryFn: () => load() });
   const { data, refetch } = useSuspenseQuery(opts);
+  // Until this business has its own texting number, the overdue reminder goes
+  // by email only, and the line under it says so.
+  const texting = useClientTexting();
 
   const [autoInv, setAutoInv] = useState<boolean>(data.auto_invoice_enabled);
   const [netDays, setNetDays] = useState<number>(data.invoice_net_days ?? 15);
   const [graceDays, setGraceDays] = useState<number>(data.invoice_grace_days ?? 3);
+  const [remOn, setRemOn] = useState<boolean>(data.overdue_reminders_enabled);
+  const [remDays, setRemDays] = useState<number>(data.overdue_reminder_days);
+  const [ladder, setLadder] = useState<string>((data.dunning_retry_days ?? [1, 3, 7]).join(", "));
+  const [pauseAfter, setPauseAfter] = useState<number>(data.dunning_pause_after_failures ?? 3);
 
   useEffect(() => {
     setAutoInv(data.auto_invoice_enabled);
     setNetDays(data.invoice_net_days ?? 15);
     setGraceDays(data.invoice_grace_days ?? 3);
+    setRemOn(data.overdue_reminders_enabled);
+    setRemDays(data.overdue_reminder_days);
+    setLadder((data.dunning_retry_days ?? [1, 3, 7]).join(", "));
+    setPauseAfter(data.dunning_pause_after_failures ?? 3);
   }, [data]);
 
   const dirty =
     autoInv !== data.auto_invoice_enabled ||
     netDays !== (data.invoice_net_days ?? 15) ||
-    graceDays !== (data.invoice_grace_days ?? 3);
+    graceDays !== (data.invoice_grace_days ?? 3) ||
+    remOn !== data.overdue_reminders_enabled ||
+    remDays !== data.overdue_reminder_days ||
+    ladder !== (data.dunning_retry_days ?? [1, 3, 7]).join(", ") ||
+    pauseAfter !== (data.dunning_pause_after_failures ?? 3);
   // Sales tax saves on its own button, so it says for itself what is unsaved.
   const [taxDirty, setTaxDirty] = useState(false);
   const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty || taxDirty);
   const { saved, markSaved } = useSaveStatus(dirty);
 
   const mut = useMutation({
-    mutationFn: () =>
-      save({
+    mutationFn: () => {
+      const parsedLadder = ladder
+        .split(/[,\s]+/)
+        .map((s) => Number(s))
+        .filter((n) => Number.isFinite(n) && n > 0 && n <= 60);
+      if (parsedLadder.length === 0) throw new Error("Enter at least one retry day (e.g. 1, 3, 7)");
+      return save({
         data: {
           autoInvoiceEnabled: autoInv,
           invoiceNetDays: netDays,
           invoiceGraceDays: graceDays,
+          overdueRemindersEnabled: remOn,
+          overdueReminderDays: remDays,
+          dunningRetryDays: parsedLadder.slice(0, 6),
+          dunningPauseAfterFailures: pauseAfter,
         },
-      }),
+      });
+    },
     onSuccess: async () => {
       toast.success("Invoicing settings saved");
       await refetch();
@@ -88,6 +116,11 @@ function InvoicingPage() {
             Settings &rsaquo; Billing
           </Link>
           .
+        </p>
+        <p className="mt-1 text-sm">
+          <Link to="/settings/accounting" className="text-primary underline">
+            Connect QuickBooks
+          </Link>
         </p>
       </div>
 
@@ -152,6 +185,77 @@ function InvoicingPage() {
             Auto-generated invoices wait {graceDays} day{graceDays === 1 ? "" : "s"} for review
             before they send, so you can edit or void them first. Set 0 to send the same day.
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Overdue reminders</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <label className="flex items-center gap-2 text-sm touch:min-h-11">
+            <input type="checkbox" checked={remOn} onChange={(e) => setRemOn(e.target.checked)} />
+            Send a reminder when an open invoice is past due
+          </label>
+          <div className="max-w-xs">
+            <Label htmlFor="remdays">Days past the due date before reminding</Label>
+            <Input
+              id="remdays"
+              type="number"
+              min={1}
+              max={90}
+              value={remDays}
+              onChange={(e) => setRemDays(Number(e.target.value))}
+              disabled={!remOn}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {texting ? (
+              "By email, and by text to clients who have agreed to texts. "
+            ) : (
+              <>
+                By email, to clients who have not opted out.{" "}
+                <TextingNotLiveText tail="The text part of this reminder starts once texting is live." />{" "}
+              </>
+            )}
+            Reminders re-send at most every {remDays} day{remDays === 1 ? "" : "s"}.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>When a card payment fails</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="max-w-md">
+            <Label htmlFor="ladder">Retry the card this many days after the first failure</Label>
+            <Input
+              id="ladder"
+              value={ladder}
+              onChange={(e) => setLadder(e.target.value)}
+              placeholder="1, 3, 7"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Separate days with commas. The default 1, 3, 7 retries the card 1 day, 3 days and 7
+              days after the first failure.
+            </p>
+          </div>
+          <div className="max-w-xs">
+            <Label htmlFor="pauseAfter">Pause service after this many failures</Label>
+            <Input
+              id="pauseAfter"
+              type="number"
+              min={1}
+              max={10}
+              value={pauseAfter}
+              onChange={(e) => setPauseAfter(Number(e.target.value))}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              The client's subscription stays paused until they update their card. No new visits are
+              scheduled while it is paused.
+            </p>
+          </div>
         </CardContent>
       </Card>
 

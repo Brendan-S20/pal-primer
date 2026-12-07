@@ -331,7 +331,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Connect your Stripe account in [Payments](/payments). This is where client money flows; payouts land in your bank on Stripe's schedule.",
       "Techs complete visits on [My Day](/my-day) as they finish. Completed visits are what invoicing runs on.",
       'On [Invoices](/invoices), "Generate from visits" bills everything completed and unbilled. Use "New invoice" for one-off work. See [Generate vs New invoice](article:generate-invoices).',
-      "Clients pay from their [portal](article:client-portal) (card on file, autopay, or a payment link). Overdue reminders can go out automatically.",
+      "Clients pay from their [portal](article:client-portal) (card on file, autopay, or a payment link). Overdue reminders can go out automatically: turn them on in [Invoicing](/settings/invoicing).",
       "Paid in cash, by check, bank transfer, Venmo or Zelle? Open the invoice and choose **Record payment**. Pick how it was paid, add the check number or reference, and set the day it arrived. The invoice is marked paid, and your cash-basis reports count it on that day. This works without Stripe connected.",
       "Watch it all on [Reports](/reports): revenue, accounts receivable aging, and payouts.",
     ],
