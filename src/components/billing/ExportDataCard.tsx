@@ -1,6 +1,6 @@
 // "Export your data" (NP-12): one JSON file of the business's records. Shown to
-// an owner on any plan, and for 30 days after a cancelled plan ends; not
-// during a trial lock, where the server refuses it too.
+// an owner on any plan, and for 30 days after a cancelled plan ends or a trial
+// ends without a plan. The server applies the same rule and is what decides.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download } from "lucide-react";

@@ -38,8 +38,8 @@
 //
 // It LOCKS. A trial past day 14 with no plan, and a cancelled plan once it has
 // ended, reach the plan picker and checkout and nothing else; the data is kept
-// for 30 days, and a cancelled plan may export it for those 30 days. Choosing
-// a plan unlocks the account at once. The lock reads `restricted` from
+// for 30 days, and either may export it for those 30 days (a trial since
+// 2026-12-07, #1220). Choosing a plan unlocks the account at once. The lock reads `restricted` from
 // trialStateFor below, through src/lib/account-lock.ts, and is enforced by the
 // `_authenticated` layout, a global server-function middleware (src/start.ts)
 // and the customer portal.

@@ -69,7 +69,7 @@ export async function runLockChecks(ctx) {
         lock.reason === "trial_ended" &&
         /^refused/.test(clients) &&
         checkout === "allowed" &&
-        !exp.ok &&
+        exp.ok &&
         !day13.locked &&
         day13clients === "allowed";
       return {
