@@ -26,6 +26,10 @@
 //      when one is set. Residential only, as everywhere else it is shown.
 //   4. Nothing set at all: no prefill. The line stays blank and says why.
 //
+// Rules 1-4 price a yard cleanup. A lead that asked for anything else is
+// priced from that service's own price and unit, or not at all (#1224): a
+// walk is never started from a zone or the standard yard price.
+//
 // Every price is per visit, after the org's frequency multiplier, which is
 // what a quote's "per visit" line means and what the new-client wizard stores.
 // The multiplier is the PER-VISIT one from frequency-multipliers.ts: twice
@@ -45,6 +49,7 @@ import {
   formatMultiplier,
   perVisitMultiplier,
 } from "./frequency-multipliers";
+import { servicePriceCents, type ServiceDraft } from "./services";
 
 export interface QuotePricingZone
   extends ZoneMatchFields, Partial<ZonePricingFields>, Partial<CommercialZonePricingFields> {
@@ -70,6 +75,20 @@ export interface QuoteSubject {
   unitCount?: number | null;
   boundaryAreaSqm?: number | null;
   frequency?: string | null;
+  /** Set only for a quote from a lead that is not a yard cleanup (#1224). */
+  leadService?: QuoteLeadService | null;
+}
+
+export interface QuoteLeadService {
+  /** null when the lead named no service the business could be matched to. */
+  name: string | null;
+  /** That service's own price columns, or null when it must not be priced. */
+  price: Pick<
+    ServiceDraft,
+    "price_unit" | "base_price_cents" | "extra_pet_cents" | "default_duration_min"
+  > | null;
+  /** Whether the business runs yard cleanup, so the picker may list its prices. */
+  yardPrices: boolean;
 }
 
 /** The plan a client is already on, for saying when a quote's price is not
@@ -99,9 +118,9 @@ export function quoteFrequency(raw: string | null | undefined): QuoteFrequency {
 }
 
 export interface PricingChoice {
-  /** "zone:<id>" or "standard". */
+  /** "zone:<id>", "standard" or "service". */
   id: string;
-  source: "zone" | "standard";
+  source: "zone" | "standard" | "service";
   zoneId: string | null;
   /** "Central Austin" or "Standard pricing", for a picker. */
   label: string;
@@ -113,6 +132,8 @@ export interface PricingChoice {
   description: string;
   /** How the number was reached, in words, so it can be checked. */
   breakdown: string;
+  /** false for a per-night price, which is not "per visit". Default true. */
+  recurring?: boolean;
 }
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -268,25 +289,79 @@ export function zoneForSubject<Z extends QuotePricingZone>(
   });
 }
 
+/** The lead's own service at its own price, or null when it has none. */
+export function leadServiceChoice(subject: QuoteSubject): PricingChoice | null {
+  const service = subject.leadService;
+  if (!service?.name || !service.price) return null;
+  const dogs = Math.max(1, Math.min(20, Math.round(subject.dogCount ?? 1)));
+  const priceCents = servicePriceCents(service.price, { pets: dogs });
+  if (priceCents == null || priceCents <= 0) return null;
+  const { price_unit: unit, base_price_cents, extra_pet_cents } = service.price;
+  const night = unit === "night";
+  const extra = (dogs - 1) * extra_pet_cents;
+  return {
+    id: "service",
+    source: "service",
+    zoneId: null,
+    label: service.name,
+    note: `Priced from your ${service.name} price`,
+    priceCents,
+    description: night ? `${service.name}, per night` : service.name,
+    breakdown:
+      `${money(base_price_cents ?? 0)} per ${unit}` +
+      (extra > 0 ? ` + ${money(extra)} for ${dogsWord(dogs - 1)} more` : "") +
+      (unit === "hour" ? `, for ${service.price.default_duration_min} minutes` : "") +
+      (night ? ". Set Qty to the number of nights" : ""),
+    recurring: !night,
+  };
+}
+
+/** Why a non-yard lead's line was left blank, or null when it was priced. */
+export function leadServiceBlankNote(subject: QuoteSubject | null): string | null {
+  if (!subject?.leadService || leadServiceChoice(subject)) return null;
+  const { name } = subject.leadService;
+  return name
+    ? `No price was filled in: ${name} has no price to use. Type one, or set it in Settings → Services.`
+    : "No price was filled in: this lead's service is not known. Type the price for what they asked for.";
+}
+
 /**
  * The price to start the quote's service line from, or null when the app has
- * no price to offer. The matched zone when it has a price for this account's
- * kind; otherwise the standard price.
+ * no price to offer. A non-yard lead gets its own service's price or nothing.
+ * Otherwise the matched zone when it has a price for this account's kind, else
+ * the standard price.
  */
 export function suggestedServicePrice(
   zones: QuotePricingZone[],
   standard: QuoteStandardPricing | null,
   subject: QuoteSubject,
 ): PricingChoice | null {
+  if (subject.leadService) return leadServiceChoice(subject);
   const zone = zoneForSubject(zones, subject);
   const fromZone = zone ? zoneChoice(zone, subject, standard) : null;
   return fromZone ?? standardChoice(subject, standard);
 }
 
-/** Every price the owner has set, for the "Add service from pricing" picker:
- *  the matched zone first, then the standard price, then the other zones by
- *  name. Zones with no price of the account's kind are left out. */
+/** Every price the owner has set, for the "Add service from pricing" picker.
+ *  For a non-yard lead its service comes first, and yard prices follow only
+ *  when the business runs yard cleanup, each saying what it is. */
 export function pricingChoices(
+  zones: QuotePricingZone[],
+  standard: QuoteStandardPricing | null,
+  subject: QuoteSubject,
+): PricingChoice[] {
+  if (!subject.leadService) return yardChoices(zones, standard, subject);
+  const own = leadServiceChoice(subject);
+  const yard = subject.leadService.yardPrices ? yardChoices(zones, standard, subject) : [];
+  return [
+    ...(own ? [own] : []),
+    ...yard.map((c) => ({ ...c, label: `${c.label} (yard cleanup)` })),
+  ];
+}
+
+/** The yard cleanup prices: the matched zone first, then the standard price, then the other zones by
+ *  name. Zones with no price of the account's kind are left out. */
+function yardChoices(
   zones: QuotePricingZone[],
   standard: QuoteStandardPricing | null,
   subject: QuoteSubject,
@@ -313,13 +388,13 @@ export function choiceToLine(choice: PricingChoice): {
   description: string;
   quantity: string;
   price: string;
-  recurring: true;
+  recurring: boolean;
 } {
   return {
     description: choice.description,
     quantity: "1",
     price: (choice.priceCents / 100).toFixed(2),
-    recurring: true,
+    recurring: choice.recurring ?? true,
   };
 }
 
