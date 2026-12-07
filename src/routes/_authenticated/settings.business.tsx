@@ -18,6 +18,7 @@ import { getMyOrg } from "@/lib/org.functions";
 import { CountryCard } from "@/components/settings/CountryCard";
 import { BusinessDetailsCard, DumpSitesCard } from "@/components/settings/BusinessDetailsCards";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
+import { AccountTextsCard } from "@/components/settings/AccountTextsCard";
 import { getDispatchSettings, updateDispatchSettings } from "@/lib/visits.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/route-window";
 import { timezoneOptions } from "@/lib/org-timezone";
@@ -86,6 +87,7 @@ function BusinessDefaultsPage() {
       <BusinessDetailsCard canEdit={canManageSettings} />
       {canManageSettings && <TimeZoneCard />}
       {canManageSettings && <CountryCard />}
+      {canManageSettings && <AccountTextsCard />}
       <ServiceLinesCard />
       <PricingBaselineCard />
       <DumpSitesForPetWaste />
