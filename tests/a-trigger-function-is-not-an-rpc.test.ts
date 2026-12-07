@@ -371,7 +371,11 @@ describe("no trigger function is executable by a signed-in user", () => {
     // #1129): tg_user_roles_keep_history writes user_role_changes after every
     // role insert, change and removal. Revoked from PUBLIC, anon and
     // authenticated there.
-    expect(triggerFunctions().size).toBe(120);
+    //
+    // 120 -> 121 (20261206210000, turning a person off signs them out,
+    // #1219): tg_sign_out_a_turned_off_person ends their sessions and push
+    // registrations. Revoked from PUBLIC, anon and authenticated there.
+    expect(triggerFunctions().size).toBe(121);
   });
 
   it("revokes all thirty-four row-trigger functions, by return type and not by name", () => {

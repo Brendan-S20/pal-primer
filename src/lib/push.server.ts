@@ -85,14 +85,16 @@ interface NativeSub {
 
 async function markSent(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin.from("push_subscriptions")
+  await supabaseAdmin
+    .from("push_subscriptions")
     .update({ last_sent_at: new Date().toISOString(), last_error: null })
     .eq("id", id);
 }
 
 async function markError(id: string, err: string, gone = false) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin.from("push_subscriptions")
+  await supabaseAdmin
+    .from("push_subscriptions")
     .update({ last_error: err.slice(0, 500), disabled: gone || undefined })
     .eq("id", id);
 }
@@ -100,22 +102,25 @@ async function markError(id: string, err: string, gone = false) {
 async function sendWebPush(subs: WebSub[], payload: PushPayload) {
   if (!ensureWebConfigured() || subs.length === 0) return { sent: 0, failed: 0 };
   const body = webPushBody(payload);
-  let sent = 0, failed = 0;
-  await Promise.all(subs.map(async (s) => {
-    try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        body,
-      );
-      sent++;
-      await markSent(s.id);
-    } catch (err: any) {
-      failed++;
-      const status = err?.statusCode;
-      const gone = status === 404 || status === 410;
-      await markError(s.id, gone ? `gone:${status}` : String(err?.message || err), gone);
-    }
-  }));
+  let sent = 0,
+    failed = 0;
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          body,
+        );
+        sent++;
+        await markSent(s.id);
+      } catch (err: any) {
+        failed++;
+        const status = err?.statusCode;
+        const gone = status === 404 || status === 410;
+        await markError(s.id, gone ? `gone:${status}` : String(err?.message || err), gone);
+      }
+    }),
+  );
   return { sent, failed };
 }
 
@@ -163,7 +168,8 @@ export function parseFcmCredentials(raw: string | undefined): FcmCredentials | n
     const clientEmail = j.client_email;
     // A key pasted through an environment variable usually arrives with its
     // newlines escaped. Google's own libraries do this same replacement.
-    const privateKey = typeof j.private_key === "string" ? j.private_key.replace(/\\n/g, "\n") : null;
+    const privateKey =
+      typeof j.private_key === "string" ? j.private_key.replace(/\\n/g, "\n") : null;
     if (!projectId || !clientEmail || !privateKey) return null;
     return { projectId, clientEmail, privateKey };
   } catch {
@@ -306,34 +312,37 @@ async function sendFcm(subs: NativeSub[], payload: PushPayload) {
   const accessToken = await fcmAccessToken(creds);
   if (!accessToken) return { sent: 0, failed: subs.length };
   const url = `https://fcm.googleapis.com/v1/projects/${creds.projectId}/messages:send`;
-  let sent = 0, failed = 0;
-  await Promise.all(subs.map(async (s) => {
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify(fcmMessageFor(s.native_token, payload)),
-      });
-      if (res.ok) {
-        sent++;
-        await markSent(s.id);
-        return;
+  let sent = 0,
+    failed = 0;
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify(fcmMessageFor(s.native_token, payload)),
+        });
+        if (res.ok) {
+          sent++;
+          await markSent(s.id);
+          return;
+        }
+        const json: any = await res.json().catch(() => ({}));
+        const err =
+          json?.error?.details?.find((d: any) => d?.errorCode)?.errorCode ??
+          json?.error?.status ??
+          `fcm_${res.status}`;
+        await markError(s.id, err, fcmErrorIsGone(res.status, json));
+        failed++;
+      } catch (e: any) {
+        failed++;
+        await markError(s.id, String(e?.message || e));
       }
-      const json: any = await res.json().catch(() => ({}));
-      const err =
-        json?.error?.details?.find((d: any) => d?.errorCode)?.errorCode ??
-        json?.error?.status ??
-        `fcm_${res.status}`;
-      await markError(s.id, err, fcmErrorIsGone(res.status, json));
-      failed++;
-    } catch (e: any) {
-      failed++;
-      await markError(s.id, String(e?.message || e));
-    }
-  }));
+    }),
+  );
   return { sent, failed };
 }
 
@@ -394,9 +403,10 @@ export type ApnsConfig = {
 
 /** Read the APNs configuration. Never throws: an incomplete one is reported as
  *  the list of variables that are missing, so the caller can say which. */
-export function apnsConfigFromEnv(
-  env: Record<string, string | undefined> = process.env,
-): { config: ApnsConfig | null; missing: string[] } {
+export function apnsConfigFromEnv(env: Record<string, string | undefined> = process.env): {
+  config: ApnsConfig | null;
+  missing: string[];
+} {
   const teamId = env.APNS_TEAM_ID?.trim();
   const keyId = env.APNS_KEY_ID?.trim();
   const authKey = env.APNS_AUTH_KEY?.trim();
@@ -481,7 +491,9 @@ export function apnsRequestFor(
  *  on, and "why did my phone stop buzzing" has an answer in the row. */
 export function apnsErrorIsGone(status: number, reason: string | undefined): boolean {
   if (status === 410) return true;
-  return reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic" || reason === "Unregistered";
+  return (
+    reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic" || reason === "Unregistered"
+  );
 }
 
 /** The DER body of the .p8, however it was pasted: with real newlines, with
@@ -591,31 +603,34 @@ async function sendApns(subs: NativeSub[], payload: PushPayload) {
     return { sent: 0, failed: subs.length };
   }
 
-  let sent = 0, failed = 0;
-  await Promise.all(subs.map(async (s) => {
-    try {
-      const req = apnsRequestFor(s.native_token, payload, config.topic);
-      const res = await fetch(`${config.host}${req.path}`, {
-        method: "POST",
-        headers: { authorization: `bearer ${jwt}`, ...req.headers },
-        body: JSON.stringify(req.body),
-      });
-      if (res.status === 200) {
-        sent++;
-        await markSent(s.id);
-        return;
+  let sent = 0,
+    failed = 0;
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        const req = apnsRequestFor(s.native_token, payload, config.topic);
+        const res = await fetch(`${config.host}${req.path}`, {
+          method: "POST",
+          headers: { authorization: `bearer ${jwt}`, ...req.headers },
+          body: JSON.stringify(req.body),
+        });
+        if (res.status === 200) {
+          sent++;
+          await markSent(s.id);
+          return;
+        }
+        const reason: string | undefined = (await res.json().catch(() => ({})))?.reason;
+        // A rejected provider token is ours to fix, and a cached bad one would
+        // keep failing for fifty minutes after the key is corrected.
+        if (res.status === 403) apnsJwtCache = null;
+        await markError(s.id, reason ?? `apns_${res.status}`, apnsErrorIsGone(res.status, reason));
+        failed++;
+      } catch (e: any) {
+        failed++;
+        await markError(s.id, String(e?.message || e)).catch(() => {});
       }
-      const reason: string | undefined = (await res.json().catch(() => ({})))?.reason;
-      // A rejected provider token is ours to fix, and a cached bad one would
-      // keep failing for fifty minutes after the key is corrected.
-      if (res.status === 403) apnsJwtCache = null;
-      await markError(s.id, reason ?? `apns_${res.status}`, apnsErrorIsGone(res.status, reason));
-      failed++;
-    } catch (e: any) {
-      failed++;
-      await markError(s.id, String(e?.message || e)).catch(() => {});
-    }
-  }));
+    }),
+  );
   return { sent, failed };
 }
 
@@ -655,7 +670,8 @@ async function fanOut(rows: Row[], payload: PushPayload) {
     sendApns(ios, payload),
     sendFcm(android, payload),
   ]);
-  let sent = 0, failed = 0;
+  let sent = 0,
+    failed = 0;
   for (const r of results) {
     if (r.status === "fulfilled") {
       sent += r.value.sent;
@@ -671,9 +687,24 @@ const SELECT_COLS = "id, endpoint, p256dh, auth, native_token, platform";
 
 /** Every enabled device a staff user has registered: web, iOS and Android.
  *  Never throws — push is always the best-effort half of something else. */
+/**
+ * Somebody turned off must not go on hearing about the business (#1219). True
+ * when they have staff rows and none is on. Somebody with no staff row at all
+ * is not "off". A failed lookup throws, so nothing is sent.
+ */
+async function isTurnedOff(admin: AdminLike, userId: string): Promise<boolean> {
+  const { data, error } = await admin.from("staff").select("active").eq("user_id", userId);
+  if (error) throw new Error(`staff lookup failed: ${error.message}`);
+  const rows = (data ?? []) as { active: boolean }[];
+  return rows.length > 0 && rows.every((r) => r.active === false);
+}
+
 export async function sendPushToUser(userId: string, payload: PushPayload) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (await isTurnedOff(supabaseAdmin as unknown as AdminLike, userId)) {
+      return { sent: 0, failed: 0 };
+    }
     const { data } = await supabaseAdmin
       .from("push_subscriptions")
       .select(SELECT_COLS)
