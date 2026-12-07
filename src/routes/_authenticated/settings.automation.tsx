@@ -16,7 +16,6 @@ import { pageTitle } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-import { useServiceLines } from "@/components/CommercialOnly";
 
 const key = ["automation"] as const;
 
@@ -36,13 +35,9 @@ function AutomationPage() {
   // and saves it back unchanged, so a business that had a text turned on
   // still has it on the day texting arrives.
   const texting = useClientTexting();
-  // The seasonal deep clean is a pet-waste idea (a spring yard after a
-  // winter's accumulation). Hidden from a business that does not run pet
-  // waste -- unless it is ON, because then it is adding a charge to real
-  // invoices and the owner has to be able to find the switch. Hiding only:
-  // the form still saves the loaded value back unchanged.
-  const { petWaste } = useServiceLines();
-  const showSeasonal = petWaste || !!data.seasonal_deepclean_enabled;
+  // The seasonal deep-clean campaign was a card here until the Settings
+  // regroup (2026-12-07). It is on Settings → Deep clean now, with the charge
+  // it adds; this form no longer sends its fields, so it cannot overwrite them.
 
   const [autoGen, setAutoGen] = useState(data.auto_generate_visits);
   const [days, setDays] = useState(data.auto_generate_days_ahead);
@@ -50,8 +45,6 @@ function AutomationPage() {
   const [remDays, setRemDays] = useState(data.overdue_reminder_days);
   const [ladder, setLadder] = useState<string>((data.dunning_retry_days ?? [1, 3, 7]).join(", "));
   const [pauseAfter, setPauseAfter] = useState<number>(data.dunning_pause_after_failures ?? 3);
-  const [seasonalOn, setSeasonalOn] = useState<boolean>(data.seasonal_deepclean_enabled ?? false);
-  const [seasonalMonths, setSeasonalMonths] = useState<number[]>(data.seasonal_deepclean_months ?? [3, 10]);
   const [nOverdue, setNOverdue] = useState<boolean>(data.notify_sms_overdue_invoice ?? true);
   const [nPayFail, setNPayFail] = useState<boolean>(data.notify_sms_payment_failed ?? true);
   const [nVisitRem, setNVisitRem] = useState<boolean>(data.notify_sms_visit_reminder ?? true);
@@ -67,8 +60,6 @@ function AutomationPage() {
     setRemDays(data.overdue_reminder_days);
     setLadder((data.dunning_retry_days ?? [1, 3, 7]).join(", "));
     setPauseAfter(data.dunning_pause_after_failures ?? 3);
-    setSeasonalOn(data.seasonal_deepclean_enabled ?? false);
-    setSeasonalMonths(data.seasonal_deepclean_months ?? [3, 10]);
     setNOverdue(data.notify_sms_overdue_invoice ?? true);
     setNPayFail(data.notify_sms_payment_failed ?? true);
     setNVisitRem(data.notify_sms_visit_reminder ?? true);
@@ -79,7 +70,6 @@ function AutomationPage() {
   }, [data]);
 
   // #1122: say where the form stands, and ask before leaving unsaved edits.
-  const sameMonths = (a: number[], b: number[]) => a.length === b.length && a.every((m, i) => m === b[i]);
   const dirty =
     autoGen !== data.auto_generate_visits ||
     days !== data.auto_generate_days_ahead ||
@@ -87,8 +77,6 @@ function AutomationPage() {
     remDays !== data.overdue_reminder_days ||
     ladder !== (data.dunning_retry_days ?? [1, 3, 7]).join(", ") ||
     pauseAfter !== (data.dunning_pause_after_failures ?? 3) ||
-    seasonalOn !== (data.seasonal_deepclean_enabled ?? false) ||
-    !sameMonths(seasonalMonths, data.seasonal_deepclean_months ?? [3, 10]) ||
     nOverdue !== (data.notify_sms_overdue_invoice ?? true) ||
     nPayFail !== (data.notify_sms_payment_failed ?? true) ||
     nVisitRem !== (data.notify_sms_visit_reminder ?? true) ||
@@ -114,8 +102,6 @@ function AutomationPage() {
           overdueReminderDays: remDays,
           dunningRetryDays: parsedLadder.slice(0, 6),
           dunningPauseAfterFailures: pauseAfter,
-          seasonalDeepcleanEnabled: seasonalOn,
-          seasonalDeepcleanMonths: seasonalMonths,
           notifySmsOverdueInvoice: nOverdue,
           notifySmsPaymentFailed: nPayFail,
           notifySmsVisitReminder: nVisitRem,
@@ -133,10 +119,6 @@ function AutomationPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const toggleMonth = (m: number) =>
-    setSeasonalMonths((prev) => prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b));
 
   return (
     <div className="space-y-6">
@@ -247,44 +229,6 @@ function AutomationPage() {
         </CardContent>
       </Card>
 
-      {showSeasonal && (
-      <Card>
-        <CardHeader><CardTitle>Seasonal deep-clean campaign</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={seasonalOn} onChange={(e) => setSeasonalOn(e.target.checked)} />
-            Auto-offer deep cleans to active clients each season
-          </label>
-          <div>
-            <Label>Campaign months</Label>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {MONTHS.map((label, i) => {
-                const m = i + 1;
-                const on = seasonalMonths.includes(m);
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => toggleMonth(m)}
-                    disabled={!seasonalOn}
-                    // 26px tall, and never measured until 2026-09-28: the
-                    // sweep had no fixture for this page and drew its error
-                    // boundary instead. Same floor /settings/deep-clean uses.
-                    className={`rounded border px-2 py-1 text-xs touch:min-h-11 touch:min-w-11 shrink-0 ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground"} disabled:opacity-50`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              On the 1st of each selected month, every active service gets a deep-clean visit
-              added, billed at your deep-clean charge on top of the regular visit.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-      )}
 
       <Card>
         <CardHeader><CardTitle>On my way</CardTitle></CardHeader>

@@ -82,25 +82,37 @@ function DeepCleanSettings() {
       <div>
         <h2 className="text-lg font-semibold">Deep clean</h2>
         <p className="text-sm text-muted-foreground">
-          An extra charge added automatically in the months when yards need more work.
+          An extra visit in the months when yards need more work, and the charge it adds.
         </p>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Seasonal deep-clean surcharge</CardTitle>
+          {/* One card since the Settings regroup (2026-12-07). Automation had
+              its own "Seasonal deep-clean campaign" card for the same switch
+              and months, with a different description; both wrote the same
+              columns. This is the one place now, and it says what the nightly
+              run does: an extra visit, billed at the visit price plus this
+              charge once it is done (admin_generate_seasonal_deepcleans). */}
+          <CardTitle>Seasonal deep-clean campaign</CardTitle>
         </CardHeader>
         <CardContent>
           <SettingsLoadGate query={q} what="deep-clean settings" fields={3}>
             <div className="space-y-6">
-              <div className="flex items-center justify-between rounded-md border p-3">
-                <div>
-                  <div className="font-medium">Automatically add a deep-clean charge</div>
+              <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+                <div className="min-w-0">
+                  <div className="font-medium">Add a deep-clean visit each season</div>
                   <div className="text-xs text-muted-foreground">
-                    Added to the first invoice of each selected month for every active recurring
-                    client.
+                    On the 1st of each selected month, every active recurring client gets an extra
+                    deep-clean visit. Once it is done, it is billed at the regular visit price plus
+                    the charge below.
                   </div>
                 </div>
-                <Switch checked={enabled} onCheckedChange={setEnabled} />
+                <Switch
+                  className="shrink-0"
+                  checked={enabled}
+                  onCheckedChange={setEnabled}
+                  aria-label="Add a deep-clean visit each season"
+                />
               </div>
 
               <div>
@@ -132,7 +144,7 @@ function DeepCleanSettings() {
               </div>
 
               <div className="max-w-xs">
-                <Label htmlFor="dc-price">Charge amount (USD)</Label>
+                <Label htmlFor="dc-price">Deep-clean charge, on top of the visit (USD)</Label>
                 <div className="mt-1 flex items-center gap-2">
                   <span className="text-muted-foreground">$</span>
                   <Input
