@@ -67,6 +67,8 @@ function adminBuilder(table: string) {
   return b;
 }
 
+// Consent for account texts has its own tests (account-text-consent-1218).
+vi.mock("@/lib/account-texts.server", () => ({ assertAccountHolderConsented: async () => {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (t: string) => adminBuilder(t) },
 }));
@@ -259,7 +261,7 @@ describe("an account-holder text", () => {
       to: "+15125550199",
       body: "HoundStack: your verification code is 123456.",
       from: platformAccountHolderFrom()!,
-      credentials: { mode: "gateway", purpose: "account_holder" },
+      credentials: { mode: "gateway", purpose: "account_holder", orgId: "org-1" },
     });
     const [sent] = wire();
     expect(sent.url).toBe("https://connector-gateway.lovable.dev/twilio/Messages.json");

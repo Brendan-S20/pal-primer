@@ -12,6 +12,9 @@ function ok(body: unknown, status = 201) {
 
 const fetchMock = vi.fn();
 
+// The consent read has its own tests (account-text-consent-1218.test.ts).
+vi.mock("@/lib/account-texts.server", () => ({ assertAccountHolderConsented: async () => {} }));
+
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
@@ -61,7 +64,7 @@ describe("sendTwilioSms — gateway (platform, account holders only)", () => {
       to: "+15550001111",
       body: "hi",
       from: "+15550002222",
-      credentials: { mode: "gateway", purpose: "account_holder" },
+      credentials: { mode: "gateway", purpose: "account_holder", orgId: "org-1" },
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toContain("connector-gateway.lovable.dev/twilio");
@@ -71,7 +74,7 @@ describe("sendTwilioSms — gateway (platform, account holders only)", () => {
 
   it("throws when neither From nor Messaging Service is supplied", async () => {
     await expect(
-      sendTwilioSms({ to: "+1", body: "x", credentials: { mode: "gateway", purpose: "account_holder" } }),
+      sendTwilioSms({ to: "+1", body: "x", credentials: { mode: "gateway", purpose: "account_holder", orgId: "org-1" } }),
     ).rejects.toThrow(
       /From number or a Messaging Service/,
     );

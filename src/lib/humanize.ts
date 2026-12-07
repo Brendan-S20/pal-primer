@@ -86,6 +86,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   grant_grace_period: "Granted grace period",
   soft_delete_tenant: "Deleted tenant (soft)",
   signup_promo_captured: "Captured signup promo code",
+  sms_consent_withdrawn: "Withdrew account text consent",
   signup_promo_applied: "Applied signup promo code",
   // Added 2026-08-20. Everything below was reachable from the code and had no
   // label; the first two already had rows in the production log.

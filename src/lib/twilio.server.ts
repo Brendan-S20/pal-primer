@@ -1,7 +1,8 @@
 // Server-only Twilio helper. Two credential modes, and every call names one:
 //   - "gateway": the PLATFORM's own Twilio via the Lovable connector gateway,
 //     which owns HoundStack's toll-free number. ACCOUNT HOLDERS ONLY, and the
-//     caller has to say so: `{ mode: "gateway", purpose: "account_holder" }`.
+//     caller has to say so: `{ mode: "gateway", purpose: "account_holder", orgId }`. It
+//     refuses a number whose consent is not on file for that business.
 //   - "direct": a business's own provisioned subaccount, calling the Twilio
 //     REST API with its Account SID + Auth Token. The only way to text a
 //     business's client or lead; get it from `endCustomerSmsSender`.
@@ -29,7 +30,12 @@ export type TwilioCredentials =
   /** HoundStack's own account and toll-free number. `purpose` is not
    *  decoration: it is the declaration that the person texted signs in to
    *  HoundStack, and the ratchet test allowlists every place that makes it. */
-  | { mode: "gateway"; purpose: "account_holder" }
+  | {
+      mode: "gateway";
+      purpose: "account_holder";
+      /** Whose consent covers `to`. Checked at send time (#1218). */
+      orgId: string;
+    }
   /** `brand` is the business's own name. Every text to a business's client
    *  starts with it (carrier rules, and #538): `sendTwilioSms` puts it on the
    *  front of any body that does not already start with it. */
@@ -53,6 +59,11 @@ export async function sendTwilioSms(params: {
   if (creds.mode === "gateway" && creds.purpose !== "account_holder") {
     // The type already refuses this; an `any` on the way in does not.
     throw new Error("The platform number texts account holders only");
+  }
+  if (creds.mode === "gateway") {
+    // Withdrawn in Settings means no account text, whoever the caller is.
+    const { assertAccountHolderConsented } = await import("@/lib/account-texts.server");
+    await assertAccountHolderConsented(creds.orgId, params.to);
   }
   if (!params.from && !params.messagingServiceSid) {
     throw new Error("Twilio send requires a From number or a Messaging Service SID");
