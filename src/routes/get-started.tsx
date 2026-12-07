@@ -397,7 +397,11 @@ function NewBusinessPage() {
                 placeholder="you@yourbusiness.com"
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <Button type="submit" className="w-full" disabled={!step0Valid}>
               Continue
             </Button>
@@ -516,7 +520,11 @@ function NewBusinessPage() {
               smsConsent={smsConsent}
               onSmsConsentChange={setSmsConsent}
             />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
               {/* Once the account exists, going back to change the email or
                   password would only lead to "already has an account". */}
@@ -693,7 +701,11 @@ function JoinTeamPage({ token }: { token: string }) {
                 maxLength={80}
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <Button type="submit" className="w-full" disabled={!valid || busy}>
               {busy ? "Joining…" : "Create account and join"}
             </Button>
