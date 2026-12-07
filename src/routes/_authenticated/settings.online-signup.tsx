@@ -567,8 +567,17 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
           />
         </div>
       </div>
+      {/* What the public form shows when these are empty (signup.functions
+          getPublicSignupForm, then TenantSignupShell): the logo and color
+          from Client portal → Branding, and with none set there, the
+          business name with no logo, in HoundStack's own color. */}
       <p className="text-xs text-muted-foreground">
-        Leave these empty to use the logo and color from Settings → Client portal.
+        Left empty, the form uses your logo and brand color from{" "}
+        <Link to="/settings/client-portal" className="underline underline-offset-2">
+          Client portal → Branding
+        </Link>
+        . If none is set there, it shows your business name without a logo, in HoundStack's
+        default color.
       </p>
 
       <div>
