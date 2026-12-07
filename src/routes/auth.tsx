@@ -271,7 +271,10 @@ function AuthPage() {
         if (cancelled || !r.ok || r.kind !== "staff" || !r.email) return;
         setInvitedEmail(r.email);
         setInvitedOrg(r.organization_name?.trim() || null);
-        setEmail((typed) => (typed.trim() ? typed : r.email!));
+        // The invited address wins over what the browser filled in (#1109):
+        // autofill drops the person's saved address into the box before this
+        // lookup returns, and the accept refuses any other address (#651).
+        setEmail(r.email);
       })
       .catch(() => {
         // A failed lookup leaves the box empty, as it was. Never fatal.
