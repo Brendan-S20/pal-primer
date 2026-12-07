@@ -35,7 +35,7 @@ import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 //                             confirms it no longer accepts the token.
 //   ?connected / ?qbo_error   Where the OAuth callback sends the browser back.
 export const Route = createFileRoute("/_authenticated/settings/accounting")({
-  head: () => ({ meta: [{ title: pageTitle("Accounting", "Settings") }] }),
+  head: () => ({ meta: [{ title: pageTitle("QuickBooks", "Settings") }] }),
   component: AccountingSettings,
 });
 

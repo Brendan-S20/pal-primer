@@ -13,7 +13,7 @@ import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/settings/referrals")({
-  head: () => titleHead("Refer a business", "Settings"),
+  head: () => titleHead("Refer HoundStack", "Settings"),
   component: ReferBusinessPage,
 });
 
@@ -81,7 +81,7 @@ function ReferBusinessPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">Refer a business</h2>
+        <h2 className="text-lg font-semibold">Refer another business to {APP_NAME}</h2>
         <p className="text-sm text-muted-foreground">
           Know another pet service business that could use {APP_NAME}? Share your link. When they
           become a paying customer, you earn{" "}

@@ -207,7 +207,7 @@ describe(`one word for the person who pays: "${WORD}"`, () => {
 
   it("the settings group the client sees is named for them", () => {
     const settings = readFileSync(join(root, "src/routes/_authenticated/settings.tsx"), "utf8");
-    expect(settings).toMatch(/title: "Client-facing"/);
+    expect(settings).toMatch(/title: "For your clients"/);
     expect(settings).toMatch(/label: "Client portal"/);
   });
 });
