@@ -13,7 +13,8 @@ import {
 } from "@/lib/booking-details";
 import { bookedGroomPhrase, bookedGroomSentence } from "@/lib/groom-online";
 
-const searchSchema = z.object({ sr: z.string().uuid().optional() });
+// A damaged id is the same as no id, not a server error.
+const searchSchema = z.object({ sr: z.string().uuid().optional().catch(undefined) });
 
 export const Route = createFileRoute("/signup/success")({
   validateSearch: (s) => searchSchema.parse(s),
@@ -37,6 +38,7 @@ function SuccessPage() {
     enabled: !!sr,
     refetchInterval: (query) => {
       const d = query.state.data as { status?: string } | null | undefined;
+      if (d === null) return false; // no such signup: asking again won't make one
       return d?.status === "provisioned" || d?.status === "failed" ? false : 2000;
     },
   });
@@ -45,6 +47,22 @@ function SuccessPage() {
   const name = q.data?.name;
   const failed = status === "failed";
   const refunded = !!q.data?.refunded;
+
+  // No id, or the server has no such signup: claim no payment. A lookup that
+  // is still loading or has failed (data undefined) is not this case.
+  if (!sr || q.data === null) {
+    return (
+      <TenantSignupShell orgName={null}>
+        <section className="mx-auto max-w-2xl px-6 py-24 text-center">
+          <h1 className="text-3xl font-semibold tracking-tight">We couldn't find this signup</h1>
+          <p className="mt-3 text-muted-foreground">
+            This link doesn't match a signup, so we can't show its status. If you've just paid,
+            contact the business you signed up with before paying again.
+          </p>
+        </section>
+      </TenantSignupShell>
+    );
+  }
 
   return (
     <TenantSignupShell
