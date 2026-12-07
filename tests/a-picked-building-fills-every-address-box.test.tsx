@@ -200,14 +200,14 @@ async function openPropertyStep() {
   await type(el("#dn")!, "Jane Doe");
   for (let i = 0; i < 3 && !el("#st"); i++) await click("Continue");
 }
-const openDrawer = () =>
+const openDrawer = (property: object | null = null) =>
   mount(
     createElement(PropertyDrawer, {
       open: true,
       onClose: () => {},
       clientId: "c1",
       client: { account_type: "residential" },
-      property: null,
+      property,
     } as any),
   );
 
@@ -224,7 +224,7 @@ afterEach(async () => {
 
 describe.each([
   ["new client", openPropertyStep, NEW_CLIENT],
-  ["property drawer", openDrawer, DRAWER],
+  ["property drawer", () => openDrawer(), DRAWER],
 ])("%s address (#1229)", (_name, open, ids) => {
   const [street, city, , zip] = ids;
 
@@ -266,6 +266,31 @@ describe.each([
   });
 });
 
+describe("editing a saved property (#1229)", () => {
+  it("a refused pick does not keep the old city, state and ZIP", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        ...building(true),
+        addressComponents: [
+          part("route", "Renaissance Drive West"),
+          part("locality", "Warren"),
+          part("administrative_area_level_1", "Michigan", "MI"),
+        ],
+      }),
+    );
+    await openDrawer({
+      id: "p1",
+      street: "1 Old Road",
+      city: "Chicago",
+      region: "IL",
+      postal_code: "60610",
+    });
+    await pick("#pd-street");
+    expect(values(DRAWER)).toEqual(["100 Renaissance Center", "", "", ""]);
+    expect(said()).toContain("type the city, state and ZIP");
+  });
+});
+
 describe("what a named building does and does not allow", () => {
   const row = (mainText: string, secondaryText = "Detroit, MI, USA") =>
     addressFromPlace({ ...building(true), suggestion: { mainText, secondaryText } });
@@ -280,5 +305,29 @@ describe("what a named building does and does not allow", () => {
     expect(row("100 Renaissance Center", "Warren, MI, USA").street).toBe("");
     expect(row("100 Brush Street").street).toBe("");
     expect(row("100 Brush St NW").street).toBe("");
+  });
+
+  it("a road with no usual ending is not taken for a building", () => {
+    const woodward = {
+      addressComponents: [
+        part("route", "Woodward Avenue", "Woodward Ave"),
+        part("locality", "Detroit"),
+        part("administrative_area_level_1", "Michigan", "MI"),
+        part("postal_code", "48226"),
+      ],
+      formattedAddress: "Woodward Ave, Detroit, MI 48226, USA",
+    };
+    for (const mainText of ["100 Broadway", "100 Maple Ridge", "100 County Road 12"]) {
+      const got = addressFromPlace({
+        ...woodward,
+        suggestion: { mainText, secondaryText: "Detroit, MI, USA" },
+      });
+      expect(got.street, mainText).toBe("");
+    }
+  });
+
+  it("each building word is accepted, in any case", () => {
+    for (const word of ["Center", "PLAZA", "tower", "Building", "Mall"])
+      expect(row(`100 Renaissance ${word}`).street).toBe(`100 Renaissance ${word}`);
   });
 });

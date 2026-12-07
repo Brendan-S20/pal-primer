@@ -280,11 +280,12 @@ function namesRoute(line: string, route: string): boolean {
 
 /** Is this street line a named building or complex ("100 Renaissance
  *  Center") and not a number on a road? Its place's `route` is a different
- *  name by nature, so the route cannot be asked to confirm it (#1229). */
+ *  name by nature, so the route cannot be asked to confirm it (#1229). Only
+ *  the building words below count: a road can end in almost anything
+ *  ("100 Broadway", "100 Maple Ridge"), so no list of road endings would do. */
+const BUILDING_END = /^(?:center|plaza|tower|building|mall)$/i;
 function namesBuilding(line: string): boolean {
-  const words = line.split(/\s+/);
-  if (words.length > 2 && POST_DIRECTIONAL.test(words[words.length - 1])) words.pop();
-  return HOUSE_NUMBER.test(line) && !STREET_END.test(words[words.length - 1]);
+  return HOUSE_NUMBER.test(line) && BUILDING_END.test(line.split(/\s+/).pop()!);
 }
 
 const same = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();

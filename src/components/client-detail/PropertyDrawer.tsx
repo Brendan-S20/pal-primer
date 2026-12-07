@@ -212,6 +212,23 @@ export function PropertyDrawer({
     if (!property) discardPendingBoundary();
   }
 
+  // A refused pick under a changed street leaves the saved City, State and ZIP
+  // describing the old address (#1229). Empty the ones nobody has changed.
+  function handlePickProblem(problem: AddressPickProblem) {
+    setPickProblem(problem);
+    if (problem !== "unfilled" || !property) return;
+    setForm((f) =>
+      f.street === initial.street
+        ? f
+        : {
+            ...f,
+            city: f.city === initial.city ? "" : f.city,
+            region: f.region === initial.region ? "" : f.region,
+            postalCode: f.postalCode === initial.postalCode ? "" : f.postalCode,
+          },
+    );
+  }
+
   const isCommercial = form.accountType === "commercial";
   const splitList = (s: string) =>
     s
@@ -321,7 +338,7 @@ export function PropertyDrawer({
               value={form.street}
               onChangeText={(t) => setAddressField("street", t)}
               onResolved={applyResolved}
-              onPickProblem={setPickProblem}
+              onPickProblem={handlePickProblem}
               required
             />
             {/* Always mounted, so a screen reader hears the text arrive. */}
