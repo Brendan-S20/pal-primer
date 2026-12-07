@@ -64,7 +64,7 @@ export const TECH_SCREENS: { file: string; only?: string[] }[] = [
   { file: "src/components/MobileTabBar.tsx" },
   { file: "src/components/AppSidebar.tsx" },
   {
-    file: "src/routes/_authenticated/settings.preferences.tsx",
+    file: "src/routes/_authenticated/preferences.tsx",
     only: ["PreferencesPage", "AppearanceCard"],
   },
   // The other two tabs on a tech's bar, and the forward view the sidebar and

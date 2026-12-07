@@ -1219,7 +1219,8 @@ const en = {
     review: "Review",
   },
   preferences: {
-    title: "Preferences",
+    title: "My preferences",
+    thisDeviceOnly: "This phone or computer only.",
     subtitleDevice:
       "How the app looks and behaves on this device. Nothing here changes it for anyone else.",
     themeTitle: "Appearance",

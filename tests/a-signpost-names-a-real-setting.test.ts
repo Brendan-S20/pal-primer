@@ -67,7 +67,7 @@ describe("a signpost names a real setting", () => {
   it("reads the labels it checks against", () => {
     // A parse that silently found nothing would pass every signpost below.
     expect(labels.length).toBeGreaterThan(15);
-    expect(labels).toContain("Preferences");
+    expect(labels).toContain("Business defaults");
     expect(labels).toContain("Plan & billing");
   });
 

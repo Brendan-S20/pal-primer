@@ -364,7 +364,7 @@ export const loadOnboardingStatus = createServerOnlyFn(async (context: AuthedCon
       description:
         "Say if you run the route yourself, or invite a tech. Visits are only handed to people who run routes.",
       done: (fieldStaff.count ?? 0) > 0 || (invites.count ?? 0) > 0,
-      // /settings redirects to /settings/preferences, so this button — the
+      // /settings once redirected to /settings/preferences, so this button — the
       // most-clicked control on an empty dashboard — once delivered the
       // owner to a timezone and branding form instead of the invite panel.
       to: "/setup",

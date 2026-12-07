@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  SlidersHorizontal,
   Sun,
   Users,
 } from "lucide-react";
@@ -367,6 +368,25 @@ export function MobileTabBar() {
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {t("nav.viewAccount")}
+              </span>
+            </span>
+          </Link>
+          {/* My preferences, beside who you are: it is yours, not the
+              business's, and this sheet is where a technician finds it now
+              that it has left Settings (2026-12-07). */}
+          <Link
+            to="/preferences"
+            onClick={() => setMoreOpen(false)}
+            className="flex min-h-14 items-center gap-3 border-b px-4 text-sm transition-colors hover:bg-muted active:bg-muted"
+          >
+            {/* In the avatar's 36px column, so both labels start at one edge. */}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+              <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{t("preferences.title")}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {t("preferences.thisDeviceOnly")}
               </span>
             </span>
           </Link>

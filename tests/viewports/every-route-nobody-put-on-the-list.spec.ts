@@ -13,7 +13,7 @@
  *   settings/addons            2 selects at 40px (now on settings/services)
  *   settings/ai-receptionist   2 checkboxes at 20px
  *   settings/deep-clean       12 month buttons at 34px
- *   settings/preferences       1 timezone select at 40px
+ *   preferences                1 timezone select at 40px
  *   settings/promotions        2 tab buttons at 28px
  *   analytics                  3 range buttons at 24px
  *   concerns                   4 status filters at 38px
@@ -79,6 +79,8 @@ const REDIRECTS = new Set([
   "settings/team",
   // Forwards to settings/services, where the add-on catalog moved (2026-12-07).
   "settings/addons",
+  // Forwards to /preferences since My preferences moved to the account menu.
+  "settings/preferences",
 ]);
 
 /**
@@ -142,7 +144,7 @@ for (const width of [360, 430]) {
       // A rename of the route-file convention would leave this sweeping
       // nothing, and every assertion below passes on an empty list.
       expect(PAGES.length).toBeGreaterThanOrEqual(35);
-      expect(PAGES).toContain("settings/preferences");
+      expect(PAGES).toContain("preferences");
       expect(PAGES).toContain("concerns");
       // And the exclusions are exclusions, not a way to quietly drop a page
       // that started failing.

@@ -91,7 +91,9 @@ export const subscribeClientPush = createServerFn({ method: "POST" })
   });
 
 export const unsubscribeClientPush = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().uuid(), endpoint: z.string().url() }).parse(d))
+  .inputValidator((d) =>
+    z.object({ token: z.string().uuid(), endpoint: z.string().url() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const { requirePortalSession } = await import("@/lib/portal-auth.server");
     await requirePortalSession(data.token);
@@ -218,7 +220,7 @@ export const sendMyselfTestPush = createServerFn({ method: "POST" })
       title: data.title,
       body: data.body,
       tag: "test-notification",
-      url: "/settings/preferences",
+      url: "/preferences",
     });
     return { ok: true as const, sent, failed };
   });

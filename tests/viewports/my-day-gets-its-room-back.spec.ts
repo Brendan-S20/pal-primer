@@ -306,8 +306,8 @@ test("the lock-screen switch is not drawn on the web", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installSignedInSession(page.context());
   await installStubBackend(page.context(), { role: "tech" });
-  await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Preferences" })).toBeVisible({
+  await page.goto("/preferences", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "My preferences" })).toBeVisible({
     timeout: FIRST_PAINT_MS,
   });
   await expect(page.getByText("Haptic feedback")).toBeVisible();

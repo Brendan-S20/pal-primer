@@ -442,7 +442,7 @@ describe("a technician's header has no Help or Weather, and no switch for them",
   });
 
   it("and by Preferences, which then draws no switch for a tech", () => {
-    const prefs = read("src/routes/_authenticated/settings.preferences.tsx");
+    const prefs = read("src/routes/_authenticated/preferences.tsx");
     const card = prefs.slice(prefs.indexOf("function AppearanceCard"));
     expect(card).toMatch(/headerControlsForRole\(role\)/);
     expect(card).toMatch(/roleControls\.help && \(\s*<label/);

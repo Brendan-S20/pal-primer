@@ -39,11 +39,10 @@ const TAB_GROUPS: TabGroup[] = [
   {
     title: "Your business",
     tabs: [
-      // Preferences is THIS DEVICE (language, light or dark, haptics, the
-      // phone menu) and is the one section a technician sees. It leaves
-      // Settings for the account menu in its own change; until then it stays
-      // here so nobody loses it.
-      { label: "Preferences", to: "/settings/preferences", techVisible: true },
+      // Preferences (THIS DEVICE: language, light or dark, haptics, the
+      // phone menu) left Settings on 2026-12-07 for the account menu, as "My
+      // preferences" at /preferences. It is a person's own, not the
+      // business's, and was the one section a technician saw here.
       { label: "Business defaults", to: "/settings/business" },
     ],
   },

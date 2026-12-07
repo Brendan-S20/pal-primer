@@ -13,7 +13,8 @@
  * personal one.
  */
 import { Link } from "@tanstack/react-router";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, SlidersHorizontal, User as UserIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { ReactElement } from "react";
 
 import {
@@ -37,6 +38,7 @@ export function AccountMenu({
   trigger?: ReactElement;
 }) {
   const { staff, authEmail } = useMyProfile();
+  const { t } = useTranslation();
 
   return (
     <DropdownMenu>
@@ -80,6 +82,21 @@ export function AccountMenu({
           <Link to="/profile" className="cursor-pointer">
             <UserIcon className="mr-2 h-4 w-4 shrink-0" />
             Your account
+          </Link>
+        </DropdownMenuItem>
+        {/* This phone or computer only: language, light or dark, haptics, the
+            map app. It was the first entry under Business setup in Settings
+            until 2026-12-07, which said it was the business's. Translated,
+            because a technician opens it. */}
+        <DropdownMenuItem asChild>
+          <Link to="/preferences" className="cursor-pointer items-start">
+            <SlidersHorizontal className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0">
+              <span className="block">{t("preferences.title")}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t("preferences.thisDeviceOnly")}
+              </span>
+            </span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

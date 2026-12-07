@@ -64,7 +64,7 @@ const BUSINESS_CARDS = [
 
 async function checkPreferences(page: Page, label: string, touch: boolean) {
   await signIn(page);
-  await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+  await page.goto("/preferences", { waitUntil: "domcontentloaded" });
   await expect(page.getByText("Appearance", { exact: true }).first()).toBeVisible({
     timeout: FIRST_PAINT_MS,
   });
@@ -127,7 +127,7 @@ test.describe("a technician", () => {
 
   test("reaches their device's preferences and no business settings at all", async ({ page }) => {
     await signIn(page, "tech");
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+    await page.goto("/preferences", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Interface language").first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });
@@ -175,7 +175,7 @@ test.describe("light, dark, or the device's own setting", () => {
 
   test("dark is applied at once and survives a reload", async ({ page }) => {
     await signIn(page);
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+    await page.goto("/preferences", { waitUntil: "domcontentloaded" });
     const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
     await expect(page.getByText("Appearance", { exact: true }).first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
@@ -203,7 +203,7 @@ test.describe("light, dark, or the device's own setting", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await signIn(page);
     await page.addInitScript(() => window.localStorage.setItem("scoop:theme", "system"));
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+    await page.goto("/preferences", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Appearance", { exact: true }).first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });

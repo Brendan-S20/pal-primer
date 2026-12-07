@@ -122,7 +122,7 @@ const STILL_UNNAMED: Record<string, number> = {
  *  role select). These are at zero and stay there. */
 const AXE_NAMED = [
   "src/routes/_authenticated/clients.index.tsx",
-  "src/routes/_authenticated/settings.preferences.tsx",
+  "src/routes/_authenticated/preferences.tsx",
   "src/routes/_authenticated/settings.business.tsx",
   "src/routes/_authenticated/routes.tsx",
   "src/routes/_authenticated/leads.tsx",

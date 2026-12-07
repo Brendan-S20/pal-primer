@@ -1157,7 +1157,8 @@ const zh: TranslationsWithPlurals<"other"> = {
     review: "查看",
   },
   preferences: {
-    title: "偏好设置",
+    title: "我的偏好设置",
+    thisDeviceOnly: "仅限此手机或电脑。",
     subtitleDevice: "应用在此设备上的外观和行为。这里的设置不会影响其他人。",
     themeTitle: "外观",
     themeDescription: "浅色、深色，或跟随此设备的设置。只更改此设备。",

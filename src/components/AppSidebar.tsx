@@ -268,7 +268,10 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       // Settings. Same page, same audience as that section (officeOnly
       // mirrors settings.tsx's tech filter; ROUTE_ROLES is unchanged).
       { title: "Team", url: "/settings/users", icon: UserCog, officeOnly: true },
-      { title: "Settings", url: "/settings", icon: SettingsIcon },
+      // Office only since 2026-12-07: a technician's one section, My
+      // preferences, moved to the account menu, so Settings holds nothing
+      // they can open.
+      { title: "Settings", url: "/settings", icon: SettingsIcon, officeOnly: true },
     ],
   },
 ];
