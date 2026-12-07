@@ -113,7 +113,9 @@ for (const size of WIDTHS) {
         timeout: 20_000,
       });
       // Step 3, with no password prompt anywhere on it.
-      await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Start your 14-day free trial" })).toHaveCount(
+        0,
+      );
       await expect(page.locator("#gs-pass-again")).toHaveCount(0);
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await expect(page.getByText(/asked for again/i)).toHaveCount(0);

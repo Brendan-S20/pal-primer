@@ -70,7 +70,7 @@ test("a create interrupted by a fresh page comes back where it was, and says so"
     timeout: 20_000,
   });
   // Not the blank first step QA saw.
-  await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Start your 14-day free trial" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create my workspace" })).toBeVisible();
   // Sign-up takes no password, so nothing has to be typed again.
   await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled();
@@ -98,7 +98,7 @@ test("a create the server refuses keeps everything and says why", async ({ page 
   await page.getByRole("button", { name: "Create my workspace" }).click();
 
   await expect(page.locator("p.text-destructive")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Start your 14-day free trial" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create my workspace" })).toBeEnabled();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("#gs-org")).toHaveValue(BUSINESS);
