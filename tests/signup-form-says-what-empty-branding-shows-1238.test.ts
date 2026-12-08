@@ -22,10 +22,22 @@ describe("Settings → Signup & quote form → logo and colors", () => {
     );
   });
 
-  it("tells a business with a logo or color saved on the form before #1245 that the form keeps it", () => {
-    expect(page).toMatch(/\{initial\.logoUrl \|\| initial\.brandColor \? \(/);
+  it("picks the line by which old form values are saved (#1245 moved them to Branding)", () => {
+    // Both saved: the form keeps both.
     expect(page).toContain(
       "With no logo or color in Branding, the form keeps the logo and color you saved on it before.",
+    );
+    // Logo only: old logo, default color.
+    expect(page).toContain(
+      "With no logo or color in Branding, the form shows the logo you saved on it before, in HoundStack's default color.",
+    );
+    // Color only: no logo, old color.
+    expect(page).toContain(
+      "With no logo or color in Branding, the form shows your business name without a logo, in the color you saved on it before.",
+    );
+    // The branches test the two values separately, in this order.
+    expect(page).toMatch(
+      /initial\.logoUrl && initial\.brandColor \? "With no logo or color in Branding, the form keeps[^"]*" : initial\.logoUrl \? "[^"]*the logo you saved on it before, in HoundStack's default color\." : initial\.brandColor \? "[^"]*in the color you saved on it before\." : "[^"]*in HoundStack's default color\."/,
     );
   });
 

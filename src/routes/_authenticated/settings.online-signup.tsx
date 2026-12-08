@@ -540,17 +540,26 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
             TenantSignupShell then draws the business name alone, in
             var(--primary). A business with an old form logo or color is
             told that instead, since the default line would be wrong. */}
-        {initial.logoUrl || initial.brandColor ? (
-          <p className="text-xs text-muted-foreground" data-signup-branding-fallback="legacy">
-            With no logo or color in Branding, the form keeps the logo and color you saved on it
-            before.
-          </p>
-        ) : (
-          <p className="text-xs text-muted-foreground" data-signup-branding-fallback>
-            With no logo or color in Branding, the form shows your business name without a logo, in
-            HoundStack's default color.
-          </p>
-        )}
+        <p
+          className="text-xs text-muted-foreground"
+          data-signup-branding-fallback={
+            initial.logoUrl && initial.brandColor
+              ? "legacy"
+              : initial.logoUrl
+                ? "legacy-logo"
+                : initial.brandColor
+                  ? "legacy-color"
+                  : ""
+          }
+        >
+          {initial.logoUrl && initial.brandColor
+            ? "With no logo or color in Branding, the form keeps the logo and color you saved on it before."
+            : initial.logoUrl
+              ? "With no logo or color in Branding, the form shows the logo you saved on it before, in HoundStack's default color."
+              : initial.brandColor
+                ? "With no logo or color in Branding, the form shows your business name without a logo, in the color you saved on it before."
+                : "With no logo or color in Branding, the form shows your business name without a logo, in HoundStack's default color."}
+        </p>
       </div>
 
       <div>
