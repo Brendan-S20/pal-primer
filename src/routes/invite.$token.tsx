@@ -99,7 +99,8 @@ function InvitePage() {
   // #1109 item 1: a teammate invitation whose address has no account goes
   // straight to the join form, which already holds the invited address. An
   // address that has one, or an answer that cannot be had, takes today's path
-  // to sign in.
+  // to sign in. Behind "Create account" since #1230 item 5, so pressing it with
+  // an address that already has an account still lands on sign-in.
   const continueFromInvite = async () => {
     if (!isStaff) return signInTo();
     setContinuing(true);
@@ -201,9 +202,35 @@ function InvitePage() {
                       <>Sign in as <strong>{q.data.email}</strong> to accept.</>
                     )}
                   </div>
-                  <Button className="w-full" disabled={continuing} onClick={continueFromInvite}>
-                    {isStaff ? "Continue" : "Sign in"}
-                  </Button>
+                  {isStaff ? (
+                    // Two ways in, each named (#1230 item 5). One "Continue"
+                    // went to the join form for a new address, and someone
+                    // who already had an account had to find the small
+                    // "Sign in" link on the next screen. Both carry the token.
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        disabled={continuing}
+                        onClick={() => signInTo()}
+                        data-invite-action="sign-in"
+                      >
+                        Sign in
+                      </Button>
+                      <Button
+                        className="w-full"
+                        disabled={continuing}
+                        onClick={continueFromInvite}
+                        data-invite-action="create-account"
+                      >
+                        Create account
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button className="w-full" onClick={() => signInTo()}>
+                      Sign in
+                    </Button>
+                  )}
                 </div>
               ) : session.email?.toLowerCase() !== q.data.email?.toLowerCase() ? (
                 <div className="space-y-2">
