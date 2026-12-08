@@ -218,20 +218,18 @@ describe("consent: the booking link asks, and never requires", () => {
     expect(fns).toMatch(/orgClientSmsConsentWording/);
   });
 
-  it("the quote request still writes no consent field", () => {
+  it("the quote request writes no consent record, only the website box's answer", () => {
+    // The answer is stored on the lead (lib/host-sms-consent.ts). The form's
+    // own box is not part of a quote request, and no client consent is made.
     const api = codeOnly(read("src/routes/api/public/leads.ts"));
-    const insert = api.slice(
-      api.indexOf('.from("leads")'),
-      api.indexOf("if (error)", api.indexOf('.from("leads")')),
-    );
-    expect(insert).not.toMatch(/consent/i);
+    expect(api).not.toMatch(/sms_consent_records|record_client_sms_consent|sms_opt_in/);
   });
 
   it("the paid signup records it as 'booking', only for the number it was given for", () => {
     const hook = codeOnly(read("src/routes/api/public/hooks/stripe.ts"));
     const provision = hook.slice(0, hook.indexOf("Best-effort welcome email"));
     expect(provision).toMatch(/record_client_sms_consent/);
-    expect(provision).toMatch(/_source: "booking"/);
+    expect(provision).toMatch(/_source: sr\.sms_consent_source === "host_page" \? "host_page" : "booking"/);
     expect(provision).toMatch(/digits\(onFile\.primary_phone\) === digits\(sr\.sms_consent_phone\)/);
   });
 
@@ -339,11 +337,12 @@ describe("every signup lands in Leads too", () => {
   it("the signup writes its lead after the entitlement gate and links it", () => {
     const gate = checkout.indexOf('rpc("org_can_add_client"');
     const lead = checkout.indexOf("await recordSignupLead(");
-    const insert = checkout.indexOf('.from("signup_requests")\n      .insert(');
+    const insert = checkout.indexOf("const signupRow = {");
     expect(gate).toBeGreaterThan(0);
     expect(lead).toBeGreaterThan(gate);
     expect(insert).toBeGreaterThan(lead);
     expect(checkout.slice(insert, insert + 200)).toMatch(/lead_id: leadId/);
+    expect(checkout.indexOf('.from("signup_requests")')).toBeGreaterThan(insert);
   });
 
   it("one household is one lead however many times they press Start service", () => {

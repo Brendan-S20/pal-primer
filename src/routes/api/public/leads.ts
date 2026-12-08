@@ -55,6 +55,11 @@ import {
 } from "@/lib/booking-extras";
 import { PET_SIZES } from "@/lib/groom";
 import {
+  hostConsentColumns,
+  hostSmsConsentField,
+  isMissingConsentColumn,
+} from "@/lib/host-sms-consent";
+import {
   bookingDetailsColumns,
   bookingDetailsSchema,
   bookingDetailsProblem,
@@ -114,6 +119,9 @@ const leadSchema = z
     // The first visit's answers (#527): the pets by name, how to get in, and
     // when to start. All optional here; see the check below for why.
     ...bookingDetailsSchema.shape,
+    // The website's own "OK to text me" box, relayed by the embedded form
+    // (lib/host-sms-consent.ts). Dropped, not refused, when invalid.
+    host_sms_consent: hostSmsConsentField,
     // The spam filters (public-form-guard.ts). Unknown rather than a bounded
     // string, so a script that stuffs the honeypot with a novel gets the same
     // calm refusal as one that writes a word, not a validation error naming it.
@@ -410,28 +418,41 @@ export async function handlePublicLeadPost(
       // write. Not open any more, so this ask is a new lead, below.
     }
   }
-  const { data: lead, error } = await (supabaseAdmin.from("leads") as any)
-    .insert({
-      organization_id: orgId,
-      name: data.name,
-      email: data.email.toLowerCase(),
-      phone: data.phone || null,
-      company: data.company || null,
-      location,
-      dog_count: data.dog_count ?? null,
-      frequency,
-      message: messageWithExtras(data.message, extras) || null,
-      source,
-      status: "new",
-      // Only when one was named: a lead from a business that sells one
-      // thing is the row it always was, with no service_id key at all.
-      ...(service ? { service_id: service.id } : {}),
-      // Only the answers given: a lead from an older embedded form is
-      // the row it always was.
-      ...Object.fromEntries(Object.entries(details).filter(([, v]) => v != null)),
-    })
-    .select("id")
-    .single();
+  // A directory quote has no host page, so it never carries an answer.
+  const consent =
+    !fromDirectory && data.host_sms_consent
+      ? hostConsentColumns(data.host_sms_consent, data.phone)
+      : null;
+  const insertLead = (extra: object) =>
+    (supabaseAdmin.from("leads") as any)
+      .insert({ ...row, ...extra })
+      .select("id")
+      .single();
+  const row = {
+    organization_id: orgId,
+    name: data.name,
+    email: data.email.toLowerCase(),
+    phone: data.phone || null,
+    company: data.company || null,
+    location,
+    dog_count: data.dog_count ?? null,
+    frequency,
+    message: messageWithExtras(data.message, extras) || null,
+    source,
+    status: "new",
+    // Only when one was named: a lead from a business that sells one
+    // thing is the row it always was, with no service_id key at all.
+    ...(service ? { service_id: service.id } : {}),
+    // Only the answers given: a lead from an older embedded form is
+    // the row it always was.
+    ...Object.fromEntries(Object.entries(details).filter(([, v]) => v != null)),
+  };
+  // No answer, no consent keys: the columns stay NULL, which is not "no".
+  let { data: lead, error } = await insertLead(consent ?? {});
+  if (consent && isMissingConsentColumn(error)) {
+    console.error("public lead saved without its text answer: migration not applied", orgId);
+    ({ data: lead, error } = await insertLead({}));
+  }
   if (error || !lead?.id) {
     // Postgres's words are for us, not for a homeowner.
     console.error("public lead insert failed", orgId, error?.message);

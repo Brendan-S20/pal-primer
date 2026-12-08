@@ -315,6 +315,19 @@ function LeadsPage() {
                       ) : null}
                     </div>
                   ) : null}
+                  {/* The website's "OK to text me" box. A lead's answer is
+                      not client consent: nothing texts from it. */}
+                  {l.sms_consent != null ? (
+                    <div className="mt-2 break-words text-sm" data-lead-text-answer>
+                      <span className="text-muted-foreground">OK to text (website box):</span>{" "}
+                      <span className="font-medium">{l.sms_consent ? "Yes" : "No"}</span>
+                      {l.sms_consent_at ? (
+                        <> · {formatDateTime(l.sms_consent_at)}</>
+                      ) : (
+                        <> · box left unticked</>
+                      )}
+                    </div>
+                  ) : null}
                   {l.message ? (
                     <p className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm">
                       {l.message}

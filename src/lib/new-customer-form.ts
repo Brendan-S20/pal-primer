@@ -139,10 +139,10 @@ export function leadBodyFromForm(slug: string, f: QuoteRequestForm) {
 }
 
 /** The line under the form, word for word as the hosted lead form had it.
- *  Neither public form has ever shown an SMS consent checkbox or stored a
- *  consent record (see the PR that merged them, and
- *  tests/one-form-for-new-customers.test.ts); this is the disclosure there
- *  was, and it stays exactly as it was. */
+ *  The quote request shows no SMS consent checkbox of its own and writes no
+ *  consent record (tests/one-form-for-new-customers.test.ts). A business's
+ *  website may have a box above the embedded form; its answer is stored on
+ *  the lead (lib/host-sms-consent.ts). This disclosure stays as it was. */
 export const QUOTE_REQUEST_DISCLOSURE = "We'll only use this to follow up about your quote.";
 
 // ── The page's words, when the owner has not chosen their own ──────────────

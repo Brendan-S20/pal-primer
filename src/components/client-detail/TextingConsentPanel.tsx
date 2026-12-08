@@ -127,6 +127,8 @@ export function TextingConsentPanel({ client }: { client: any }) {
             ? ". They opted in themselves from the client portal."
             : client.sms_consent_source === "staff"
               ? ". Recorded by your team."
+              : client.sms_consent_source === "host_page"
+                ? ". They ticked the box on your website when they started service."
               : client.sms_consent_source
                 ? `. Source: ${client.sms_consent_source}`
                 : ""}
