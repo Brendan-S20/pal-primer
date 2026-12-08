@@ -92,7 +92,6 @@ describe("customer links, purchases and sign-in stay in the browser", () => {
     "/legal/privacy",
     "/billing",
     "/settings/billing",
-    "/settings/addons",
     "/platform",
     "/api/public/invoice-pdf",
     "/.well-known/assetlinks.json",

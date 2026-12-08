@@ -6,7 +6,7 @@
  *  size"). Both already exist for the office:
  *
  *    add-ons         addon_services, tagged with the line they belong to
- *                    (Settings -> Add-ons). Only a line's own add-ons are
+ *                    (Settings -> Services). Only a line's own add-ons are
  *                    offered: an untagged one is a pet-waste extra, and a
  *                    pet-waste form is unchanged.
  *    size per pet    service_size_rules, a mobile groom's price for a size

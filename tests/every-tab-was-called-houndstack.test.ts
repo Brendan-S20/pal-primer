@@ -82,6 +82,7 @@ const NO_TITLE_NEEDED: Record<string, string> = {
   "src/routes/_authenticated/settings.lead-form.tsx": "redirects to /settings/online-signup",
   "src/routes/_authenticated/zones.tsx": "redirects to /settings/zones (#864)",
   "src/routes/_authenticated/settings.team.tsx": "redirects to /settings/users (#1030)",
+  "src/routes/_authenticated/settings.addons.tsx": "redirects to /settings/services",
   "src/routes/index.tsx": "redirects to /auth",
   "src/routes/platform.index.tsx": "redirects to /platform/overview",
   "src/routes/portal.$slug.tsx": "resolves the business and redirects",
@@ -93,8 +94,10 @@ const NO_TITLE_NEEDED: Record<string, string> = {
   "src/routes/portal.$slug.$token.property.tsx": "a portal tab; the portal layout titles it",
   "src/routes/portal.$slug.$token.requests.tsx": "a portal tab; the portal layout titles it",
   "src/routes/portal.$slug.$token.account.tsx": "a portal tab; the portal layout titles it",
-  "src/routes/portal.$slug.$token.training.tsx": "a portal page under the layout, opened from the Home card; the layout titles it",
-  "src/routes/portal.$slug.$token.grooming.tsx": "a portal page under the layout, opened from the Home card; the layout titles it",
+  "src/routes/portal.$slug.$token.training.tsx":
+    "a portal page under the layout, opened from the Home card; the layout titles it",
+  "src/routes/portal.$slug.$token.grooming.tsx":
+    "a portal page under the layout, opened from the Home card; the layout titles it",
 };
 
 /** Pages a CUSTOMER of a business reads, reached from a text or an email. */

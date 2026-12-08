@@ -92,6 +92,7 @@
                 <data android:pathPrefix="/waste-log" />
                 <data android:pathPrefix="/zones" />
                 <data android:pathPrefix="/settings/accounting" />
+                <data android:pathPrefix="/settings/addons" />
                 <data android:pathPrefix="/settings/ai" />
                 <data android:pathPrefix="/settings/automation" />
                 <data android:pathPrefix="/settings/blackouts" />

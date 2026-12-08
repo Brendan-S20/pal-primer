@@ -99,6 +99,7 @@ import { TrainingOnly } from "@/components/training/TrainingOnly";
 import { TrainingPackagesCard } from "@/components/settings/TrainingPackagesCard";
 import { TrainingSkillsCard } from "@/components/settings/TrainingSkillsCard";
 import { TrainingSessionRulesCard } from "@/components/settings/TrainingSessionRulesCard";
+import { AddonsCatalog } from "@/components/settings/AddonsCatalog";
 import { ensureTrainingCatalog, listServicePackages } from "@/lib/training-packages.functions";
 import {
   PACKAGE_NEEDED,
@@ -509,6 +510,9 @@ function ServicesPage() {
         <TrainingSkillsCard canEdit={canEdit} />
         <TrainingSessionRulesCard canEdit={can("manage_settings")} />
       </TrainingOnly>
+
+      {/* Add-ons were their own page until the Settings regroup (2026-12-07). */}
+      <AddonsCatalog />
 
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">

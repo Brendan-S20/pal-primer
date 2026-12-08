@@ -391,7 +391,7 @@ describe("pet_waste seeds exactly what the product seeded before lines existed",
   });
 
   it("the settings placeholders read the seed, not their old literals", () => {
-    const addons = codeOnly(read("src/routes/_authenticated/settings.addons.tsx"));
+    const addons = codeOnly(read("src/components/settings/AddonsCatalog.tsx"));
     expect(addons).toMatch(/placeholder=\{example\.code\}/);
     expect(addons).toMatch(/placeholder=\{example\.name\}/);
     const editor = codeOnly(read("src/components/VisitChecklistEditor.tsx"));

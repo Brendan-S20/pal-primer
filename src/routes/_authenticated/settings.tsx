@@ -62,7 +62,6 @@ const TAB_GROUPS: TabGroup[] = [
     title: "Services & prices",
     tabs: [
       { label: "Services", to: "/settings/services" },
-      { label: "Add-ons", to: "/settings/addons" },
       { label: "Zones & pricing", to: "/settings/zones" },
       { label: "Deep clean", to: "/settings/deep-clean", petWasteOnly: true },
     ],

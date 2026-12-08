@@ -419,7 +419,7 @@ export function serviceLineToolsBlurb(lines: readonly ServiceLine[]): string {
 export type LineSeeds = {
   /** One-tap suggestions on the visit checklist editor. */
   checklist: readonly { label: string; required: boolean }[];
-  /** The placeholder on Settings → Add-ons' "New service" form. */
+  /** The placeholder on the add-on catalog's "New add-on" form, in Settings → Services. */
   addOnExample: { code: string; name: string };
   /** Per-visit price multiplier by cadence. Pet waste accumulates, so a
    *  monthly visit is a bigger job than a weekly one; a walk is not. */
