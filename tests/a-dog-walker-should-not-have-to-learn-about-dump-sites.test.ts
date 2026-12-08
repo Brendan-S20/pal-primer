@@ -219,9 +219,11 @@ describe("the gating table: what each set of lines shows", () => {
         "src/routes/_authenticated/settings.zones.tsx",
         /showFirstCleanup =\s*petWaste \|\|/,
       ],
+      // The campaign moved from Automation onto Deep clean (2026-12-07); the
+      // tab is the gate, and it stays while the campaign is on.
       deep_clean: [
-        "src/routes/_authenticated/settings.automation.tsx",
-        /showSeasonal = petWaste \|\|/,
+        "src/routes/_authenticated/settings.tsx",
+        /!t\.petWasteOnly \|\| petWaste \|\| stillInUse\(t\.to\)/,
       ],
       reclean: ["src/lib/portal.functions.ts", /reclean_window_hours: petWaste \?/],
     };
@@ -579,8 +581,9 @@ describe("lines hide; they never refuse a write and never delete", () => {
     expect(read("src/components/ZoneDrawer.tsx")).toMatch(
       /Number\(zone\?\.initial_cleanup_cents \?\? 0\) > 0/,
     );
-    expect(read("src/routes/_authenticated/settings.automation.tsx")).toMatch(
-      /!!data\.seasonal_deepclean_enabled/,
+    // The seasonal campaign is on Deep clean now, whose tab stays while it is on.
+    expect(read("src/routes/_authenticated/settings.automation.tsx")).not.toMatch(
+      /seasonalDeepcleanEnabled/,
     );
     expect(read("src/routes/_authenticated/settings.tsx")).toMatch(
       /deepClean\.data\?\.enabled === true/,
