@@ -59,6 +59,21 @@ export function auditRowMatches(row: AuditSearchRow, filter: string): boolean {
   return auditSearchTerms(row).some((s) => s.toLowerCase().includes(f));
 }
 
+/**
+ * The From/To day pickers (YYYY-MM-DD) as instants in the reader's own time
+ * zone, which is the zone the rows are shown in. Both days are included, so the
+ * upper bound is the midnight AFTER `to` and is exclusive.
+ */
+export function auditDayRange(from: string, to: string): { from?: string; until?: string } {
+  const midnight = (day: string, addDays: number): string | undefined => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    // A half-typed year ("0002") is not a date anyone means.
+    if (!m || Number(m[1]) < 2000) return undefined;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + addDays).toISOString();
+  };
+  return { from: midnight(from, 0), until: midnight(to, 1) };
+}
+
 function formatDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;

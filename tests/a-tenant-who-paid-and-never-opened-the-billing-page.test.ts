@@ -242,7 +242,7 @@ describe("the audit table stopped assuming a person had done it", () => {
   });
 
   it("stops the email lookups keying on a null id", () => {
-    for (const p of ["src/lib/platform.functions.ts", "src/lib/platform-tenant.functions.ts"]) {
+    for (const p of ["src/lib/platform-audit-read.server.ts", "src/lib/platform-tenant.functions.ts"]) {
       const src = codeOnly(readFileSync(ROOT + p, "utf8"));
       expect(src, `${p} looks an email up by a possibly-null id`).toMatch(
         /r\.actor_user_id \? \(?\w+\.get\(r\.actor_user_id\) \?\? null\)? : null/,

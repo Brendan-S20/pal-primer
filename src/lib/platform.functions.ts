@@ -650,69 +650,25 @@ export const getPlatformHealth = createServerFn({ method: "GET" })
     };
   });
 
-export type PlatformAuditRow = {
-  id: string;
-  actor_user_id: string | null;
-  actor_email: string | null;
-  organization_id: string | null;
-  organization_name: string | null;
-  action: string;
-  before_json: any;
-  after_json: any;
-  created_at: string;
-};
+export type { PlatformAuditRow } from "@/lib/platform-audit-read.server";
+
+const auditPageSchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  from: z.string().datetime({ offset: true }).optional(),
+  until: z.string().datetime({ offset: true }).optional(),
+  cursor: z
+    .object({ createdAt: z.string().datetime({ offset: true }), id: z.string().uuid() })
+    .optional(),
+});
 
 export const getPlatformAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d) => auditPageSchema.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: audit, error } = await supabaseAdmin
-      .from("platform_admin_audit")
-      .select("id, actor_user_id, organization_id, action, before_json, after_json, created_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) throw new Error(error.message);
-
-    const orgIds = Array.from(new Set((audit ?? []).map((r) => r.organization_id).filter(Boolean))) as string[];
-    const actorIds = Array.from(new Set((audit ?? []).map((r) => r.actor_user_id).filter(Boolean))) as string[];
-
-    const [orgsRes, actorEmailsMap] = await Promise.all([
-      orgIds.length
-        ? supabaseAdmin.from("organizations").select("id, name").in("id", orgIds)
-        : Promise.resolve({ data: [] as { id: string; name: string }[], error: null as null }),
-      (async () => {
-        const out = new Map<string, string>();
-        // Auth admin API doesn't do bulk lookup; do a limited parallel fetch.
-        await Promise.all(
-          actorIds.slice(0, 50).map(async (uid) => {
-            try {
-              const { data } = await supabaseAdmin.auth.admin.getUserById(uid);
-              if (data?.user?.email) out.set(uid, data.user.email);
-            } catch { /* ignore */ }
-          }),
-        );
-        return out;
-      })(),
-    ]);
-
-    const orgNames = new Map((orgsRes.data ?? []).map((o) => [o.id, o.name] as const));
-
-    const rows: PlatformAuditRow[] = (audit ?? []).map((r) => ({
-      id: r.id,
-      actor_user_id: r.actor_user_id,
-      // Null on a webhook-written row; the label falls back in the UI.
-      actor_email: r.actor_user_id ? (actorEmailsMap.get(r.actor_user_id) ?? null) : null,
-      organization_id: r.organization_id,
-      organization_name: r.organization_id ? orgNames.get(r.organization_id) ?? null : null,
-      action: r.action,
-      before_json: r.before_json,
-      after_json: r.after_json,
-      created_at: r.created_at,
-    }));
-
-    return { rows };
+    const { readAuditPage } = await import("@/lib/platform-audit-read.server");
+    return readAuditPage(supabaseAdmin, data);
   });
 
 // ---------- Plan creation + Stripe mirroring (platform admin → Plans page) ----------
