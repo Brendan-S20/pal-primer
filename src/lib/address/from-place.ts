@@ -278,10 +278,23 @@ function namesRoute(line: string, route: string): boolean {
   return normalizeStreetName(name) === normalizeStreetName(route);
 }
 
+/** Is this street line a named building or complex ("100 Renaissance
+ *  Center") and not a number on a road? Its place's `route` is a different
+ *  name by nature, so the route cannot be asked to confirm it (#1229). Only
+ *  the building words below count: a road can end in almost anything
+ *  ("100 Broadway", "100 Maple Ridge"), so no list of road endings would do. */
+const BUILDING_END = /^(?:center|plaza|tower|building|mall)$/i;
+function namesBuilding(line: string): boolean {
+  return HOUSE_NUMBER.test(line) && BUILDING_END.test(line.split(/\s+/).pop()!);
+}
+
+const same = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
+
 /** Map a Places result to the parts a form stores. Components first, then the
  *  place's formatted address, then the picked suggestion as a last resort (a
- *  street line only when it names the place's route; city and state). The
- *  result may still be incomplete; `isCompletePick` decides. */
+ *  street line only when it names the place's route, or names a building in
+ *  the place's own city and state; city and state). The result may still be
+ *  incomplete; `isCompletePick` decides. */
 export function addressFromPlace(place: PlaceInput): AddressDetails {
   const comps = place.addressComponents ?? [];
   const formatted = (place.formattedAddress ?? "").trim();
@@ -289,6 +302,21 @@ export function addressFromPlace(place: PlaceInput): AddressDetails {
   const mainText = (place.suggestion?.mainText ?? "").trim();
   const secondary = (place.suggestion?.secondaryText ?? "").trim();
   const fromSuggestion = parseFormattedAddress([mainText, secondary].filter(Boolean).join(", "));
+
+  const placeCity =
+    pick(comps, [
+      "locality",
+      "postal_town",
+      "sublocality_level_1",
+      "sublocality",
+      "administrative_area_level_3",
+      "neighborhood",
+    ]) || fromFormatted.city;
+  const placeRegion =
+    stateCode(pick(comps, ["administrative_area_level_1"], true)) ??
+    (pick(comps, ["administrative_area_level_1"], true) || fromFormatted.region);
+  const city = placeCity || fromSuggestion.city;
+  const region = placeRegion || fromSuggestion.region;
 
   const number = pick(comps, ["street_number"]);
   const route = pick(comps, ["route"]);
@@ -304,6 +332,12 @@ export function addressFromPlace(place: PlaceInput): AddressDetails {
     else if (HOUSE_NUMBER.test(fromSuggestion.street) && namesRoute(fromSuggestion.street, route))
       street = fromSuggestion.street;
     else if (HOUSE_NUMBER.test(mainText) && namesRoute(mainText, route)) street = mainText;
+    else if (
+      namesBuilding(mainText) &&
+      same(fromSuggestion.city, placeCity) &&
+      same(fromSuggestion.region, placeRegion)
+    )
+      street = mainText;
     else street = street || pick(comps, ["premise"]) || fromFormatted.street;
   }
   // The person picked a numbered address. A street line with the number gone
@@ -314,24 +348,6 @@ export function addressFromPlace(place: PlaceInput): AddressDetails {
     (HOUSE_NUMBER.test(mainText) || HOUSE_NUMBER.test(fromSuggestion.street))
   )
     street = "";
-
-  const city =
-    pick(comps, [
-      "locality",
-      "postal_town",
-      "sublocality_level_1",
-      "sublocality",
-      "administrative_area_level_3",
-      "neighborhood",
-    ]) ||
-    fromFormatted.city ||
-    fromSuggestion.city;
-
-  const region =
-    stateCode(pick(comps, ["administrative_area_level_1"], true)) ??
-    (pick(comps, ["administrative_area_level_1"], true) ||
-      fromFormatted.region ||
-      fromSuggestion.region);
 
   const postalCode = pick(comps, ["postal_code"]) || fromFormatted.postalCode;
 
@@ -348,7 +364,15 @@ export function addressFromPlace(place: PlaceInput): AddressDetails {
     longitude: typeof lng === "number" ? lng : null,
     formatted: "",
   };
-  details.formatted = formatted || formatAddressLine({ street, unit, city, region, postalCode });
+  // A one-line field stores `formatted`. When the place's own line has no
+  // house number and the picked street does, build the line from the parts so
+  // the number is not dropped (#1229).
+  const lacksNumber =
+    HOUSE_NUMBER.test(street) && !formatted.split(",").some((p) => HOUSE_NUMBER.test(p.trim()));
+  details.formatted =
+    formatted && !lacksNumber
+      ? formatted
+      : formatAddressLine({ street, unit, city, region, postalCode });
   return details;
 }
 

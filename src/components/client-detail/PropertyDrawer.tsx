@@ -21,7 +21,12 @@ import {
 import { BoundarySketch, type PolygonGeoJSON } from "@/components/BoundarySketch";
 import { EditDrawer, DrawerFooter } from "@/components/client-detail/EditDrawer";
 import { partsFromPick } from "@/lib/address/pick";
-import { AddressAutocomplete, type ResolvedAddress } from "@/components/AddressAutocomplete";
+import {
+  ADDRESS_PICK_MESSAGES,
+  AddressAutocomplete,
+  type AddressPickProblem,
+  type ResolvedAddress,
+} from "@/components/AddressAutocomplete";
 // (Badge replaced by MetaChip per Stage 3 taxonomy.)
 import { MetaChip, SectionLabel } from "@/components/client-detail/primitives";
 import { useServiceLines } from "@/components/CommercialOnly";
@@ -138,6 +143,7 @@ export function PropertyDrawer({
     if (open && !wasOpen.current) {
       setForm(initial);
       setMatchedZoneName(null);
+      setPickProblem(null);
       setOverridesDirty(false);
       setPendingBoundary(null);
       setEditedBoundary(initialBoundary);
@@ -149,6 +155,7 @@ export function PropertyDrawer({
     setForm((f) => ({ ...f, [k]: v }));
 
   const [matchedZoneName, setMatchedZoneName] = useState<string | null>(null);
+  const [pickProblem, setPickProblem] = useState<AddressPickProblem | null>(null);
   // The override inputs carry their own unsaved state; the close guard has
   // to know about it too.
   const [overridesDirty, setOverridesDirty] = useState(false);
@@ -177,6 +184,7 @@ export function PropertyDrawer({
     // Every part from the match, the unit included: carrying "#4" from a
     // previous selection onto a different address would save a wrong unit
     // (lib/address/pick.ts, #783).
+    setPickProblem(null);
     const parts = partsFromPick(r.address);
     setForm((f) => ({
       ...f,
@@ -192,6 +200,7 @@ export function PropertyDrawer({
   // the old geocoded pin no longer describes what's typed either — clearing
   // the coords makes the server re-geocode the new address on save.
   function setAddressField(k: "street" | "city" | "postalCode" | "region", v: string) {
+    setPickProblem(null);
     setForm((f) => ({
       ...f,
       [k]: v,
@@ -201,6 +210,23 @@ export function PropertyDrawer({
     }));
     setMatchedZoneName(null);
     if (!property) discardPendingBoundary();
+  }
+
+  // A refused pick under a changed street leaves the saved City, State and ZIP
+  // describing the old address (#1229). Empty the ones nobody has changed.
+  function handlePickProblem(problem: AddressPickProblem) {
+    setPickProblem(problem);
+    if (problem !== "unfilled" || !property) return;
+    setForm((f) =>
+      f.street === initial.street
+        ? f
+        : {
+            ...f,
+            city: f.city === initial.city ? "" : f.city,
+            region: f.region === initial.region ? "" : f.region,
+            postalCode: f.postalCode === initial.postalCode ? "" : f.postalCode,
+          },
+    );
   }
 
   const isCommercial = form.accountType === "commercial";
@@ -312,8 +338,16 @@ export function PropertyDrawer({
               value={form.street}
               onChangeText={(t) => setAddressField("street", t)}
               onResolved={applyResolved}
+              onPickProblem={handlePickProblem}
               required
             />
+            {/* Always mounted, so a screen reader hears the text arrive. */}
+            <p
+              role="status"
+              className={pickProblem ? "mt-1 text-sm text-muted-foreground" : "sr-only"}
+            >
+              {pickProblem && ADDRESS_PICK_MESSAGES[pickProblem]}
+            </p>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="pd-unit">Apt / unit (optional)</Label>
