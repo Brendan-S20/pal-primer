@@ -20,6 +20,12 @@ import { ServiceAreaOnlyForm } from "@/components/SetupServiceArea";
 import { SetupFirstCleanupChoice } from "@/components/SetupFirstCleanupChoice";
 import { BusinessSaveButton, SETUP_BUSINESS_FORM_ID } from "@/components/SetupBusinessSave";
 import {
+  rememberSavedBusiness,
+  SETUP_BUSINESS_SAVE_KEY,
+  useSetupBusinessBusy,
+  type SetupBusinessWritten,
+} from "@/lib/setup-business-saved";
+import {
   businessStepProblem,
   SERVICES_NEEDED_HINT,
   showServicesNeededHint,
@@ -530,8 +536,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   // 08:00-17:00 for a new business) and saved with the step, so the hours
   // every arrival window is computed from are hours the owner has seen.
   const dispatch = dispatchQ.data?.settings as
-    | { workday_start?: string | null; workday_end?: string | null }
-    | undefined;
+    { workday_start?: string | null; workday_end?: string | null } | undefined;
   const dayStartVal =
     dayStart ?? workdayField(dispatch?.workday_start, SETUP_WORKDAY_DEFAULTS.start);
   const dayEndVal = dayEnd ?? workdayField(dispatch?.workday_end, SETUP_WORKDAY_DEFAULTS.end);
@@ -610,10 +615,12 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   // Refreshed on failure too (stepSave): the writes run in turn, so a
   // failure in a later one leaves the earlier ones saved, and Settings must
   // show them.
+  const busy = useSetupBusinessBusy();
   const m = useMutation(
     stepSave({
       qc,
-      save: async () => {
+      mutationKey: SETUP_BUSINESS_SAVE_KEY,
+      save: async (): Promise<SetupBusinessWritten> => {
         // First, because it decides what the later steps ask: a business that
         // does not run pet waste is asked where its day ends, not for a dump
         // site.
@@ -635,15 +642,14 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
           typed: officeEmail,
           ownerEmail: authEmail,
         });
-        await saveBrandingFn({
-          data: {
-            name: nameVal.trim() || undefined,
-            contactPhone: phoneVal.trim() || null,
-            contactAddress: addressVal.trim() || null,
-            country,
-            contactEmail: officeEmailToSave,
-          },
-        });
+        const branding = {
+          name: nameVal.trim() || undefined,
+          contactPhone: phoneVal.trim() || null,
+          contactAddress: addressVal.trim() || null,
+          country,
+          contactEmail: officeEmailToSave,
+        };
+        await saveBrandingFn({ data: branding });
         // The workday (#769) rides the same write, each hour only when it is
         // known (workdayWrite); the zone only when writeTz says so, as before.
         const dispatchWrite = { ...(writeTz ? { timezone: tzVal } : {}), ...workdayWrite };
@@ -653,8 +659,19 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         // taken; an untouched one through suggestPortalSlug, which picks the
         // nearest free one, so another business's name never blocks this step.
         const slugWrite = portalSlugWrite({ saved: savedSlug, typed: portalSlug });
-        if (slugWrite.kind === "set") await setSlugFn({ data: { slug: slugWrite.slug } });
-        else if (slugWrite.kind === "suggest") await suggestSlugFn();
+        const slug =
+          slugWrite.kind === "set"
+            ? await setSlugFn({ data: { slug: slugWrite.slug } })
+            : slugWrite.kind === "suggest"
+              ? await suggestSlugFn()
+              : undefined;
+        return {
+          branding,
+          dispatch: dispatchWrite,
+          lines: linesChanged ? linesVal : undefined,
+          requireCompletionPhoto: photoChoice.write ?? undefined,
+          portalSlug: slug?.slug ?? undefined,
+        };
       },
       refresh: [
         ["org-branding"],
@@ -663,7 +680,8 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         ...(linesChanged ? [["my-org-features"], ["services"]] : []),
         ...(photoChoice.write !== null ? [["my-org-features"]] : []),
       ],
-      saved: () => {
+      saved: (written) => {
+        rememberSavedBusiness(qc, written);
         draft.clear();
         setOfficeEmail(null);
         setPortalSlugText(null);
@@ -685,7 +703,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
       onSubmit={(e) => {
         e.preventDefault();
         // Enter in a field submits too; the held button alone does not stop it.
-        if (businessSaveBlocked(m.isPending, dispatchQ)) return;
+        if (businessSaveBlocked(busy.saving, dispatchQ, busy.refreshing)) return;
         // Every refusal is said twice: a toast, and beside the form where it
         // stays until it is fixed (#942, as step 2 does since #881).
         if (problem) {
@@ -931,8 +949,9 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         </p>
       )}
       <BusinessSaveButton
-        saving={m.isPending}
+        saving={busy.saving}
         dispatch={dispatchQ}
+        refreshing={busy.refreshing}
         describedBy={message ? BUSINESS_ERROR_ID : undefined}
       />
     </form>
@@ -1688,8 +1707,7 @@ function StaffPanel({ onSaved }: { onSaved: () => void }) {
   const [email, setEmail] = useState("");
 
   const mine = (staffQ.data?.staff ?? []).find((s: any) => s.id === me?.id) as
-    | { id: string; is_field_tech: boolean | null }
-    | undefined;
+    { id: string; is_field_tech: boolean | null } | undefined;
   const iRunRoutes = !!mine?.is_field_tech;
 
   const selfMut = useMutation(

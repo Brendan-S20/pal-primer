@@ -32,10 +32,14 @@ export function workdayProblem(start: string, end: string): string | null {
 /** The slice of the dispatch-settings query Save cares about. */
 export type DispatchRead = { isSuccess: boolean; isError: boolean };
 
-/** Whether Save is held: while saving, or while the stored hours are still
- *  being read. */
-export function businessSaveBlocked(saving: boolean, dispatch: DispatchRead): boolean {
-  return saving || !(dispatch.isSuccess || dispatch.isError);
+/** Whether Save is held: while saving, while the stored hours are still being
+ *  read, or while what the step shows is being re-read (#1259). */
+export function businessSaveBlocked(
+  saving: boolean,
+  dispatch: DispatchRead,
+  refreshing = false,
+): boolean {
+  return saving || refreshing || !(dispatch.isSuccess || dispatch.isError);
 }
 
 /** The hours step 1 writes (#797 review). An hour is written only when it is

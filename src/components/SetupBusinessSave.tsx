@@ -13,6 +13,10 @@ import { businessSaveBlocked, type DispatchRead } from "@/lib/setup-workday";
 // the save itself writes only an hour the owner typed (workdayWrite in the
 // setup route), so the fallback still cannot reach the database.
 //
+// It also waits while the shown values are being re-read: a cached answer from
+// before the last save must not be written back (#1259,
+// src/lib/setup-business-saved.ts).
+//
 // Never disabled for a missing answer (#942): what the step still needs is
 // said in words when Save is pressed (src/lib/setup-business-problem.ts), in
 // a role=alert message beside the form that this button is described by.
@@ -29,11 +33,13 @@ export function BusinessSaveButton({
   saving,
   dispatch,
   describedBy,
+  refreshing = false,
 }: {
   saving: boolean;
   dispatch: DispatchRead;
   /** The id of the message saying why the last press did not save. */
   describedBy?: string;
+  refreshing?: boolean;
 }) {
   const loadingHours = !saving && !(dispatch.isSuccess || dispatch.isError);
   return (
@@ -41,11 +47,17 @@ export function BusinessSaveButton({
       <Button
         type="submit"
         form={SETUP_BUSINESS_FORM_ID}
-        disabled={businessSaveBlocked(saving, dispatch)}
+        disabled={businessSaveBlocked(saving, dispatch, refreshing)}
         aria-describedby={describedBy}
         data-setup-action="save"
       >
-        {saving ? "Saving…" : loadingHours ? "Loading your hours…" : "Save and continue"}
+        {saving
+          ? "Saving…"
+          : loadingHours
+            ? "Loading your hours…"
+            : refreshing
+              ? "Loading your details…"
+              : "Save and continue"}
       </Button>
     </SetupStepPrimary>
   );
