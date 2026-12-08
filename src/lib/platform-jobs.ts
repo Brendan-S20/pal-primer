@@ -39,20 +39,40 @@ export function addressOnly(raw: string | null | undefined): string | null {
   return /[^\s<>",;]+@[^\s<>",;]+/.exec(raw)?.[0] ?? null;
 }
 
+/** Any `scheme://` address, cut to the scheme and host. The second userinfo
+ *  form covers a password with an unencoded `/` in it. */
+const URL_IN_TEXT =
+  /\b([a-z][a-z0-9+.-]*:\/\/)(?:[^\s/?#"']*@|[^\s/@"':]*:(?!\d+(?:[/?#\s"']|$))[^\s@"']*@)?([^\s/?#"']+)[^\s"']*/gi;
+
+/** Dates are split out first, so one is never read as part of a phone number. */
+const ISO_DATE = /((?<!\d)\d{4}-\d{2}-\d{2}(?!\d))/;
+
+const maskPhonesIn = (text: string) =>
+  text
+    .split(ISO_DATE)
+    .map((part, i) =>
+      i % 2 ? part : part.replace(/\+?\(?\d(?:[\s().-]{0,2}\d){6,}/g, (m) => maskPhone(m)!),
+    )
+    .join("");
+
 /** An error as an admin may read it. Provider errors quote what they were
  *  sent, so web addresses are cut to the host, keys and long ids are removed,
  *  and phone numbers are masked. */
 export function safeReason(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const text = raw
-    .replace(/\b(https?:\/\/)(?:[^\s/@]+@)?([^\s/?#"']+)[^\s"']*/gi, "$1$2")
-    .replace(/\bBearer\s+\S+/gi, "Bearer [removed]")
-    .replace(/\beyJ[\w-]+(?:\.[\w-]+)*/g, "[removed]")
-    .replace(/\b(?:sk|rk|pk|whsec|sb_secret|sb_publishable|re|SG)[_.][\w.-]{8,}/g, "[removed]")
-    .replace(/\b(?=[\w-]*\d)[\w-]{24,}/g, "[removed]")
-    .replace(/\+?\(?\d(?:[\s().-]{0,2}\d){6,}/g, (m) =>
-      /^\d{4}-\d{2}-\d{2}/.test(m) ? m : maskPhone(m)!,
-    );
+  const text = maskPhonesIn(
+    raw
+      .replace(URL_IN_TEXT, "$1$2")
+      .replace(/\bBearer\s+\S+/gi, "Bearer [removed]")
+      .replace(/\b(Authorization["']?\s*[:=]\s*["']?Basic)\s+[^\s"',;]+/gi, "$1 [removed]")
+      .replace(
+        /\b((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|client[_-]?secret|secret|password)=)[^\s"'&,;]+/gi,
+        "$1[removed]",
+      )
+      .replace(/\beyJ[\w-]+(?:\.[\w-]+)*/g, "[removed]")
+      .replace(/\b(?:sk|rk|pk|whsec|sb_secret|sb_publishable|re|SG)[_.][\w.-]{8,}/g, "[removed]")
+      .replace(/\b(?=[\w-]*\d)[\w-]{24,}/g, "[removed]"),
+  );
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
 

@@ -45,6 +45,36 @@ describe("masking", () => {
     expect(why).toContain("https://api.example.test failed");
   });
 
+  it("leaves a date alone beside a bracket or a number", () => {
+    expect(safeReason("window (2026-12-08) closed")).toBe("window (2026-12-08) closed");
+    expect(safeReason("HTTP 429 2026-12-08 rate limited")).toBe("HTTP 429 2026-12-08 rate limited");
+  });
+
+  it("masks a phone number that follows or precedes a date", () => {
+    expect(safeReason("since 2026-12-08 3135551234 unreachable")).toBe(
+      "since 2026-12-08 •••• 1234 unreachable",
+    );
+    expect(safeReason("3135551234 2026-12-08")).toBe("•••• 1234 2026-12-08");
+  });
+
+  it("strips credentials from an address of any scheme", () => {
+    expect(safeReason("postgres://admin:hunter2@db.example.test:5432/app down")).toBe(
+      "postgres://db.example.test:5432 down",
+    );
+    expect(safeReason("redis://:s3cretpw@cache:6379")).toBe("redis://cache:6379");
+    expect(safeReason("https://user:p/ss@host.test/a")).toBe("https://host.test");
+    expect(safeReason("amqp://u:p@ss@mq.test/v")).toBe("amqp://mq.test");
+    expect(safeReason("https://host.test:8443/a@b")).toBe("https://host.test:8443");
+  });
+
+  it("removes Basic authorization and key=value secrets", () => {
+    expect(safeReason("Authorization: Basic dXNlcjpwdw== refused")).toBe(
+      "Authorization: Basic [removed] refused",
+    );
+    expect(safeReason("bad api_key=ab12cd34ef56&x=1")).toBe("bad api_key=[removed]&x=1");
+    expect(safeReason("Basic subscription required")).toBe("Basic subscription required");
+  });
+
   it("drops what a webhook receiver replied with, and a recipient's name", () => {
     expect(webhookReason('HTTP 500: {"body":"see you at 9"}')).toBe("HTTP 500");
     expect(addressOnly("Pat Doe <pat@example.test>")).toBe("pat@example.test");
