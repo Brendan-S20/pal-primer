@@ -88,7 +88,7 @@ export function MobileTabBar() {
   // Above the `!role` early return: hooks cannot be conditional.
   const { signOut, dialog: signOutDialog } = useOfflineSignOut();
   const { confirm: confirmSignOut, dialog: confirmSignOutDialog } = useConfirmDialog();
-  const { staff: me } = useMyProfile();
+  const { staff: me, loading: meLoading } = useMyProfile();
   const { t } = useTranslation();
   // Also above the early return, and for the same reason.
   const navVisibility = useNavVisibility();
@@ -361,6 +361,7 @@ export function MobileTabBar() {
               avatarPath={me?.avatar_url}
               seed={me?.id}
               className="h-9 w-9"
+              loading={meLoading}
             />
             <span className="min-w-0">
               <span className="block truncate font-medium">

@@ -37,7 +37,7 @@ export function AccountMenu({
    *  header's avatar is drawn when this is left out. */
   trigger?: ReactElement;
 }) {
-  const { staff, authEmail } = useMyProfile();
+  const { staff, authEmail, loading } = useMyProfile();
   const { t } = useTranslation();
 
   return (
@@ -66,6 +66,7 @@ export function AccountMenu({
               seed={staff?.id}
               className="h-8 w-8"
               textClassName="text-xs"
+              loading={loading}
             />
           </span>
         </DropdownMenuTrigger>

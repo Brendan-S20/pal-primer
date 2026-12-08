@@ -26,6 +26,7 @@ import {
 } from "@/lib/setup-business-problem";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useMyProfile } from "@/hooks/useMyProfile";
+import { prefetchSetupBusinessStep, SETTINGS_PREFETCH_STALE_MS } from "@/lib/settings-prefetch";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { reconcileSetupBusinessDraft, setupBusinessStored } from "@/lib/setup-business-draft";
 import { DraftRestoredNotice } from "@/components/DraftRestoredNotice";
@@ -155,6 +156,11 @@ export const Route = createFileRoute("/_authenticated/setup")({
     // step 1 preselects it in place of the bare pet-waste default.
     service: requestedServiceLine(s.service),
   }),
+  loaderDeps: ({ search }) => ({ step: search.step }),
+  // #1230: step 1's reads start beside the setup progress, not after it.
+  loader: ({ context, deps }) => {
+    prefetchSetupBusinessStep(context.queryClient, context.organization?.role, deps.step);
+  },
   component: SetupPage,
 });
 
@@ -417,8 +423,16 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   const saveBrandingFn = useServerFn(updateOrgBranding);
   const dispatchFn = useServerFn(getDispatchSettings);
   const saveDispatchFn = useServerFn(updateDispatchSettings);
-  const brandingQ = useQuery({ queryKey: ["org-branding"], queryFn: () => brandingFn() });
-  const dispatchQ = useQuery({ queryKey: ["dispatch-settings"], queryFn: () => dispatchFn() });
+  const brandingQ = useQuery({
+    queryKey: ["org-branding"],
+    queryFn: () => brandingFn(),
+    staleTime: SETTINGS_PREFETCH_STALE_MS,
+  });
+  const dispatchQ = useQuery({
+    queryKey: ["dispatch-settings"],
+    queryFn: () => dispatchFn(),
+    staleTime: SETTINGS_PREFETCH_STALE_MS,
+  });
   const saveLinesFn = useServerFn(setServiceLines);
   const savePhotoFn = useServerFn(setRequireCompletionPhoto);
   const { can } = usePermissions();
