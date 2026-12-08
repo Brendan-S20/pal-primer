@@ -527,12 +527,22 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
     <div className="space-y-4 rounded-lg border bg-card p-4">
       <h2 className="text-sm font-medium">Customize the form</h2>
 
-      <p className="text-sm">
-        Logo and colors:{" "}
-        <Link to="/settings/branding" className="underline">
-          Branding
-        </Link>
-      </p>
+      <div className="space-y-1">
+        <p className="text-sm">
+          Logo and colors:{" "}
+          <Link to="/settings/branding" className="underline">
+            Branding
+          </Link>
+        </p>
+        {/* What the public form shows when Branding is empty (#1238):
+            getPublicSignupForm sends no logo and no color, and
+            TenantSignupShell then draws the business name alone, in
+            var(--primary). */}
+        <p className="text-xs text-muted-foreground" data-signup-branding-fallback>
+          With no logo or color in Branding, the form shows your business name without a logo, in
+          HoundStack's default color.
+        </p>
+      </div>
 
       <div>
         <Label htmlFor="form-headline" className="text-xs">
