@@ -340,15 +340,18 @@ async function provisionSignup(
     // nightly job ran, which is up to a day of "did my payment work?" on the
     // one screen they were sent to.
     //
-    // Guarded, and the guard is the point: `generateVisitHorizon` already
+    // The AsService variant: the webhook has no signed-in user, and the plain
+    // one's RPC raised "Not authorized" here, silently, so no visits were made.
+    //
+    // Guarded, and the guard is the point: it already
     // swallows an RPC error, but nothing stops it throwing for another reason,
     // and provisioning has succeeded by this line. A thrown error here would
     // fall into the catch below, mark a provisioned signup 'failed', and refund
     // a customer who now has an account — so the schedule being late must not
     // be able to become the sale being reversed.
     try {
-      const { generateVisitHorizon } = await import("@/lib/visit-generation.server");
-      if (weeks) await generateVisitHorizon(supabaseAdmin, sr.organization_id);
+      const { generateVisitHorizonAsService } = await import("@/lib/visit-generation.server");
+      if (weeks) await generateVisitHorizonAsService(supabaseAdmin, sr.organization_id);
     } catch (e) {
       console.error("signup visit generation failed", signupRequestId, e);
     }

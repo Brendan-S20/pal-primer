@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { APP_NAME } from "@/lib/scoop";
 
 // The public signup pages wear the TENANT's brand, not ours.
@@ -77,6 +77,7 @@ export function TenantSignupShell({
   // so a tenant who has set no brand colour gets the product's palette instead
   // of a stripe of some arbitrary blue.
   const accent = brandColor || "var(--primary)";
+  const footerRef = useEmbedHeight();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="h-1.5 w-full" style={{ backgroundColor: accent }} />
@@ -95,7 +96,7 @@ export function TenantSignupShell({
       </header>
       )}
       <main>{children}</main>
-      <footer className={`${compact ? "mt-6" : "mt-16"} border-t bg-muted/30`}>
+      <footer ref={footerRef} className={`${compact ? "mt-6" : "mt-16"} border-t bg-muted/30`}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-muted-foreground sm:px-6">
           {compact ? (
             <div data-embed-footer>
@@ -129,4 +130,40 @@ export function TenantSignupShell({
       </footer>
     </div>
   );
+}
+
+/** Inside an iframe on a business's own site, tells the parent page how tall
+ *  the content is, so its frame can follow. A fixed frame height cut off the
+ *  payment step: entering a card adds about 1,000px, and the frame was sized
+ *  for the first screen. Measured to the footer's bottom, not the document,
+ *  because the shell's min-h-screen would hold the document at the frame's
+ *  own height and the number could never shrink (the success page is short).
+ *  Sends a number only; any parent may read it, and it carries nothing else. */
+const EMBED_HEIGHT_MESSAGE = "houndstack:embed-height";
+function useEmbedHeight() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let framed: boolean;
+    try {
+      framed = window.self !== window.top;
+    } catch {
+      framed = true;
+    }
+    const footer = ref.current;
+    const main = footer?.previousElementSibling;
+    if (!framed || !footer || !main || typeof ResizeObserver === "undefined") return;
+    let last = 0;
+    const send = () => {
+      const height = Math.ceil(footer.getBoundingClientRect().bottom + window.scrollY);
+      if (height === last) return;
+      last = height;
+      window.parent.postMessage({ type: EMBED_HEIGHT_MESSAGE, height }, "*");
+    };
+    const ro = new ResizeObserver(send);
+    ro.observe(main);
+    ro.observe(footer);
+    send();
+    return () => ro.disconnect();
+  }, []);
+  return ref;
 }

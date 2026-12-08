@@ -22,13 +22,14 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), interest-cohort=()",
 };
 
-/** The one page meant to sit in an iframe on a business's own website: the
- *  embed code in Settings > Online signup pastes /signup/<slug>?embed=1. Frame
- *  headers here would blank every one of those embeds. One segment after
- *  /signup, and not /signup/success (a normal page). */
+/** The pages meant to sit in an iframe on a business's own website: the
+ *  embed code in Settings > Online signup pastes /signup/<slug>?embed=1, and
+ *  after payment that form moves its own frame to /signup/success. Frame
+ *  headers on either would blank the embed (the success page did: the browser
+ *  showed an error where "You're in" belonged). One segment after /signup.
+ *  The success page shows status only, no inputs. */
 export function isSignupEmbedPath(pathname: string): boolean {
-  const m = /^\/signup\/([^/]+)\/?$/.exec(pathname);
-  return !!m && m[1] !== "success";
+  return /^\/signup\/[^/]+\/?$/.test(pathname);
 }
 
 /** Adds the headers the response does not already carry. A route that set its
