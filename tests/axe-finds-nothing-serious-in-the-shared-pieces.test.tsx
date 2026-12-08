@@ -143,7 +143,7 @@ async function scan(): Promise<Found[]> {
 }
 
 async function preferencesPage(): Promise<ReactElement> {
-  const mod = await import("@/routes/_authenticated/settings.preferences");
+  const mod = await import("@/routes/_authenticated/preferences");
   const route = mod.Route as unknown as { options: { component: () => ReactElement } };
   return createElement(route.options.component);
 }

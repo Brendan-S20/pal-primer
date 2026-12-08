@@ -77,6 +77,7 @@ export const APP_LINK_PATH_PREFIXES: readonly string[] = [
   "/onboarding",
   "/payments",
   "/pricing-drift",
+  "/preferences",
   "/profile",
   "/properties",
   "/quotes",

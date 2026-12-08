@@ -79,6 +79,7 @@
                 <data android:pathPrefix="/onboarding" />
                 <data android:pathPrefix="/payments" />
                 <data android:pathPrefix="/pricing-drift" />
+                <data android:pathPrefix="/preferences" />
                 <data android:pathPrefix="/profile" />
                 <data android:pathPrefix="/properties" />
                 <data android:pathPrefix="/quotes" />

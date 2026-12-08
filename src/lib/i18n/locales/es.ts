@@ -1208,7 +1208,8 @@ const es: Translations = {
     review: "Revisar",
   },
   preferences: {
-    title: "Preferencias",
+    title: "Mis preferencias",
+    thisDeviceOnly: "Solo este teléfono o computadora.",
     subtitleDevice:
       "Cómo se ve y se comporta la app en este dispositivo. Nada de esto cambia para nadie más.",
     themeTitle: "Apariencia",

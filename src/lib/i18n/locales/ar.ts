@@ -1297,7 +1297,8 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
     review: "مراجعة",
   },
   preferences: {
-    title: "التفضيلات",
+    title: "تفضيلاتي",
+    thisDeviceOnly: "هذا الهاتف أو الكمبيوتر فقط.",
     subtitleDevice: "شكل التطبيق وطريقة عمله على هذا الجهاز. لا يتغيّر شيء هنا لأي شخص آخر.",
     themeTitle: "المظهر",
     themeDescription: "فاتح أو داكن أو مطابق لإعداد هذا الجهاز. يتغيّر هذا الجهاز فقط.",

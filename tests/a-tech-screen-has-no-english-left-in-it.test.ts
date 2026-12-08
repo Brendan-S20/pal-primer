@@ -213,7 +213,7 @@ describe("the screens a technician reads have no English written into them", () 
     // apps the Directions button can open, which are what those apps are
     // called in Spanish too.
     expect(escapes.map((e) => e.replace(/:\d+$/, ""))).toEqual([
-      "src/routes/_authenticated/settings.preferences.tsx",
+      "src/routes/_authenticated/preferences.tsx",
     ]);
   });
 });

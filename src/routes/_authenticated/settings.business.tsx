@@ -76,7 +76,8 @@ function BusinessDefaultsPage() {
         <h2 className="text-lg font-semibold">Business defaults</h2>
         <p className="text-sm text-muted-foreground">
           Rules and defaults the whole business uses. A change here applies to everyone on the team
-          and to what your clients see. Settings that only affect this device are under Preferences.
+          and to what your clients see. Settings that only affect this phone or computer are under
+          My preferences, in your account menu.
         </p>
       </div>
       {/* The org's clock, and every "today" judgement in the product reads

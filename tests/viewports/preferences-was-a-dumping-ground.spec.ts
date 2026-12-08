@@ -27,8 +27,8 @@ test.describe("preferences is preferences again", () => {
   test("the page is no longer four screens of unrelated settings", async ({ page }) => {
     await installSignedInSession(page);
     await installStubBackend(page);
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Settings" }).first()).toBeVisible({
+    await page.goto("/preferences", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "My preferences" }).first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });
     await page.waitForTimeout(800);
@@ -46,7 +46,9 @@ test.describe("preferences is preferences again", () => {
     await installSignedInSession(page);
     await installStubBackend(page);
     await page.goto("/settings/client-portal", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Portal sign-in address").first()).toBeVisible({ timeout: FIRST_PAINT_MS });
+    await expect(page.getByText("Portal sign-in address").first()).toBeVisible({
+      timeout: FIRST_PAINT_MS,
+    });
     await expect(page.getByText("Client portal branding & policy").first()).toBeVisible();
     // The business name lives on that card and is the one field with a
     // validator behind it; if the card moved without its state it would render
@@ -57,12 +59,16 @@ test.describe("preferences is preferences again", () => {
   test("the settings nav offers it", async ({ page }) => {
     await installSignedInSession(page);
     await installStubBackend(page);
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+    // My preferences left Settings for the account menu (2026-12-07), so the
+    // settings nav is read from the page Settings now opens on.
+    await page.goto("/settings/business", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings" }).first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });
     // Below md the nav is a sheet behind a switcher, so open it first.
-    const switcher = page.getByRole("button", { name: /Preferences|Choose a section/ }).first();
+    const switcher = page
+      .getByRole("button", { name: /Business defaults|Choose a section/ })
+      .first();
     if (await switcher.isVisible().catch(() => false)) await switcher.click();
     await expect(page.getByRole("link", { name: "Client portal" }).first()).toBeVisible({
       timeout: 10_000,

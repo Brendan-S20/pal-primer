@@ -129,7 +129,7 @@ describe("light, dark, or the device's own setting", () => {
 });
 
 describe("Preferences is this device; Business defaults is the business", () => {
-  const prefs = read("src/routes/_authenticated/settings.preferences.tsx");
+  const prefs = read("src/routes/_authenticated/preferences.tsx");
   const business = read("src/routes/_authenticated/settings.business.tsx");
   const BUSINESS_CARDS = [
     "TimeZoneCard",
@@ -162,11 +162,11 @@ describe("Preferences is this device; Business defaults is the business", () => 
   it("is on the settings rail, and never offered to a technician", () => {
     const rail = read("src/routes/_authenticated/settings.tsx");
     expect(rail).toMatch(/\{ label: "Business defaults", to: "\/settings\/business" \}/);
-    expect(rail).toMatch(
-      /\{ label: "Preferences", to: "\/settings\/preferences", techVisible: true \}/,
-    );
+    // My preferences is in the account menu now, not on the rail (2026-12-07).
+    expect(rail).not.toMatch(/to: "\/settings\/preferences"/);
+    expect(read("src/components/AccountMenu.tsx")).toContain('to="/preferences"');
     expect(canAccess("tech", "/settings/business")).toBe(false);
-    expect(canAccess("tech", "/settings/preferences")).toBe(true);
+    expect(canAccess("tech", "/preferences")).toBe(true);
     expect(canAccess("owner", "/settings/business")).toBe(true);
     expect(canAccess("office_manager", "/settings/business")).toBe(true);
   });

@@ -77,7 +77,9 @@ const NO_TITLE_NEEDED: Record<string, string> = {
     "the empty pane inside Messages, which titles itself",
   "src/routes/_authenticated/billing.tsx": "redirects to /settings/billing before painting",
   "src/routes/_authenticated/ai-tools.tsx": "redirects to /dashboard before painting",
-  "src/routes/_authenticated/settings.index.tsx": "redirects to /settings/preferences",
+  "src/routes/_authenticated/settings.index.tsx":
+    "redirects to /settings/business, or /preferences for a technician",
+  "src/routes/_authenticated/settings.preferences.tsx": "redirects to /preferences",
   "src/routes/_authenticated/settings.payments.tsx": "redirects to /payments",
   "src/routes/_authenticated/settings.lead-form.tsx": "redirects to /settings/online-signup",
   "src/routes/_authenticated/zones.tsx": "redirects to /settings/zones (#864)",
@@ -130,7 +132,7 @@ const IN_THE_DEVICES_LANGUAGE = [
   "src/routes/_authenticated/my-schedule.tsx",
   "src/routes/_authenticated/waste-log.tsx",
   "src/routes/_authenticated/notifications.tsx",
-  "src/routes/_authenticated/settings.preferences.tsx",
+  "src/routes/_authenticated/preferences.tsx",
 ];
 
 describe("the title format", () => {

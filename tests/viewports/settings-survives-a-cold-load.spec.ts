@@ -6,7 +6,8 @@ import { FIRST_PAINT_MS } from "./fixtures/first-paint";
 test.describe.configure({ mode: "parallel" });
 
 const aliases = [
-  ["/settings", "/settings/preferences", "Preferences"],
+  ["/settings", "/settings/business", "Business defaults"],
+  ["/settings/preferences", "/preferences", "My preferences"],
   ["/settings/payments?connected=1", "/payments", "Payments"],
   ["/billing?checkout=success", "/settings/billing", "Plan & billing"],
   ["/settings/lead-form", "/settings/online-signup", "Signup & quote form"],
@@ -60,7 +61,7 @@ for (const thrown of ["undefined", "null", "false", '"unexpected"']) {
     await installSignedInSession(page);
     await installStubBackend(page);
     let injected = false;
-    await page.route("**/src/routes/_authenticated/settings.preferences.tsx*", async (route) => {
+    await page.route("**/src/routes/_authenticated/preferences.tsx*", async (route) => {
       const response = await route.fetch();
       const source = await response.text();
       const body = source.replace(/function PreferencesPage\(\) \{/, (match) => {
@@ -69,7 +70,7 @@ for (const thrown of ["undefined", "null", "false", '"unexpected"']) {
       });
       await route.fulfill({ response, body });
     });
-    await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+    await page.goto("/preferences", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });
@@ -105,7 +106,7 @@ test("the root recovery catches a throw outside the route tree", async ({ page }
     injected = body !== source;
     await route.fulfill({ response, body });
   });
-  await page.goto("/settings/preferences", { waitUntil: "domcontentloaded" });
+  await page.goto("/preferences", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "This page didn't load" })).toBeVisible({
     timeout: FIRST_PAINT_MS,
   });

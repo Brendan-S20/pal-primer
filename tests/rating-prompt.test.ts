@@ -258,7 +258,7 @@ describe("the static Rate HoundStack link", () => {
     expect(bail).toBeLessThan(card.indexOf("return ("));
     // The Preferences page draws it, and it is the only way onto that page.
     const prefs = fs.readFileSync(
-      path.join(root, "src/routes/_authenticated/settings.preferences.tsx"),
+      path.join(root, "src/routes/_authenticated/preferences.tsx"),
       "utf8",
     );
     expect(prefs).toContain("<RateAppCard />");

@@ -114,9 +114,14 @@ describe("Settings sub-pages agree on what a heading is", () => {
   });
 
   it("the two that opened straight into a card now say what they are for", () => {
-    for (const name of ["settings.deep-clean.tsx", "settings.preferences.tsx"]) {
-      const src = readFileSync(join(root, "src/routes/_authenticated", name), "utf8");
-      expect(src).toMatch(/<h2 className="text-lg font-semibold">/);
-    }
+    const deepClean = readFileSync(
+      join(root, "src/routes/_authenticated/settings.deep-clean.tsx"),
+      "utf8",
+    );
+    expect(deepClean).toMatch(/<h2 className="text-lg font-semibold">/);
+    // My preferences left the settings rail for the account menu (2026-12-07)
+    // and is a page of its own now, so it names itself with the page heading.
+    const prefs = readFileSync(join(root, "src/routes/_authenticated/preferences.tsx"), "utf8");
+    expect(prefs).toMatch(/<h1 className="text-2xl font-semibold">/);
   });
 });

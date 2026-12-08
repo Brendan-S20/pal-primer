@@ -115,9 +115,10 @@ describe("the Team entry", () => {
         );
       }
     }
-    // Only the Team entry carries the new flag.
+    // Team carries the flag, and so does Settings since a technician's one
+    // page there, My preferences, moved to the account menu (2026-12-07).
     const flagged = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.officeOnly);
-    expect(flagged.map((i) => i.url)).toEqual(["/settings/users"]);
+    expect(flagged.map((i) => i.url)).toEqual(["/settings/users", "/settings"]);
   });
 
   it("is named in all four languages", () => {
