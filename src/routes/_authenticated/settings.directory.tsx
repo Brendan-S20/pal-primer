@@ -145,7 +145,8 @@ function DirectorySettings() {
     const listed = new Map((p?.listed ?? []).map((l) => [l.service_id, l.price_from_cents]));
     const next: FormSnapshot = {
       published: !!p?.published,
-      displayName: p?.display_name ?? data.orgName,
+      // Empty until the owner types it: the public name is their call.
+      displayName: p?.display_name ?? "",
       slug: p?.slug ?? slugFromName(data.orgName || "my-business"),
       bio: p?.bio ?? "",
       showLogo: !!p?.show_logo,
@@ -408,17 +409,33 @@ function DirectorySettings() {
               placeholder="Who you are, how long you've been doing this, what makes you different. No phone numbers or addresses: quotes come through the form."
             />
           </div>
-          <label className="flex min-h-11 items-center gap-3 md:col-span-2">
+        </div>
+
+        <section className="space-y-2 rounded-lg border bg-card p-4" data-directory-logo>
+          <h3 className="font-medium">Logo</h3>
+          <label className="flex min-h-11 items-center gap-3">
             <Checkbox
-              checked={showLogo}
+              checked={data.hasLogo && showLogo}
               onCheckedChange={(v) => setShowLogo(v === true)}
               disabled={!data.hasLogo || !canEdit}
+              aria-describedby="dir-logo-note"
             />
-            <span className="min-w-0 text-sm">
-              Show my logo{data.hasLogo ? "" : " (add one in Client portal settings first)"}
-            </span>
+            <span className="min-w-0 text-sm">Show my logo</span>
           </label>
-        </div>
+          <p id="dir-logo-note" className="text-xs text-muted-foreground">
+            {data.hasLogo ? (
+              "Uses your logo from Branding."
+            ) : (
+              <>
+                No logo yet. Add it in{" "}
+                <Link to="/settings/branding" className="underline">
+                  Settings → Branding
+                </Link>
+                , then tick this.
+              </>
+            )}
+          </p>
+        </section>
 
         <TaglineAndHighlights
           tagline={tagline}
@@ -607,9 +624,9 @@ function DirectorySettings() {
             {save.isPending ? "Saving…" : published ? "Save and publish" : "Save, not listed"}
           </Button>
           <SaveStatus dirty={dirty} saved={saved} />
-          {contentProblem || (published && publishProblem) ? (
+          {contentProblem || (published && publishProblem) || !displayName.trim() ? (
             <p className="min-w-0 text-sm text-muted-foreground">
-              {contentProblem ?? publishProblem}
+              {contentProblem ?? (published ? publishProblem : null) ?? "Add the name to show."}
             </p>
           ) : null}
         </div>

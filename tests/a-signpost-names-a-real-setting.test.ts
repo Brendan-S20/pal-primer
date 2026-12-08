@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
 /**
@@ -37,7 +37,8 @@ const SRC = join(ROOT, "src");
 function settingsLabels(): string[] {
   const src = readFileSync(join(SRC, "routes", "_authenticated", "settings.tsx"), "utf8");
   const block = src.slice(src.indexOf("const TAB_GROUPS"), src.indexOf("function SettingsLayout"));
-  return [...block.matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
+  const labels = [...block.matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
+  return labels;
 }
 
 /** Lines that give directions inside somebody else's product. */

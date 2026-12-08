@@ -350,6 +350,7 @@ describe("Settings → Users and → Client portal start their reads from the ro
     for (const [file, fn] of [
       ["src/routes/_authenticated/settings.users.tsx", "prefetchUsersPage"],
       ["src/routes/_authenticated/settings.client-portal.tsx", "prefetchClientPortalPage"],
+      ["src/routes/_authenticated/settings.branding.tsx", "prefetchBrandingPage"],
     ] as const) {
       const src = read(file);
       const loader = src.match(/loader:\s*\(\{ context \}\)\s*=>\s*\{([\s\S]*?)\n\s*\},/);
@@ -367,6 +368,7 @@ describe("Settings → Users and → Client portal start their reads from the ro
       ["src/routes/_authenticated/settings.users.tsx", USERS_PAGE_KEYS.staffAddresses],
       ["src/routes/_authenticated/settings.users.tsx", USERS_PAGE_KEYS.invites],
       ["src/components/settings/ClientPortalCards.tsx", CLIENT_PORTAL_PAGE_KEYS.branding],
+      ["src/components/settings/BrandingCard.tsx", CLIENT_PORTAL_PAGE_KEYS.branding],
       ["src/components/settings/PortalChangePolicyCard.tsx", CLIENT_PORTAL_PAGE_KEYS.changePolicy],
       ["src/components/settings/PortalBookingCard.tsx", CLIENT_PORTAL_PAGE_KEYS.booking],
     ];

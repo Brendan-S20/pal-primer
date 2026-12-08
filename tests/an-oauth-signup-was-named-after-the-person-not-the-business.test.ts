@@ -137,7 +137,8 @@ describe("and the name can be fixed afterwards", () => {
   // portal page, because a brand colour a customer sees is not a preference.
   // The assertion is unchanged -- the business name still has to be editable
   // somewhere, and this is where.
-  const ui = read("src/components/settings/ClientPortalCards.tsx");
+  // Moved again with the logo and color, to Settings → Branding.
+  const ui = read("src/components/settings/BrandingCard.tsx");
 
   it("the server accepts a business name, through the signup validator", () => {
     expect(fns).toMatch(/name: z\.string\(\)/);
@@ -152,7 +153,7 @@ describe("and the name can be fixed afterwards", () => {
   });
 
   it("and saving is blocked while it is a placeholder", () => {
-    expect(ui).toMatch(/disabled=\{mut\.isPending \|\| !isValidOrgName\(orgName\)\}/);
+    expect(ui).toMatch(/disabled=\{mut\.isPending \|\| uploading \|\| !isValidOrgName\(orgName\)\}/);
   });
 });
 

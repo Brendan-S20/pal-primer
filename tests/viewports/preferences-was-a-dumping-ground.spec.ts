@@ -49,10 +49,12 @@ test.describe("preferences is preferences again", () => {
     await expect(page.getByText("Portal sign-in address").first()).toBeVisible({
       timeout: FIRST_PAINT_MS,
     });
-    await expect(page.getByText("Client portal branding & policy").first()).toBeVisible();
-    // The business name lives on that card and is the one field with a
-    // validator behind it; if the card moved without its state it would render
-    // and do nothing.
+    await expect(page.getByText("Client portal policy").first()).toBeVisible();
+    // The cutoff is drawn only once the saved row is in it; if the card moved
+    // without its state it would render and do nothing.
+    await expect(page.getByText("Change cutoff (hours before visit)").first()).toBeVisible();
+    // Name, logo and color moved to Branding, which this card links to.
+    await page.getByRole("link", { name: "Branding", exact: true }).first().click();
     await expect(page.getByText("Business name").first()).toBeVisible();
   });
 

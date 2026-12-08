@@ -299,10 +299,9 @@ export const getPublicSignupForm = createServerFn({ method: "GET" })
       id: found.id as string,
       name: ((org?.name as string | null) ?? found.name ?? null) as string | null,
       currency: ((org?.currency as string | null) ?? "usd") as string,
-      // The form's own brand colour and logo, when the owner set them on the
-      // lead form, else the business's. Both settings existed; neither is lost.
-      logoUrl: (form.logoUrl ?? (org?.logo_url as string | null) ?? null) as string | null,
-      brandColor: (form.brandColor ?? (org?.brand_color as string | null) ?? null) as
+      // Branding wins; the form's old saved logo or color stands in only where Branding is blank, so existing forms keep their look without a data migration.
+      logoUrl: ((org?.logo_url as string | null) || form.logoUrl || null) as string | null,
+      brandColor: ((org?.brand_color as string | null) || form.brandColor || null) as
         | string
         | null,
       resolvedSlug: ((org?.portal_slug as string | null) ?? (org?.slug as string | null) ?? data.slug) as string,

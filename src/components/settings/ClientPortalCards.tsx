@@ -1,4 +1,5 @@
-// The two cards that make the customer's portal look like the business's.
+// The portal's sign-in address, and what clients can do there. The name, logo,
+// color and office contact are on Settings → Branding (BrandingCard.tsx).
 //
 // ── WHY THEY ARE NOT IN PREFERENCES ANY MORE ─────────────────────────────
 //
@@ -8,15 +9,14 @@
 //
 // The owner's own rule, given about Profile: a control that is a preference
 // belongs under Preferences. The inverse is the same rule, and these two are
-// the clearest case of it. A portal sign-in address and a customer-facing
-// brand colour are not preferences; they are what a CUSTOMER sees, which is
-// what the Client-facing group in the settings nav is for.
-//
-// Moved rather than duplicated: there is one place to change a brand colour.
+// the clearest case of it. A portal sign-in address and a change policy are
+// not preferences; they are what a CUSTOMER meets, which is what the
+// Client-facing group in the settings nav is for.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,9 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { useMyRole } from "@/hooks/useMyRole";
-import { useMyProfile } from "@/hooks/useMyProfile";
 import { portalSlugFromName } from "@/lib/setup-prefill";
-import { isValidOrgName } from "@/lib/dna-linkage";
 import { linkOrigin } from "@/lib/app-origin";
 import {
   getOrgBranding,
@@ -137,41 +135,28 @@ export function PortalAddressCard() {
   );
 }
 
-export function BrandingCard() {
+export function PortalSelfServeCard() {
   const qc = useQueryClient();
   const getFn = useServerFn(getOrgBranding);
   const setFn = useServerFn(updateOrgBranding);
   const q = useQuery({ queryKey: ["org-branding"], queryFn: () => getFn() });
   const { role } = useMyRole();
   const canEdit = role === "owner" || role === "office_manager";
-  const { authEmail } = useMyProfile();
 
-  const [orgName, setOrgName] = useState("");
-  const [brandColor, setBrandColor] = useState("#16a34a");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
   const [contactAddress, setContactAddress] = useState("");
   const [cutoff, setCutoff] = useState(18);
   const [allowResched, setAllowResched] = useState(true);
   const [allowHold, setAllowHold] = useState(true);
   const [allowFreq, setAllowFreq] = useState(true);
   const [autoApply, setAutoApply] = useState(false);
-  // Every field above starts as a default (a blank name, green, 18 hours, all
-  // switches on), and Save sends all of them. So the form is not drawn until
-  // the effect below has copied the saved row in: before #945 it was drawn
-  // at once, and on a failed load stayed drawn, and typing a name enabled a
-  // Save that wrote the defaults over the logo, phone, email and policy.
+  // Every field above starts as a default (blank, 18 hours, all switches on),
+  // and Save sends all of them. So the form is not drawn until the effect
+  // below has copied the saved row in (#945).
   const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
     if (!q.data) return;
     setSeeded(true);
-    setOrgName(q.data.name ?? "");
-    setBrandColor(q.data.brand_color ?? "#16a34a");
-    setLogoUrl(q.data.logo_url ?? "");
-    setContactPhone(q.data.contact_phone ?? "");
-    setContactEmail(q.data.contact_email ?? "");
     setContactAddress(q.data.contact_address ?? "");
     setCutoff(q.data.portal_reschedule_cutoff_hours ?? 18);
     setAllowResched(q.data.portal_allow_self_reschedule);
@@ -184,11 +169,6 @@ export function BrandingCard() {
     mutationFn: () =>
       setFn({
         data: {
-          name: orgName.trim(),
-          brandColor: brandColor || null,
-          logoUrl: logoUrl.trim() || null,
-          contactPhone: contactPhone.trim() || null,
-          contactEmail: contactEmail.trim() || null,
           contactAddress: contactAddress.trim() || null,
           portalRescheduleCutoffHours: cutoff,
           portalAllowSelfReschedule: allowResched,
@@ -197,12 +177,8 @@ export function BrandingCard() {
           portalAutoApplyChanges: autoApply,
         },
       }),
-    onSuccess: (res) => {
-      toast.success("Business details saved");
-      // The office phone saved; only its copy to the owner's Profile did not (#787).
-      if (res?.profilePhoneWarning) toast.warning(res.profilePhoneWarning);
-      // A first office phone may also have filled the owner's Profile phone.
-      qc.invalidateQueries({ queryKey: ["my-profile"] });
+    onSuccess: () => {
+      toast.success("Portal settings saved");
       qc.invalidateQueries({ queryKey: ["org-branding"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -213,10 +189,9 @@ export function BrandingCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Client portal branding & policy</CardTitle>
+        <CardTitle>Client portal policy</CardTitle>
         <CardDescription>
-          What your clients see on their portal: colors, logo, contact info, and what they can
-          change themselves.
+          Your business address, and what clients can change themselves.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -226,117 +201,13 @@ export function BrandingCard() {
           fields={4}
         >
           <div className="space-y-4">
-            {/* The business name, editable at last. It could previously only be set
-            at signup, and only on the /get-started path: every other route into
-            an organization derived one and left it. It is printed on invoices,
-            the portal and outbound email, so a typo here used to need support.
-            Full width and first because it is the one field a customer is
-            certain to read. */}
-            <div>
-              <Label htmlFor="portal-org-name" className="text-xs">
-                Business name
-              </Label>
-              <Input
-                id="portal-org-name"
-                className="mt-1"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                placeholder="Riverside Pet Care"
-              />
-              {orgName.trim().length > 0 && !isValidOrgName(orgName) && (
-                <p className="pt-1 text-xs text-destructive">
-                  Enter your real business name (not blank or a placeholder like "Test").
-                </p>
-              )}
-            </div>
+            <p className="text-sm">
+              Logo and colors:{" "}
+              <Link to="/settings/branding" className="underline">
+                Branding
+              </Link>
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="portal-brand-color" className="text-xs">
-                  Brand color
-                </Label>
-                <div className="mt-1 flex gap-2">
-                  <Input
-                    id="portal-brand-color"
-                    type="color"
-                    value={brandColor}
-                    onChange={(e) => setBrandColor(e.target.value)}
-                    className="h-10 w-14 p-1"
-                  />
-                  <Input
-                    aria-label="Brand color, as a hex code"
-                    value={brandColor}
-                    onChange={(e) => setBrandColor(e.target.value)}
-                    placeholder="#16a34a"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="portal-logo-url" className="text-xs">
-                  Logo URL
-                </Label>
-                <Input
-                  id="portal-logo-url"
-                  className="mt-1"
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                  placeholder="https://…/logo.png"
-                />
-              </div>
-              <div>
-                <Label htmlFor="portal-phone" className="text-xs">
-                  Office phone (tap-to-call in the portal)
-                </Label>
-                <Input
-                  id="portal-phone"
-                  className="mt-1"
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="+1 555 123 4567"
-                />
-              </div>
-              <div>
-                <Label htmlFor="portal-email" className="text-xs">
-                  Office email
-                </Label>
-                <Input
-                  id="portal-email"
-                  className="mt-1"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
-                  placeholder="hello@your-company.com"
-                />
-                {/* BUILD-5: this is the reply-to on every email your customers get.
-                Without it their replies go to a noreply address nobody reads —
-                and they get no bounce, so they believe they reached you. Said
-                here rather than left as a blank optional field, because the
-                cost of leaving it empty is invisible from this screen. */}
-                {contactEmail.trim() ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Replies to invoices and reminders come back to this address.
-                  </p>
-                ) : (
-                  <div className="mt-1 space-y-1">
-                    <p className="text-xs text-amber-700 dark:text-amber-400">
-                      Add one. Invoices and reminders are sent from a no-reply address, so any
-                      client who hits Reply today is writing to nobody.
-                    </p>
-                    {/* One tap to the address the owner already reads (D14). It
-                    fills the field; Save below saves it, like any edit. */}
-                    {authEmail && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="max-w-full"
-                        data-use-sign-in-email
-                        onClick={() => setContactEmail(authEmail)}
-                      >
-                        <span className="min-w-0 truncate">Use {authEmail}</span>
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
               <div>
                 <Label htmlFor="portal-address" className="text-xs">
                   Business address
@@ -432,11 +303,7 @@ export function BrandingCard() {
             </div>
 
             <div className="flex justify-end">
-              {/* Never drawn before `seeded`: the gate above holds the whole
-                  form. Kept on one line: tests/an-oauth-signup-was-named-after-the-
-                  person-not-the-business.test.ts reads this spelling. */}
-              {/* prettier-ignore */}
-              <Button onClick={() => mut.mutate()} disabled={mut.isPending || !isValidOrgName(orgName)}>
+              <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
                 {mut.isPending ? "Saving…" : "Save portal settings"}
               </Button>
             </div>

@@ -404,7 +404,7 @@ function WhatThePageShows({
       </dl>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <Link
-          to="/settings/client-portal"
+          to="/settings/branding"
           className="inline-flex items-center text-primary underline touch:min-h-11"
         >
           Edit phone and email
@@ -461,14 +461,12 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
   const [headline, setHeadline] = useState(initial.headline);
   const [intro, setIntro] = useState(initial.intro);
   const [confirmation, setConfirmation] = useState(initial.confirmation);
-  const [brandColor, setBrandColor] = useState(initial.brandColor ?? "");
-  const [logoUrl, setLogoUrl] = useState(initial.logoUrl ?? "");
   const [fields, setFields] = useState<FormFields>(initial.fields);
   const [details, setDetails] = useState<BookingDetailsConfig>(initial.details);
   const [earliestDays, setEarliestDays] = useState(String(initial.details.earliestStartDays));
   // #1122: the form as last loaded, kept in step with the fields below.
   const [baseline, setBaseline] = useState(() =>
-    formSnapshot({ ...initial, brandColor: initial.brandColor ?? "", logoUrl: initial.logoUrl ?? "", earliestDays: String(initial.details.earliestStartDays) }),
+    formSnapshot({ ...initial, earliestDays: String(initial.details.earliestStartDays) }),
   );
 
   // The fixture and a business that never saved the form both send null;
@@ -478,17 +476,15 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
     setHeadline(c.headline);
     setIntro(c.intro);
     setConfirmation(c.confirmation);
-    setBrandColor(c.brandColor ?? "");
-    setLogoUrl(c.logoUrl ?? "");
     setFields(c.fields);
     setDetails(c.details);
     setEarliestDays(String(c.details.earliestStartDays));
     setBaseline(
-      formSnapshot({ ...c, brandColor: c.brandColor ?? "", logoUrl: c.logoUrl ?? "", earliestDays: String(c.details.earliestStartDays) }),
+      formSnapshot({ ...c, earliestDays: String(c.details.earliestStartDays) }),
     );
   }, [raw]);
   const dirty =
-    formSnapshot({ headline, intro, confirmation, brandColor, logoUrl, fields, details, earliestDays }) !==
+    formSnapshot({ headline, intro, confirmation, fields, details, earliestDays }) !==
     baseline;
   const { saved, markSaved } = useSaveStatus(dirty);
   const { dialog: leaveDialog } = useUnsavedChangesGuard(dirty);
@@ -505,8 +501,6 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
           headline: headline.trim() || undefined,
           intro: intro.trim() || undefined,
           confirmation: confirmation.trim() || undefined,
-          brandColor: brandColor.trim() || "",
-          logoUrl: logoUrl.trim() || "",
           fields,
           details: {
             ...details,
@@ -533,42 +527,11 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
     <div className="space-y-4 rounded-lg border bg-card p-4">
       <h2 className="text-sm font-medium">Customize the form</h2>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="min-w-0">
-          <Label htmlFor="form-brand-color" className="text-xs">
-            Brand color
-          </Label>
-          <div className="mt-1 flex items-center gap-2">
-            <input
-              type="color"
-              aria-label="Pick a brand color"
-              value={brandColor || "#2563eb"}
-              onChange={(e) => setBrandColor(e.target.value)}
-              className="h-9 w-12 shrink-0 rounded border touch:h-11 touch:w-14"
-            />
-            <Input
-              id="form-brand-color"
-              className="min-w-0"
-              value={brandColor}
-              onChange={(e) => setBrandColor(e.target.value)}
-              placeholder="#2563eb"
-            />
-          </div>
-        </div>
-        <div className="min-w-0">
-          <Label htmlFor="form-logo" className="text-xs">
-            Logo URL
-          </Label>
-          <Input
-            id="form-logo"
-            value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
-            placeholder="https://…/logo.png"
-          />
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Leave these empty to use the logo and color from Settings → Client portal.
+      <p className="text-sm">
+        Logo and colors:{" "}
+        <Link to="/settings/branding" className="underline">
+          Branding
+        </Link>
       </p>
 
       <div>
@@ -730,8 +693,6 @@ function formSnapshot(f: {
   headline: string;
   intro: string;
   confirmation: string;
-  brandColor: string;
-  logoUrl: string;
   fields: FormFields;
   details: BookingDetailsConfig;
   earliestDays: string;
@@ -739,7 +700,7 @@ function formSnapshot(f: {
   const sorted = (o: object) =>
     JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
   return JSON.stringify([
-    f.headline, f.intro, f.confirmation, f.brandColor, f.logoUrl,
+    f.headline, f.intro, f.confirmation,
     sorted(f.fields), sorted({ ...f.details, earliestStartDays: 0 }), f.earliestDays,
   ]);
 }

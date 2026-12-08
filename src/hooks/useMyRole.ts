@@ -120,6 +120,9 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   "/setup": ["owner", "office_manager"],
   // Must precede the "/settings" prefix entry — canAccess takes the first match.
   "/settings/billing": ["owner"],
+  // The business name, logo and office contact: office only, as the card was
+  // when it sat on Client portal.
+  "/settings/branding": ["owner", "office_manager"],
   // Outbound webhooks send the tenant's events to a third party: the same
   // audience as the server gate, manage_settings.
   "/settings/webhooks": ["owner", "office_manager"],

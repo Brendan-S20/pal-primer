@@ -410,11 +410,14 @@ describe("one settings page", () => {
     // Online signup's: the switch and the address
     expect(page).toMatch(/publicSignupEnabled: v/);
     expect(page).toMatch(/signupSlug: slug\.trim\(\)/);
-    // Lead form's: link, embed, branding, copy, questions, counts
+    // Lead form's: link, embed, copy, questions, counts. Its logo and color
+    // moved to Settings → Branding, which the page links to.
     expect(page).toMatch(/Embed on your website/);
-    for (const k of ["brandColor", "logoUrl", "headline", "intro", "confirmation", "fields"]) {
+    for (const k of ["headline", "intro", "confirmation", "fields"]) {
       expect(page, k).toMatch(new RegExp(`\\b${k}\\b`));
     }
+    expect(page).toMatch(/to="\/settings\/branding"/);
+    expect(page).not.toMatch(/form-brand-color|form-logo/);
     expect(page).toMatch(/submissionsTotal/);
     expect(page).toMatch(/submissionsLast30/);
   });

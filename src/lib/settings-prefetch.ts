@@ -70,3 +70,8 @@ export function prefetchClientPortalPage(qc: QueryClient): void {
   start(qc, CLIENT_PORTAL_PAGE_KEYS.changePolicy, () => getPortalChangeSettings());
   start(qc, CLIENT_PORTAL_PAGE_KEYS.booking, () => getPortalBookingSettings());
 }
+
+/** Settings → Branding: the same organizations row Client portal reads. */
+export function prefetchBrandingPage(qc: QueryClient): void {
+  start(qc, CLIENT_PORTAL_PAGE_KEYS.branding, () => getOrgBranding());
+}

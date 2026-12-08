@@ -122,6 +122,7 @@ import { Route as AuthenticatedSettingsAiReceptionistRouteImport } from './route
 import { Route as AuthenticatedSettingsAutomationRouteImport } from './routes/_authenticated/settings.automation'
 import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated/settings.billing'
 import { Route as AuthenticatedSettingsBlackoutsRouteImport } from './routes/_authenticated/settings.blackouts'
+import { Route as AuthenticatedSettingsBrandingRouteImport } from './routes/_authenticated/settings.branding'
 import { Route as AuthenticatedSettingsBusinessRouteImport } from './routes/_authenticated/settings.business'
 import { Route as AuthenticatedSettingsClientPortalRouteImport } from './routes/_authenticated/settings.client-portal'
 import { Route as AuthenticatedSettingsDeepCleanRouteImport } from './routes/_authenticated/settings.deep-clean'
@@ -781,6 +782,12 @@ const AuthenticatedSettingsBlackoutsRoute =
     path: '/blackouts',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
+const AuthenticatedSettingsBrandingRoute =
+  AuthenticatedSettingsBrandingRouteImport.update({
+    id: '/branding',
+    path: '/branding',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 const AuthenticatedSettingsBusinessRoute =
   AuthenticatedSettingsBusinessRouteImport.update({
     id: '/business',
@@ -1254,6 +1261,7 @@ export interface FileRoutesByFullPath {
   '/settings/automation': typeof AuthenticatedSettingsAutomationRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/blackouts': typeof AuthenticatedSettingsBlackoutsRoute
+  '/settings/branding': typeof AuthenticatedSettingsBrandingRoute
   '/settings/business': typeof AuthenticatedSettingsBusinessRoute
   '/settings/client-portal': typeof AuthenticatedSettingsClientPortalRoute
   '/settings/deep-clean': typeof AuthenticatedSettingsDeepCleanRoute
@@ -1426,6 +1434,7 @@ export interface FileRoutesByTo {
   '/settings/automation': typeof AuthenticatedSettingsAutomationRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/blackouts': typeof AuthenticatedSettingsBlackoutsRoute
+  '/settings/branding': typeof AuthenticatedSettingsBrandingRoute
   '/settings/business': typeof AuthenticatedSettingsBusinessRoute
   '/settings/client-portal': typeof AuthenticatedSettingsClientPortalRoute
   '/settings/deep-clean': typeof AuthenticatedSettingsDeepCleanRoute
@@ -1607,6 +1616,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/automation': typeof AuthenticatedSettingsAutomationRoute
   '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/_authenticated/settings/blackouts': typeof AuthenticatedSettingsBlackoutsRoute
+  '/_authenticated/settings/branding': typeof AuthenticatedSettingsBrandingRoute
   '/_authenticated/settings/business': typeof AuthenticatedSettingsBusinessRoute
   '/_authenticated/settings/client-portal': typeof AuthenticatedSettingsClientPortalRoute
   '/_authenticated/settings/deep-clean': typeof AuthenticatedSettingsDeepCleanRoute
@@ -1789,6 +1799,7 @@ export interface FileRouteTypes {
     | '/settings/automation'
     | '/settings/billing'
     | '/settings/blackouts'
+    | '/settings/branding'
     | '/settings/business'
     | '/settings/client-portal'
     | '/settings/deep-clean'
@@ -1961,6 +1972,7 @@ export interface FileRouteTypes {
     | '/settings/automation'
     | '/settings/billing'
     | '/settings/blackouts'
+    | '/settings/branding'
     | '/settings/business'
     | '/settings/client-portal'
     | '/settings/deep-clean'
@@ -2141,6 +2153,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/automation'
     | '/_authenticated/settings/billing'
     | '/_authenticated/settings/blackouts'
+    | '/_authenticated/settings/branding'
     | '/_authenticated/settings/business'
     | '/_authenticated/settings/client-portal'
     | '/_authenticated/settings/deep-clean'
@@ -3076,6 +3089,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsBlackoutsRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
+    '/_authenticated/settings/branding': {
+      id: '/_authenticated/settings/branding'
+      path: '/branding'
+      fullPath: '/settings/branding'
+      preLoaderRoute: typeof AuthenticatedSettingsBrandingRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
     '/_authenticated/settings/business': {
       id: '/_authenticated/settings/business'
       path: '/business'
@@ -3628,6 +3648,7 @@ interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsAutomationRoute: typeof AuthenticatedSettingsAutomationRoute
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
   AuthenticatedSettingsBlackoutsRoute: typeof AuthenticatedSettingsBlackoutsRoute
+  AuthenticatedSettingsBrandingRoute: typeof AuthenticatedSettingsBrandingRoute
   AuthenticatedSettingsBusinessRoute: typeof AuthenticatedSettingsBusinessRoute
   AuthenticatedSettingsClientPortalRoute: typeof AuthenticatedSettingsClientPortalRoute
   AuthenticatedSettingsDeepCleanRoute: typeof AuthenticatedSettingsDeepCleanRoute
@@ -3663,6 +3684,7 @@ const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsAutomationRoute: AuthenticatedSettingsAutomationRoute,
   AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
   AuthenticatedSettingsBlackoutsRoute: AuthenticatedSettingsBlackoutsRoute,
+  AuthenticatedSettingsBrandingRoute: AuthenticatedSettingsBrandingRoute,
   AuthenticatedSettingsBusinessRoute: AuthenticatedSettingsBusinessRoute,
   AuthenticatedSettingsClientPortalRoute:
     AuthenticatedSettingsClientPortalRoute,

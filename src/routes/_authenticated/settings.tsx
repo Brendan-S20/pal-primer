@@ -39,6 +39,7 @@ const TAB_GROUPS: TabGroup[] = [
   {
     title: "Your business",
     tabs: [
+      { label: "Branding", to: "/settings/branding" },
       // Preferences (THIS DEVICE: language, light or dark, haptics, the
       // phone menu) left Settings on 2026-12-07 for the account menu, as "My
       // preferences" at /preferences. It is a person's own, not the

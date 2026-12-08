@@ -73,8 +73,6 @@ export const getLeadFormConfig = createServerFn({ method: "GET" })
   });
 
 const leadFormConfigSchema = z.object({
-  brandColor: z.string().trim().regex(/^#?[0-9a-fA-F]{6}$/, "Use a hex color like #2563eb").or(z.literal("")).nullable().optional(),
-  logoUrl: z.string().trim().url().or(z.literal("")).nullable().optional(),
   headline: z.string().trim().max(120).optional(),
   intro: z.string().trim().max(400).optional(),
   confirmation: z.string().trim().max(400).optional(),
@@ -101,19 +99,19 @@ export const setLeadFormConfig = createServerFn({ method: "POST" })
   .inputValidator((d) => leadFormConfigSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { orgId } = await requirePermission(context.supabase, context.userId, "manage_leads");
-    const color = data.brandColor ? (data.brandColor.startsWith("#") ? data.brandColor : `#${data.brandColor}`) : null;
-    // `details` is kept as saved when this save does not carry it.
-    let details = data.details;
-    if (!details) {
-      const { data: org } = await (context.supabase.from("organizations") as any)
-        .select("lead_form_config")
-        .eq("id", orgId)
-        .maybeSingle();
-      details = normalizeFormConfig(org?.lead_form_config).details;
-    }
+    // The saved config is read first: the old logo and color are no longer
+    // set here but must survive a save, and so must `details` when this save
+    // does not carry it. A failed read stops the save rather than wiping them.
+    const { data: org, error: readError } = await (context.supabase.from("organizations") as any)
+      .select("lead_form_config")
+      .eq("id", orgId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    const saved = normalizeFormConfig(org?.lead_form_config);
+    const details = data.details ?? saved.details;
     const config = {
-      brandColor: color,
-      logoUrl: data.logoUrl || null,
+      brandColor: saved.brandColor,
+      logoUrl: saved.logoUrl,
       headline: data.headline || null,
       intro: data.intro || null,
       confirmation: data.confirmation || null,

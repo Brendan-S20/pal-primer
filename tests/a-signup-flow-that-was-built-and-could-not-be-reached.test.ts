@@ -393,13 +393,13 @@ describe("a tenant's prospect sees the tenant", () => {
 
   it("branding comes from the one lookup the page already makes", () => {
     // Since the lead form and the signup merged, that lookup is
-    // getPublicSignupForm: the form's own colour and logo (lead_form_config)
-    // when the owner set them, else the organization's.
+    // getPublicSignupForm: the organization's colour and logo (Branding), else
+    // the form's old saved ones (lead_form_config) where Branding is blank.
     const fns = read("src/lib/signup.functions.ts");
     const lookup = fns.slice(fns.indexOf("export const getPublicSignupForm"));
     expect(lookup).toMatch(/logo_url, brand_color/);
-    expect(lookup).toMatch(/form\.logoUrl \?\? \(org\?\.logo_url/);
-    expect(lookup).toMatch(/form\.brandColor \?\? \(org\?\.brand_color/);
+    expect(lookup).toMatch(/\(org\?\.logo_url as string \| null\) \|\| form\.logoUrl/);
+    expect(lookup).toMatch(/\(org\?\.brand_color as string \| null\) \|\| form\.brandColor/);
     expect(signup).toMatch(/logoUrl=\{org\.logoUrl\}/);
     expect(signup).toMatch(/brandColor=\{org\.brandColor\}/);
   });
