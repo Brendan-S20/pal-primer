@@ -119,7 +119,7 @@ async function persistTokens(orgId: string, connectionId: string, t: QboTokens) 
 export async function qboClientForOrg(orgId: string): Promise<{ qbo: QboClient; row: QboConnectionRow }> {
   const row = await loadQboConnection(orgId);
   if (!row || row.status === "disconnected" || !row.realm_id) {
-    throw new QboNotConnected("QuickBooks isn't connected. Connect it on Settings → Accounting.");
+    throw new QboNotConnected("QuickBooks isn't connected. Connect it on Settings → QuickBooks.");
   }
   if (row.status === "needs_reconnect") {
     throw new QboNotConnected("QuickBooks needs to be reconnected before anything else can sync.");
