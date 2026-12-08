@@ -22,7 +22,7 @@ import { BusinessSaveButton, SETUP_BUSINESS_FORM_ID } from "@/components/SetupBu
 import { businessStepProblem } from "@/lib/setup-business-problem";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useMyProfile } from "@/hooks/useMyProfile";
-import { prefetchSetupBusinessStep } from "@/lib/settings-prefetch";
+import { prefetchSetupBusinessStep, SETTINGS_PREFETCH_STALE_MS } from "@/lib/settings-prefetch";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { reconcileSetupBusinessDraft, setupBusinessStored } from "@/lib/setup-business-draft";
 import { DraftRestoredNotice } from "@/components/DraftRestoredNotice";
@@ -413,8 +413,16 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   const saveBrandingFn = useServerFn(updateOrgBranding);
   const dispatchFn = useServerFn(getDispatchSettings);
   const saveDispatchFn = useServerFn(updateDispatchSettings);
-  const brandingQ = useQuery({ queryKey: ["org-branding"], queryFn: () => brandingFn() });
-  const dispatchQ = useQuery({ queryKey: ["dispatch-settings"], queryFn: () => dispatchFn() });
+  const brandingQ = useQuery({
+    queryKey: ["org-branding"],
+    queryFn: () => brandingFn(),
+    staleTime: SETTINGS_PREFETCH_STALE_MS,
+  });
+  const dispatchQ = useQuery({
+    queryKey: ["dispatch-settings"],
+    queryFn: () => dispatchFn(),
+    staleTime: SETTINGS_PREFETCH_STALE_MS,
+  });
   const saveLinesFn = useServerFn(setServiceLines);
   const savePhotoFn = useServerFn(setRequireCompletionPhoto);
   const { can } = usePermissions();

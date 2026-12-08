@@ -91,7 +91,12 @@ describe("/setup step 1", () => {
     const page = src("src/routes/_authenticated/setup.tsx");
     expect(page).toContain("prefetchSetupBusinessStep(context.queryClient");
     for (const [key] of Object.values(SETUP_BUSINESS_KEYS)) {
-      expect(page).toContain(`useQuery({ queryKey: ["${key}"]`);
+      // With the prefetch's staleTime, or an answer already in is asked for again.
+      expect(page).toMatch(
+        new RegExp(
+          `queryKey: \\["${key}"\\],\\s+queryFn: [^\\n]+\\s+staleTime: SETTINGS_PREFETCH_STALE_MS`,
+        ),
+      );
     }
   });
 });
