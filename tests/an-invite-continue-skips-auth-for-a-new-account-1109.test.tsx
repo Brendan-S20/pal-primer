@@ -95,12 +95,14 @@ afterEach(() => {
 });
 
 const pressContinue = async () => {
-  const btn = [...container.querySelectorAll("button")].find((b) => b.textContent === "Continue")!;
+  const btn = [...container.querySelectorAll("button")].find((b) => b.textContent === "Create account")!;
   await act(async () => btn.click());
   await flush();
 };
 
-describe("the invite page's Continue", () => {
+// Since #1230 item 5 the one Continue is two buttons; "Create account" keeps
+// the #1109 check below.
+describe("the invite page's Create account", () => {
   it("goes straight to the join form when the address has no account", async () => {
     h.needsNewAccount.mockResolvedValue({ newAccount: true });
     await pressContinue();
