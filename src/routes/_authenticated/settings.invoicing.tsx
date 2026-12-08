@@ -269,7 +269,8 @@ function InvoicingPage() {
             auto-generated invoice waits out its grace period. Until its send date it reads{" "}
             <span className="font-medium text-foreground">Scheduled</span> instead of Open, and on
             the Invoices page and in the invoice drawer it also shows a{" "}
-            <span className="font-medium text-foreground">Scheduled to send {"{date}"}</span> chip.
+            <span className="font-medium text-foreground">Scheduled to send</span> chip with the
+            day it will go out.
           </p>
           <p>
             <span className="font-medium text-foreground">Send now</span>: open a held invoice and
@@ -279,7 +280,8 @@ function InvoicingPage() {
           <p>
             <span className="font-medium text-foreground">Sent</span>: once emailed (automatically
             at the end of grace, or via Send now), the invoice shows a{" "}
-            <span className="font-medium text-foreground">Sent {"{date}"}</span> chip. Sending does
+            <span className="font-medium text-foreground">Sent</span> chip with the day it went
+            out. Sending does
             not change the due date, which was set when the invoice was created.
           </p>
         </CardContent>
