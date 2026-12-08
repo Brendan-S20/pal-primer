@@ -168,9 +168,17 @@ test.describe("setup step 1 on a new business (#942)", () => {
   test("with nothing ticked, Save names the services question", async ({ page }) => {
     await newBusiness(page.context(), { address: ADDRESS });
     const save = await openStep1(page);
+    // #1230 item 1: said before Save, not only after it.
+    const hint = page.locator("[data-setup-services-needed]");
+    await expect(hint).toHaveText("Pick at least one to continue.");
+    await expect(page.locator("[data-setup-service-lines]")).toHaveAttribute(
+      "aria-describedby",
+      "setup-services-needed",
+    );
     await save.click();
     const alert = page.locator("[data-setup-error]");
     await expect(alert).toHaveText("Choose the services you offer.");
+    await expect(hint).toHaveCount(0);
     await expect(page.locator("[data-setup-service-lines]")).toHaveAttribute(
       "aria-invalid",
       "true",

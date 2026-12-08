@@ -19,7 +19,11 @@ import { GroomSetupForm, StayPricesForm, TrainingSetupForm } from "@/components/
 import { ServiceAreaOnlyForm } from "@/components/SetupServiceArea";
 import { SetupFirstCleanupChoice } from "@/components/SetupFirstCleanupChoice";
 import { BusinessSaveButton, SETUP_BUSINESS_FORM_ID } from "@/components/SetupBusinessSave";
-import { businessStepProblem } from "@/lib/setup-business-problem";
+import {
+  businessStepProblem,
+  SERVICES_NEEDED_HINT,
+  showServicesNeededHint,
+} from "@/lib/setup-business-problem";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useMyProfile } from "@/hooks/useMyProfile";
 import { useFormDraft } from "@/hooks/useFormDraft";
@@ -398,6 +402,7 @@ const fieldClass = "space-y-1.5";
 
 /** The id of step 1's "what is still missing" message (#942). */
 const BUSINESS_ERROR_ID = "setup-business-error";
+const SERVICES_HINT_ID = "setup-services-needed";
 /** A field step 1's message names is outlined in red as well (#942). */
 const INVALID_FIELD = "aria-[invalid=true]:border-destructive";
 
@@ -500,7 +505,8 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   // 08:00-17:00 for a new business) and saved with the step, so the hours
   // every arrival window is computed from are hours the owner has seen.
   const dispatch = dispatchQ.data?.settings as
-    { workday_start?: string | null; workday_end?: string | null } | undefined;
+    | { workday_start?: string | null; workday_end?: string | null }
+    | undefined;
   const dayStartVal =
     dayStart ?? workdayField(dispatch?.workday_start, SETUP_WORKDAY_DEFAULTS.start);
   const dayEndVal = dayEnd ?? workdayField(dispatch?.workday_end, SETUP_WORKDAY_DEFAULTS.end);
@@ -561,6 +567,11 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
   const invalid = (field: NonNullable<typeof problem>["field"]) => shownProblem?.field === field;
   const describe = (field: NonNullable<typeof problem>["field"]) =>
     invalid(field) ? BUSINESS_ERROR_ID : undefined;
+  const servicesHint = showServicesNeededHint({
+    lines: linesVal,
+    known: linesKnown,
+    servicesAlertShown: invalid("services"),
+  });
   // Brought to the middle of the screen on each refused press: it sits at the
   // end of the form, which on a phone is under the sticky bar Save is in.
   const messageRef = useRef<HTMLParagraphElement>(null);
@@ -670,13 +681,24 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
         className={`${fieldClass} ${invalid("services") ? "[&_ul]:border-destructive" : ""}`}
         data-setup-service-lines
         aria-invalid={invalid("services") || undefined}
-        aria-describedby={describe("services")}
+        aria-describedby={describe("services") ?? (servicesHint ? SERVICES_HINT_ID : undefined)}
       >
         <legend className="text-sm font-medium">Which services do you offer?</legend>
         <p className="pb-1.5 text-xs text-muted-foreground">
           {APP_NAME} shows the tools for the services you run. You can change this later in
           Settings.
         </p>
+        {/* #1230 item 1: nothing starts ticked (F-06), so say before Save
+            that the step needs one, not only in the alert after it. */}
+        {servicesHint && (
+          <p
+            id={SERVICES_HINT_ID}
+            className="pb-1.5 text-xs font-medium text-foreground"
+            data-setup-services-needed
+          >
+            {SERVICES_NEEDED_HINT}
+          </p>
+        )}
         <ServiceLinesChoices
           idPrefix="setup-service-line"
           lines={linesVal}
@@ -1631,7 +1653,8 @@ function StaffPanel({ onSaved }: { onSaved: () => void }) {
   const [email, setEmail] = useState("");
 
   const mine = (staffQ.data?.staff ?? []).find((s: any) => s.id === me?.id) as
-    { id: string; is_field_tech: boolean | null } | undefined;
+    | { id: string; is_field_tech: boolean | null }
+    | undefined;
   const iRunRoutes = !!mine?.is_field_tech;
 
   const selfMut = useMutation(
