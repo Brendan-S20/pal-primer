@@ -107,6 +107,8 @@ const REDIRECTS = new Set([
   "zones",
   // Forwards to settings/users, the address people type for it (#1030).
   "settings/team",
+  // Forwards to settings/services, where the add-on catalog moved (2026-12-07).
+  "settings/addons",
 ]);
 
 const LEAF_PAGES = readdirSync(join(import.meta.dirname, "../../src/routes/_authenticated"))
