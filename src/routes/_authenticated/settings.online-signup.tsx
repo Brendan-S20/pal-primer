@@ -535,13 +535,22 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
           </Link>
         </p>
         {/* What the public form shows when Branding is empty (#1238):
-            getPublicSignupForm sends no logo and no color, and
+            getPublicSignupForm sends Branding's logo and color, else the
+            ones saved on this form before #1245 moved them, else none, and
             TenantSignupShell then draws the business name alone, in
-            var(--primary). */}
-        <p className="text-xs text-muted-foreground" data-signup-branding-fallback>
-          With no logo or color in Branding, the form shows your business name without a logo, in
-          HoundStack's default color.
-        </p>
+            var(--primary). A business with an old form logo or color is
+            told that instead, since the default line would be wrong. */}
+        {initial.logoUrl || initial.brandColor ? (
+          <p className="text-xs text-muted-foreground" data-signup-branding-fallback="legacy">
+            With no logo or color in Branding, the form keeps the logo and color you saved on it
+            before.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground" data-signup-branding-fallback>
+            With no logo or color in Branding, the form shows your business name without a logo, in
+            HoundStack's default color.
+          </p>
+        )}
       </div>
 
       <div>

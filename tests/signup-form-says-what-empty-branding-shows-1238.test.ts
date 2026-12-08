@@ -22,6 +22,13 @@ describe("Settings → Signup & quote form → logo and colors", () => {
     );
   });
 
+  it("tells a business with a logo or color saved on the form before #1245 that the form keeps it", () => {
+    expect(page).toMatch(/\{initial\.logoUrl \|\| initial\.brandColor \? \(/);
+    expect(page).toContain(
+      "With no logo or color in Branding, the form keeps the logo and color you saved on it before.",
+    );
+  });
+
   it("matches what the public form does", () => {
     const fn = read("src/lib/signup.functions.ts");
     expect(fn).toMatch(
