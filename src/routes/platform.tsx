@@ -10,6 +10,7 @@ import {
   AlertCircle,
   LayoutDashboard,
   Building2,
+  Send,
   UserPlus,
   Package,
   Puzzle,
@@ -99,6 +100,7 @@ const NAV = [
     items: [
       { to: "/platform/announcements" as const, label: "Announcements", icon: Megaphone },
       { to: "/platform/health" as const, label: "Health", icon: Activity },
+      { to: "/platform/jobs" as const, label: "Sends & jobs", icon: Send },
       { to: "/platform/audit" as const, label: "Audit", icon: ScrollText },
     ],
   },

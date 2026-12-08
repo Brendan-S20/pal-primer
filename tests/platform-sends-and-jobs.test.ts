@@ -1,0 +1,88 @@
+// Platform > Sends & jobs (#1129 item 6): what failed and why, without
+// showing a message body, a token or a whole phone number.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { JOB_SOURCES, addressOnly, maskPhone, safeReason, webhookReason } from "@/lib/platform-jobs";
+import { readJobs } from "@/lib/platform-jobs-read.server";
+
+const read = (p: string) => readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), "utf8");
+
+function fake(rows: Record<string, any[]>) {
+  const calls: Array<[string, string, ...unknown[]]> = [];
+  return {
+    calls,
+    from(table: string) {
+      const chain: any = {
+        then: (ok: any, no: any) =>
+          Promise.resolve({ data: rows[table] ?? [], error: null, count: 120 }).then(ok, no),
+      };
+      for (const m of ["select", "eq", "in", "or", "not", "order", "range", "insert", "update", "delete"]) {
+        chain[m] = (...args: unknown[]) => (calls.push([table, m, ...args]), chain);
+      }
+      return chain;
+    },
+  };
+}
+
+describe("masking", () => {
+  it("keeps only the last four digits of a phone number", () => {
+    expect(maskPhone("+17345550142")).toBe("•••• 0142");
+    expect(maskPhone("12")).toBe("••••");
+    const why = safeReason("The 'To' number +1 (734) 555-0142 is not valid (code 21211) on 2026-12-08")!;
+    expect(why).not.toMatch(/734|555/);
+    expect(why).toContain("•••• 0142");
+    expect(why).toContain("21211");
+    expect(why).toContain("2026-12-08");
+  });
+
+  it("removes keys, tokens and the path of a web address", () => {
+    const why = safeReason(
+      "Bearer abc.def sk_live_51Habcdefgh eyJhbGciOi.eyJzdWIi.c2ln whsec_abcdefgh123 " +
+        "GET https://user:pw@api.example.test/v1/hook/s3cret?token=zzz failed",
+    )!;
+    expect(why).not.toMatch(/abc\.def|51H|eyJ|abcdefgh123|s3cret|zzz|user:pw/);
+    expect(why).toContain("https://api.example.test failed");
+  });
+
+  it("drops what a webhook receiver replied with, and a recipient's name", () => {
+    expect(webhookReason('HTTP 500: {"body":"see you at 9"}')).toBe("HTTP 500");
+    expect(addressOnly("Pat Doe <pat@example.test>")).toBe("pat@example.test");
+  });
+});
+
+describe("the read", () => {
+  it("pages 50 rows, newest first, and masks the number", async () => {
+    const db = fake({
+      messages: [{ id: "m1", created_at: "2026-12-08T10:00:00Z", organization_id: "o1", to_number: "+17345550142", status: "failed", error: null }],
+      organizations: [{ id: "o1", name: "Test Kennel" }],
+    });
+    const out = await readJobs(db, { source: "text", failuresOnly: true, page: 1 });
+    expect(db.calls).toContainEqual(["messages", "range", 50, 99]);
+    expect(db.calls).toContainEqual(["messages", "order", "created_at", { ascending: false }]);
+    expect(db.calls).toContainEqual(["messages", "eq", "direction", "outbound"]);
+    expect(out).toMatchObject({ total: 120, page: 1 });
+    expect(out.rows[0]).toMatchObject({ to: "•••• 0142", org: "Test Kennel" });
+    expect(JSON.stringify(out)).not.toContain("7345550142");
+  });
+
+  it("never selects a body or payload, and never writes", async () => {
+    for (const { id } of JOB_SOURCES) {
+      for (const failuresOnly of [true, false]) {
+        const db = fake({});
+        await readJobs(db, { source: id, failuresOnly, page: 0 });
+        for (const [, method, arg] of db.calls) {
+          expect(["insert", "update", "delete"]).not.toContain(method);
+          if (method !== "select") continue;
+          expect(String(arg)).not.toMatch(/\*|body|payload|metadata|user_text|reply_text|tool_calls|result/);
+        }
+      }
+    }
+  });
+
+  it("checks platform admin before any read", () => {
+    const src = read("src/lib/platform-jobs.functions.ts");
+    expect(src.indexOf('"is_platform_admin"')).toBeGreaterThan(-1);
+    expect(src.indexOf('throw new Error("Forbidden")')).toBeLessThan(src.indexOf("client.server"));
+  });
+});
