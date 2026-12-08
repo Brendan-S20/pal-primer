@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { tenantUserRows, type TenantUserRow } from "@/lib/platform-tenant-users";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -160,12 +161,7 @@ export function diffAuditJson(before: unknown, after: unknown): AuditDiff {
   return { shape: "both", rows, unchanged, truncated };
 }
 
-export type TenantUserRow = {
-  user_id: string;
-  email: string | null;
-  role: string;
-  created_at: string;
-};
+export type { TenantUserRow };
 
 export type TenantDetail = {
   id: string;
@@ -213,15 +209,7 @@ export const getTenantDetail = createServerFn({ method: "GET" })
         .eq("organization_id", data.organization_id),
     ]);
 
-    const users: TenantUserRow[] = [];
-    for (const r of rolesRes.data ?? []) {
-      let email: string | null = null;
-      try {
-        const { data: u } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
-        email = u?.user?.email ?? null;
-      } catch { /* ignore */ }
-      users.push({ user_id: r.user_id, email, role: r.role, created_at: r.created_at });
-    }
+    const users = await tenantUserRows(supabaseAdmin, rolesRes.data ?? []);
 
     return {
       id: org.id,

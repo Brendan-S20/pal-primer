@@ -535,7 +535,7 @@ function UsersTab({ t }: { t: TenantDetail }) {
       ) : (
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Joined</TableHead></TableRow>
+            <TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Joined</TableHead><TableHead>Last sign-in</TableHead></TableRow>
           </TableHeader>
           <TableBody>
             {t.users.map((u) => (
@@ -543,6 +543,9 @@ function UsersTab({ t }: { t: TenantDetail }) {
                 <TableCell className="font-medium">{u.email ?? <code className="text-xs">{u.user_id.slice(0, 8)}</code>}</TableCell>
                 <TableCell><Badge variant="outline">{humanizeRole(u.role)}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{fmtDate(u.created_at)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">
+                  {u.last_sign_in_at ? fmtDate(u.last_sign_in_at) : u.account_read ? "Never" : "-"}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
