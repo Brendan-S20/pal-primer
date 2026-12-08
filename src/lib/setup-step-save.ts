@@ -56,6 +56,8 @@ export function readableSaveError(e: unknown): string {
 
 export function stepSave<T>(args: {
   qc: QueryClient;
+  /** For a screen that asks whether this save is still going (useIsMutating). */
+  mutationKey?: QueryKey;
   save: () => Promise<T>;
   /** Every query key a screen showing this value reads. */
   refresh: readonly QueryKey[];
@@ -69,6 +71,7 @@ export function stepSave<T>(args: {
 }): MutationOptions<T, Error, void> {
   const notify = args.notify ?? toasts;
   return {
+    mutationKey: args.mutationKey,
     mutationFn: () => args.save(),
     onSettled: () => {
       for (const queryKey of args.refresh) void args.qc.invalidateQueries({ queryKey });
