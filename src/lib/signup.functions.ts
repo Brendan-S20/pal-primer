@@ -1,3 +1,10 @@
+import {
+  NO_HOST_CONSENT,
+  hostConsentColumns,
+  hostSmsConsentField,
+  isMissingConsentColumn,
+  type HostSmsConsent,
+} from "@/lib/host-sms-consent";
 import { createServerFn } from "@tanstack/react-start";
 import { asOneTimeCleanupQuote, isOneTimeCleanup } from "@/lib/one-time-cleanup";
 import { z } from "zod";
@@ -746,6 +753,9 @@ export const signupCheckoutSchema = quoteSchema.extend({
   // The texting opt-in (#538): true only when the visitor ticked the box.
   // Never required. The wording stored is the server's, not the browser's.
   sms_opt_in: z.boolean().optional(),
+  // The website's own box, when this form is embedded under one
+  // (lib/host-sms-consent.ts). It replaces sms_opt_in.
+  host_sms_consent: hostSmsConsentField,
   // The spam filters, as the quote request sends them (public-form-guard.ts).
   [HONEYPOT_FIELD]: z.unknown().optional(),
   [ELAPSED_FIELD]: z.unknown().optional(),
@@ -1004,50 +1014,67 @@ export const createSignupPaymentIntent = createServerFn({ method: "POST" })
       serviceId: data.service_id ?? null,
       serviceName,
       details,
+      hostConsent: data.host_sms_consent,
     });
 
-    const { data: sr, error: srErr } = await supabaseAdmin
-      .from("signup_requests")
-      .insert({
-        lead_id: leadId,
-        // The service signed up for (phase 5), only when one was picked: a
-        // business that sells one thing writes the row it always wrote, and
-        // the webhook gives its plan the business's default.
-        ...(data.service_id ? { service_id: data.service_id } : {}),
-        organization_id: q.organization_id,
-        zone_id: q.zone_id,
-        name: data.name,
-        email: data.email.toLowerCase(),
-        phone: data.phone || null,
-        // What the visitor agreed to and for which number, carried to the
-        // client the payment webhook creates (provisionSignup).
-        ...(await bookingSmsConsent(q.organization_id, data)),
-        street: data.street,
-        city: data.city || null,
-        region: data.region || null,
-        postal_code: data.postal_code.trim(),
-        dog_count: data.dog_count,
-        frequency: data.frequency,
-        recurring_price_cents: charge.recurringCents,
-        initial_cleanup_cents: charge.firstCleanupCents,
-        first_cleanup_tier_id: charge.firstCleanupLabel ? data.last_cleaned || null : null,
-        first_cleanup_label: charge.firstCleanupLabel,
-        currency: q.currency,
-        // How it was sold (#574), so the webhook provisions what was charged
-        // even if the owner changes the setting before the card clears.
-        booking_mode: mode,
-        ...(pack ? { service_package_id: pack.id } : {}),
-        // What the webhook makes the first visit from (#527): dogs rows, the
-        // property's access notes, and the subscription's start.
-        ...details,
-        // A groom booked online (#560): its day is always kept, whatever
-        // the start-date setting, because the groom is booked for it.
-        ...(groomBooking
-          ? { preferred_start_date: data.preferred_start_date, groom_booking: groomBooking }
-          : {}),
-      })
-      .select("id")
-      .single();
+    // The website's answer when it sent one, else the form's own box (#538).
+    const hostConsent = data.host_sms_consent
+      ? hostConsentColumns(data.host_sms_consent, data.phone)
+      : null;
+    const consentColumns = data.host_sms_consent
+      ? (hostConsent ?? {})
+      : await bookingSmsConsent(q.organization_id, data);
+
+    const signupRow = {
+      lead_id: leadId,
+      // The service signed up for (phase 5), only when one was picked: a
+      // business that sells one thing writes the row it always wrote, and
+      // the webhook gives its plan the business's default.
+      ...(data.service_id ? { service_id: data.service_id } : {}),
+      organization_id: q.organization_id,
+      zone_id: q.zone_id,
+      name: data.name,
+      email: data.email.toLowerCase(),
+      phone: data.phone || null,
+      street: data.street,
+      city: data.city || null,
+      region: data.region || null,
+      postal_code: data.postal_code.trim(),
+      dog_count: data.dog_count,
+      frequency: data.frequency,
+      recurring_price_cents: charge.recurringCents,
+      initial_cleanup_cents: charge.firstCleanupCents,
+      first_cleanup_tier_id: charge.firstCleanupLabel ? data.last_cleaned || null : null,
+      first_cleanup_label: charge.firstCleanupLabel,
+      currency: q.currency,
+      // How it was sold (#574), so the webhook provisions what was charged
+      // even if the owner changes the setting before the card clears.
+      booking_mode: mode,
+      ...(pack ? { service_package_id: pack.id } : {}),
+      // What the webhook makes the first visit from (#527): dogs rows, the
+      // property's access notes, and the subscription's start.
+      ...details,
+      // A groom booked online (#560): its day is always kept, whatever
+      // the start-date setting, because the groom is booked for it.
+      ...(groomBooking
+        ? { preferred_start_date: data.preferred_start_date, groom_booking: groomBooking }
+        : {}),
+    };
+    // What the visitor agreed to and for which number, carried to the client
+    // the payment webhook creates (provisionSignup).
+    const insertSignup = (consent: object) =>
+      (supabaseAdmin.from("signup_requests") as any)
+        .insert({ ...signupRow, ...consent })
+        .select("id")
+        .single();
+    let { data: sr, error: srErr } = await insertSignup(consentColumns);
+    if (hostConsent && isMissingConsentColumn(srErr)) {
+      console.error(
+        "signup saved without its text answer: migration not applied",
+        q.organization_id,
+      );
+      ({ data: sr, error: srErr } = await insertSignup({}));
+    }
     if (srErr) throw new Error(srErr.message);
 
     // Signup prepay charges the tenant's client → the tenant's connected account.
@@ -1139,6 +1166,8 @@ export async function recordSignupLead(
     /** The first visit's answers (#527), as bookingDetailsColumns stores
      *  them. Absent, the row has none of the three keys. */
     details?: ReturnType<typeof bookingDetailsColumns>;
+    /** The website's text-consent answer, when its page sent one. */
+    hostConsent?: HostSmsConsent;
   },
 ): Promise<string | null> {
   try {
@@ -1153,6 +1182,10 @@ export async function recordSignupLead(
       ...(lead.serviceId ? { service_id: lead.serviceId } : {}),
       ...(lead.details ?? {}),
     };
+    const consent = lead.hostConsent ? hostConsentColumns(lead.hostConsent, lead.phone) : null;
+    // A reused lead takes the latest answer, so an answer that records nothing
+    // (a yes with the phone removed) clears an earlier yes.
+    const consentUpdate = lead.hostConsent ? (consent ?? NO_HOST_CONSENT) : {};
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { data: existing } = await admin
       .from("leads")
@@ -1166,14 +1199,30 @@ export async function recordSignupLead(
       .limit(1)
       .maybeSingle();
     if (existing?.id) {
-      await admin.from("leads").update(fields).eq("id", existing.id);
+      const { error: updateError } = await admin
+        .from("leads")
+        .update({ ...fields, ...consentUpdate })
+        .eq("id", existing.id);
+      if (isMissingConsentColumn(updateError)) {
+        await admin.from("leads").update(fields).eq("id", existing.id);
+      }
       return existing.id as string;
     }
-    const { data: created, error } = await admin
-      .from("leads")
-      .insert({ organization_id: lead.orgId, email, source: lead.source, status: "new", ...fields })
-      .select("id")
-      .single();
+    const insert = (extra: object) =>
+      admin
+        .from("leads")
+        .insert({
+          organization_id: lead.orgId,
+          email,
+          source: lead.source,
+          status: "new",
+          ...fields,
+          ...extra,
+        })
+        .select("id")
+        .single();
+    let { data: created, error } = await insert(consent ?? {});
+    if (consent && isMissingConsentColumn(error)) ({ data: created, error } = await insert({}));
     if (error) throw error;
     const id = (created?.id as string) ?? null;
     if (id) {
@@ -1191,7 +1240,7 @@ export async function recordSignupLead(
     }
     return id;
   } catch (e) {
-    console.error("signup lead write failed", lead.orgId, e);
+    console.error("signup lead write failed", lead.orgId, (e as Error)?.message);
     return null;
   }
 }

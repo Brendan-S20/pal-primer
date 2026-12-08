@@ -30,6 +30,8 @@ export type Builder = PromiseLike<Result> & {
    *  this codebase (`.is("billed_at", null)`, `.is("warned_at", null)`), which
    *  is how a job that must run once proves it is the one running it. */
   is: (k: string, v: null) => Builder;
+  /** `.not(col, "is", null)` — IS NOT NULL, the only form modelled. */
+  not: (k: string, op: "is", v: null) => Builder;
   /** Case-insensitive equality: `.ilike(col, value)` with no `%` or `_` in
    *  the value, which is how provisionSignup's email dedupe uses it. A
    *  pattern with wildcards is refused rather than half-implemented. */
@@ -68,7 +70,7 @@ export function createFakeAdmin(): Fake {
   const rpcImpls = new Map<string, (args: Record<string, unknown>) => unknown>();
 
   function builder(table: string): Builder {
-    const filters: Array<[string, "eq" | "neq" | "in" | "is" | "ilike", unknown]> = [];
+    const filters: Array<[string, "eq" | "neq" | "in" | "is" | "not" | "ilike", unknown]> = [];
     let op: "select" | "update" | "insert" | "upsert" = "select";
     // `.insert(...).select(...)` returns the inserted rows, as PostgREST does
     // with `Prefer: return=representation`; a bare insert returns nothing.
@@ -90,7 +92,9 @@ export function createFakeAdmin(): Fake {
                   // — otherwise a claim like `.is("billed_at", null)` matches
                   // nothing and every "runs once" test passes vacuously.
                   (r[k] ?? null) === v
-                : kind === "ilike"
+                : kind === "not"
+                  ? (r[k] ?? null) !== v
+                  : kind === "ilike"
                   ? String(r[k] ?? "").toLowerCase() === String(v).toLowerCase()
                   : (v as unknown[]).includes(r[k]),
         ),
@@ -145,6 +149,7 @@ export function createFakeAdmin(): Fake {
       neq: (k, v) => (filters.push([k, "neq", v]), api),
       in: (k, v) => (filters.push([k, "in", v]), api),
       is: (k, v) => (filters.push([k, "is", v]), api),
+      not: (k, _op, v) => (filters.push([k, "not", v]), api),
       ilike: (k, v) => {
         if (/[%_]/.test(v)) throw new Error(`fake ilike does not model wildcards: ${v}`);
         return filters.push([k, "ilike", v]), api;

@@ -80,7 +80,9 @@ export function TextingConsentPanel({ client }: { client: any }) {
   if (!hasPhone) blockers.push("No phone number on file.");
   else if (stopped)
     blockers.push(
-      "They replied STOP. Only they can undo that, by texting START or opting in from their portal.",
+      client.opted_out_by_stop
+        ? "Opted out by STOP. A yes on your booking or website form does not turn texts back on. They need to text START or UNSTOP to your number."
+        : "Texting is turned off for this client. A yes on your booking or website form does not turn it back on.",
     );
   else if (paused)
     blockers.push("Communications are paused for this client. Lift the hold to text them.");
@@ -91,7 +93,7 @@ export function TextingConsentPanel({ client }: { client: any }) {
     );
 
   // Recording on someone's behalf is only offered where it is the honest
-  // remedy. After a STOP it is not: re-consenting for them would override a
+  // remedy. While they are opted out it is not: re-consenting for them would override a
   // refusal they made themselves, which is the thing carriers police.
   const mayRecord = hasPhone && !stopped && !canText;
 
@@ -127,6 +129,8 @@ export function TextingConsentPanel({ client }: { client: any }) {
             ? ". They opted in themselves from the client portal."
             : client.sms_consent_source === "staff"
               ? ". Recorded by your team."
+              : client.sms_consent_source === "host_page"
+                ? ". They ticked the box on your website when they started service."
               : client.sms_consent_source
                 ? `. Source: ${client.sms_consent_source}`
                 : ""}

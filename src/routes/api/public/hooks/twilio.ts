@@ -2,12 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { verifyTwilioInbound } from "@/lib/twilio-inbound-auth.server";
 import { classifyReply } from "@/lib/platform-replies";
+import { SMS_START_WORDS, SMS_STOP_WORDS } from "@/lib/sms-keywords";
 import type { ThreadState } from "@/lib/receptionist-thread.server";
 
 // Inbound SMS webhook.
 // Configure in Twilio Console for each number as the "A MESSAGE COMES IN" URL:
 //   https://<host>/api/public/hooks/twilio?s=<TWILIO_INBOUND_SECRET>
 // (POST, application/x-www-form-urlencoded)
+
 export const Route = createFileRoute("/api/public/hooks/twilio")({
   server: {
     handlers: {
@@ -118,7 +120,10 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
           .select("id, primary_phone, sms_opt_out")
           .eq("organization_id", org.id)
           .not("primary_phone", "is", null);
-        const client = (candidates ?? []).find((c) => samePhone(c.primary_phone, from));
+        // STOP and START belong to the number, so they reach every client
+        // record that carries it, not only the first.
+        const sameNumber = (candidates ?? []).filter((c) => samePhone(c.primary_phone, from));
+        const client = sameNumber[0];
 
         // What has already been said to this phone, when the receptionist is
         // on for this business (receptionist-thread.server).
@@ -135,12 +140,13 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
 
         // STOP / START / HELP keyword handling per carrier rules.
         const upper = body.toUpperCase();
-        const isStop = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(upper);
+        const isStop = SMS_STOP_WORDS.includes(upper);
         // YES also answers a question ("Book Tuesday?"). It is one when the
         // sender is not opted out and the last thing sent to them was the
         // receptionist's or a person's. START and UNSTOP always resubscribe.
-        const yesIsAnAnswer = upper === "YES" && !client?.sms_opt_out && !!thread?.awaitingAnswer;
-        const isStart = ["START", "YES", "UNSTOP"].includes(upper) && !yesIsAnAnswer;
+        const yesIsAnAnswer =
+          upper === "YES" && !sameNumber.some((c) => c.sms_opt_out) && !!thread?.awaitingAnswer;
+        const isStart = SMS_START_WORDS.includes(upper) && !yesIsAnAnswer;
         let reply: string | null = null;
         let aiHandled = false;
         let escalated = false;
@@ -160,15 +166,15 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
         // number afterwards; the record kept here is the client's flag, so
         // the office sees it.
         if (isStop) {
-          if (client) {
-            await supabaseAdmin.from("clients").update({ sms_opt_out: true }).eq("id", client.id);
+          for (const c of sameNumber) {
+            await supabaseAdmin.from("clients").update({ sms_opt_out: true }).eq("id", c.id);
           }
           reply =
             `${brand}: You are unsubscribed and will receive no further messages. ` +
             `Reply START to resubscribe or HELP for help.`;
         } else if (isStart) {
-          if (client) {
-            await supabaseAdmin.from("clients").update({ sms_opt_out: false }).eq("id", client.id);
+          for (const c of sameNumber) {
+            await supabaseAdmin.from("clients").update({ sms_opt_out: false }).eq("id", c.id);
           }
           reply =
             `${brand}: You are resubscribed to service messages. ` +

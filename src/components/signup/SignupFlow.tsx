@@ -78,6 +78,7 @@ import {
   createSignupPaymentIntent,
 } from "@/lib/signup.functions";
 import { LAST_CLEANED_QUESTION } from "@/lib/first-cleanup";
+import { useHostSmsConsent } from "@/lib/use-host-sms-consent";
 import { outOfAreaAnswer, outOfAreaSentNote } from "@/lib/booking-page";
 import { stripeAppearance } from "@/lib/stripe-appearance";
 import {
@@ -184,6 +185,7 @@ export function SignupFlow({
   initialServiceId = null,
   fromDirectory = false,
   quoteOnly = false,
+  embedded = false,
 }: {
   slug: string;
   variant?: "page" | "sheet";
@@ -211,6 +213,9 @@ export function SignupFlow({
   /** Ask for a quote only, whatever the business's link would sell: the
    *  hand-off says this service cannot be booked from the directory now. */
   quoteOnly?: boolean;
+  /** Inside an iframe on the business's own website, which may have its own
+   *  "OK to text me" box and send the answer in. */
+  embedded?: boolean;
 }) {
   const getQuote = useServerFn(getSignupQuote);
   const createIntent = useServerFn(createSignupPaymentIntent);
@@ -405,6 +410,10 @@ export function SignupFlow({
   // The texting opt-in (#538): unticked until the visitor ticks it, and
   // nothing about booking depends on it.
   const [smsOptIn, setSmsOptIn] = useState(false);
+  // The website's own box (lib/host-sms-consent.ts). Once it has answered,
+  // the form's box is not shown: one question, asked once.
+  const hostConsent = useHostSmsConsent(embedded);
+  const hostConsentBody = hostConsent ? { host_sms_consent: hostConsent } : {};
   const [honeypot, setHoneypot] = useState("");
   const shownAt = useRef<number | null>(null);
   useEffect(() => {
@@ -442,6 +451,10 @@ export function SignupFlow({
     setForm(next);
     if (intent) setIntent(null);
   };
+  // The website's box changed after the signup was recorded: record it again.
+  useEffect(() => {
+    setIntent(null);
+  }, [hostConsent?.consent]);
   const checkoutMut = useMutation({
     mutationFn: () =>
       createIntent({
@@ -472,7 +485,8 @@ export function SignupFlow({
                 groom_start_time: form.groom_start_time,
               }
             : {}),
-          sms_opt_in: smsOptIn && !!form.phone.trim(),
+          sms_opt_in: !hostConsent && smsOptIn && !!form.phone.trim(),
+          ...hostConsentBody,
           ...(fromDirectory ? { ref: DIRECTORY_REF } : {}),
           channel,
           ...guardFields(),
@@ -505,6 +519,7 @@ export function SignupFlow({
           frequency: stay || !repeats ? "" : frequency,
           ...serviceField,
           ...extrasField,
+          ...hostConsentBody,
           // From the directory's hand-off, the lead says so (#630, step 7).
           ...(fromDirectory ? { source: LEAD_SOURCE.directoryBooking } : {}),
         }),
@@ -1125,7 +1140,7 @@ export function SignupFlow({
                 Terms and Privacy, unticked, and never needed to book. Only on
                 the start-service branch, which is the one that makes a client
                 for it to belong to. */}
-            {branch.canStartService && formQ.data?.smsConsent && (
+            {branch.canStartService && !hostConsent && formQ.data?.smsConsent && (
               <label
                 className={`flex items-start gap-2 rounded-md border p-3 text-2xs leading-relaxed text-muted-foreground ${form.phone.trim() ? "" : "opacity-50"}`}
               >

@@ -464,11 +464,12 @@ async function provisionSignup(
       .eq("id", signupRequestId);
 
     // The texting opt-in from the booking link (#538), recorded with the words
-    // the visitor was shown, as source 'booking'. Only for the number they
+    // the visitor was shown, as source 'booking', or 'host_page' when the box
+    // was on the business's own website. Only for the number they
     // ticked it for: an existing client whose number on file is different
     // has not agreed to texts at that number. Best-effort: a failure here
     // never undoes a paid signup, and no consent means no text.
-    if (sr.sms_consent_text && sr.sms_consent_phone) {
+    if (sr.sms_consent !== false && sr.sms_consent_text && sr.sms_consent_phone) {
       try {
         const { data: onFile } = await supabaseAdmin
           .from("clients")
@@ -480,10 +481,11 @@ async function provisionSignup(
           const { error: consentErr } = await (supabaseAdmin as any).rpc("record_client_sms_consent", {
             _client_id: client.id,
             _text: sr.sms_consent_text,
-            _source: "booking",
+            _source: sr.sms_consent_source === "host_page" ? "host_page" : "booking",
           });
           if (consentErr) console.error("booking texting consent not recorded", signupRequestId, consentErr.message);
-          else {
+          // A website's box records consent only; it sends nothing.
+          else if (sr.sms_consent_source !== "host_page") {
             const { sendOptInConfirmation } = await import("@/lib/client-sms-consent.server");
             await sendOptInConfirmation(sr.organization_id, client.id);
           }

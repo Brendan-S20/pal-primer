@@ -1,4 +1,5 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, ScriptOnce } from "@tanstack/react-router";
+import { HOST_CONSENT_BUFFER_SCRIPT } from "@/lib/use-host-sms-consent";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/signup/$slug")({
       origin: appOrigin(),
     });
   },
-  component: SignupPage,
+  component: SignupRoute,
   notFoundComponent: SignupPageUnavailable,
 });
 
@@ -110,6 +111,15 @@ function useEmbedded(flag: unknown): boolean {
     }
   }, []);
   return asked || framed;
+}
+
+function SignupRoute() {
+  return (
+    <>
+      <ScriptOnce>{HOST_CONSENT_BUFFER_SCRIPT}</ScriptOnce>
+      <SignupPage />
+    </>
+  );
 }
 
 function SignupPage() {
@@ -221,6 +231,7 @@ function SignupPage() {
           initialServiceId={fromDirectory.serviceId}
           fromDirectory={fromDirectory.fromDirectory}
           quoteOnly={fromDirectory.quoteOnly}
+          embedded={embedded}
         />
       </section>
     </TenantSignupShell>

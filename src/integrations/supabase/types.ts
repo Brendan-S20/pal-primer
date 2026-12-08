@@ -3373,6 +3373,14 @@ export type Database = {
           phone: string | null
           preferred_start_date: string | null
           service_id: string | null
+          sms_consent: boolean | null
+          sms_consent_at: string | null
+          sms_consent_origin: string | null
+          sms_consent_page: string | null
+          sms_consent_phone: string | null
+          sms_consent_received_at: string | null
+          sms_consent_source: string | null
+          sms_consent_text: string | null
           source: string
           status: string
           updated_at: string
@@ -3396,6 +3404,14 @@ export type Database = {
           phone?: string | null
           preferred_start_date?: string | null
           service_id?: string | null
+          sms_consent?: boolean | null
+          sms_consent_at?: string | null
+          sms_consent_origin?: string | null
+          sms_consent_page?: string | null
+          sms_consent_phone?: string | null
+          sms_consent_received_at?: string | null
+          sms_consent_source?: string | null
+          sms_consent_text?: string | null
           source?: string
           status?: string
           updated_at?: string
@@ -3419,6 +3435,14 @@ export type Database = {
           phone?: string | null
           preferred_start_date?: string | null
           service_id?: string | null
+          sms_consent?: boolean | null
+          sms_consent_at?: string | null
+          sms_consent_origin?: string | null
+          sms_consent_page?: string | null
+          sms_consent_phone?: string | null
+          sms_consent_received_at?: string | null
+          sms_consent_source?: string | null
+          sms_consent_text?: string | null
           source?: string
           status?: string
           updated_at?: string
@@ -7252,7 +7276,13 @@ export type Database = {
           region: string | null
           service_id: string | null
           service_package_id: string | null
+          sms_consent: boolean | null
+          sms_consent_at: string | null
+          sms_consent_origin: string | null
+          sms_consent_page: string | null
           sms_consent_phone: string | null
+          sms_consent_received_at: string | null
+          sms_consent_source: string | null
           sms_consent_text: string | null
           status: string
           street: string
@@ -7291,7 +7321,13 @@ export type Database = {
           region?: string | null
           service_id?: string | null
           service_package_id?: string | null
+          sms_consent?: boolean | null
+          sms_consent_at?: string | null
+          sms_consent_origin?: string | null
+          sms_consent_page?: string | null
           sms_consent_phone?: string | null
+          sms_consent_received_at?: string | null
+          sms_consent_source?: string | null
           sms_consent_text?: string | null
           status?: string
           street: string
@@ -7330,7 +7366,13 @@ export type Database = {
           region?: string | null
           service_id?: string | null
           service_package_id?: string | null
+          sms_consent?: boolean | null
+          sms_consent_at?: string | null
+          sms_consent_origin?: string | null
+          sms_consent_page?: string | null
           sms_consent_phone?: string | null
+          sms_consent_received_at?: string | null
+          sms_consent_source?: string | null
           sms_consent_text?: string | null
           status?: string
           street?: string

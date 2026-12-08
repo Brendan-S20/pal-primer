@@ -175,13 +175,13 @@ describe("the card is not charged before the tenant is allowed to take a client"
 
   it("and before a signup_requests row is even written", () => {
     const gateAt = fns.indexOf("org_can_add_client");
-    const insertAt = fns.indexOf('.from("signup_requests")\n      .insert(');
+    const insertAt = fns.indexOf('.from("signup_requests") as any)');
     expect(insertAt).toBeGreaterThan(gateAt);
   });
 
   it("an error in the gate does not close every tenant's signup page", () => {
     // "Could not check" is not "no". Only an explicit false stops the flow.
-    const block = fns.slice(fns.indexOf("org_can_add_client"), fns.indexOf("const { data: sr,"));
+    const block = fns.slice(fns.indexOf("org_can_add_client"), fns.indexOf("const signupRow = {"));
     expect(block).toMatch(/canAdd === false/);
     expect(block).toMatch(/console\.error\("signup entitlement check failed"/);
   });
