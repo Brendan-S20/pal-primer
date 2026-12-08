@@ -30,6 +30,10 @@ import { listOrgInvites, listOrgUsers, listStaffAddresses } from "@/lib/users.fu
 import { getOrgBranding } from "@/lib/org.functions";
 import { getPortalChangeSettings } from "@/lib/portal-change.functions";
 import { getPortalBookingSettings } from "@/lib/portal-booking.functions";
+import { getAutomationSettings } from "@/lib/automation.functions";
+import { getSalesTaxSettings } from "@/lib/sales-tax.functions";
+import { getDispatchSettings } from "@/lib/visits.functions";
+import { canAccess, type AppRole } from "@/hooks/useMyRole";
 
 /** Long enough that hovering the link twice does not ask twice; short enough
  *  that a page opened a minute later reads fresh. */
@@ -45,6 +49,16 @@ export const CLIENT_PORTAL_PAGE_KEYS = {
   branding: ["org-branding"],
   changePolicy: ["portal-change-settings"],
   booking: ["portal-booking-settings"],
+} as const;
+
+export const INVOICING_PAGE_KEYS = {
+  automation: ["automation"],
+  salesTax: ["sales-tax-settings"],
+} as const;
+
+export const SETUP_BUSINESS_KEYS = {
+  branding: ["org-branding"],
+  dispatch: ["dispatch-settings"],
 } as const;
 
 function start(qc: QueryClient, queryKey: readonly string[], queryFn: () => Promise<unknown>) {
@@ -74,4 +88,44 @@ export function prefetchClientPortalPage(qc: QueryClient): void {
 /** Settings → Branding: the same organizations row Client portal reads. */
 export function prefetchBrandingPage(qc: QueryClient): void {
   start(qc, CLIENT_PORTAL_PAGE_KEYS.branding, () => getOrgBranding());
+}
+
+/** For a read the page takes with useSuspenseQuery. Such a query does not ask
+ *  again on mount when the cache holds only an error: it throws it. So a
+ *  failed prefetch (a hover in a dead spot) is taken back out, and the page
+ *  asks for itself. */
+function startSuspense(
+  qc: QueryClient,
+  queryKey: readonly string[],
+  queryFn: () => Promise<unknown>,
+) {
+  void qc.prefetchQuery({ queryKey, queryFn, staleTime: SETTINGS_PREFETCH_STALE_MS }).then(() => {
+    const query = qc.getQueryCache().find({ queryKey, exact: true });
+    if (query?.state.status !== "error" || query.state.data !== undefined) return;
+    if (query.getObserversCount() === 0) qc.removeQueries({ queryKey, exact: true });
+  });
+}
+
+/** Settings → Invoicing (#1230). The sales-tax card is drawn only after the
+ *  payment-terms read has answered, so its own read waited in line behind
+ *  that one. Both start here, side by side. */
+export function prefetchInvoicingPage(qc: QueryClient, role: AppRole | null | undefined): void {
+  if (!canAccess(role ?? null, "/settings/invoicing")) return;
+  startSuspense(qc, INVOICING_PAGE_KEYS.automation, () => getAutomationSettings());
+  startSuspense(qc, INVOICING_PAGE_KEYS.salesTax, () => getSalesTaxSettings());
+}
+
+/** /setup step 1 (#1230). Its panel mounts only once the setup progress has
+ *  been read, and only then asked for the stored hours, which Save waits for.
+ *  `step` is the one in the address; none means setup picks, and step 1 is
+ *  where a new business starts. */
+export function prefetchSetupBusinessStep(
+  qc: QueryClient,
+  role: AppRole | null | undefined,
+  step: string | undefined,
+): void {
+  if (step !== undefined && step !== "business") return;
+  if (!canAccess(role ?? null, "/setup")) return;
+  start(qc, SETUP_BUSINESS_KEYS.branding, () => getOrgBranding());
+  start(qc, SETUP_BUSINESS_KEYS.dispatch, () => getDispatchSettings());
 }

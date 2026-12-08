@@ -22,6 +22,7 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
 import { TextingNotLiveText } from "@/components/TextingNotLive";
 import { useClientTexting } from "@/hooks/useClientTexting";
+import { prefetchInvoicingPage } from "@/lib/settings-prefetch";
 
 const key = ["automation"] as const;
 const taxKey = ["sales-tax-settings"] as const;
@@ -35,6 +36,11 @@ const taxKey = ["sales-tax-settings"] as const;
 // (updateAutomationSettings), which patches only the fields each page sends.
 export const Route = createFileRoute("/_authenticated/settings/invoicing")({
   head: () => ({ meta: [{ title: pageTitle("Invoicing", "Settings") }] }),
+  // #1230: both reads start with the navigation, together, and nothing is
+  // awaited. See lib/settings-prefetch.ts.
+  loader: ({ context }) => {
+    prefetchInvoicingPage(context.queryClient, context.organization?.role);
+  },
   component: InvoicingPage,
 });
 

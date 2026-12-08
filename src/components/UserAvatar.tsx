@@ -13,6 +13,7 @@
  * from everyone who has not uploaded a photo — which, on day one, is everyone.
  */
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,7 @@ export function UserAvatar({
   seed,
   className,
   textClassName,
+  loading,
 }: {
   name: string | null | undefined;
   /** Storage path, not a URL. Null while loading or when none is set. */
@@ -64,8 +66,12 @@ export function UserAvatar({
   seed?: string | null;
   className?: string;
   textClassName?: string;
+  /** The name is still being read: an empty disc, not a "?" that turns into
+      initials a moment later (#1230). */
+  loading?: boolean;
 }) {
   const { url } = useSignedUrl("avatars", avatarPath ?? null);
+  if (loading) return <Skeleton className={cn("h-8 w-8 shrink-0 rounded-full", className)} />;
   return (
     <Avatar className={cn("h-8 w-8", className)}>
       {url && <AvatarImage src={url} alt="" />}

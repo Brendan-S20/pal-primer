@@ -22,6 +22,7 @@ import { BusinessSaveButton, SETUP_BUSINESS_FORM_ID } from "@/components/SetupBu
 import { businessStepProblem } from "@/lib/setup-business-problem";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useMyProfile } from "@/hooks/useMyProfile";
+import { prefetchSetupBusinessStep } from "@/lib/settings-prefetch";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { reconcileSetupBusinessDraft, setupBusinessStored } from "@/lib/setup-business-draft";
 import { DraftRestoredNotice } from "@/components/DraftRestoredNotice";
@@ -146,6 +147,11 @@ export const Route = createFileRoute("/_authenticated/setup")({
     // step 1 preselects it in place of the bare pet-waste default.
     service: requestedServiceLine(s.service),
   }),
+  loaderDeps: ({ search }) => ({ step: search.step }),
+  // #1230: step 1's reads start beside the setup progress, not after it.
+  loader: ({ context, deps }) => {
+    prefetchSetupBusinessStep(context.queryClient, context.organization?.role, deps.step);
+  },
   component: SetupPage,
 });
 
