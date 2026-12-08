@@ -18,6 +18,10 @@
 -- Additive and nullable. RLS is unchanged: both tables' existing policies
 -- cover the new columns, and the writes are the service role's.
 --
+-- A yes from a form (booking, host_page) never undoes a STOP: anyone can type
+-- somebody else's number into a form. The wording and time are still stored,
+-- and sms_opt_out, which every send checks, stays as it was.
+--
 -- Nothing here sends a text or turns texting on.
 
 ALTER TABLE public.leads
@@ -67,8 +71,11 @@ ALTER TABLE public.clients
   CHECK (sms_consent_source IS NULL
          OR sms_consent_source IN ('portal', 'staff', 'import', 'reply', 'booking', 'host_page'));
 
--- 20261029160000's function with 'host_page' beside 'booking': both are the
--- service role's, after a paid signup. Nothing else changes.
+-- 20261029160000's function with two changes. 'host_page' sits beside
+-- 'booking': both are the service role's, after a paid signup. And neither of
+-- them clears sms_opt_out; they also take it from another client of the same
+-- business with the same number, so a second record cannot get round a STOP.
+-- 'portal', 'staff', 'import' and 'reply' clear it as before.
 CREATE OR REPLACE FUNCTION public.record_client_sms_consent(
   _client_id uuid, _text text, _source text
 ) RETURNS void
@@ -106,7 +113,15 @@ BEGIN
          sms_consent_phone = _phone,
          sms_consent_text = _text,
          sms_consent_source = _source,
-         sms_opt_out = false
+         sms_opt_out = CASE
+           WHEN _source NOT IN ('booking', 'host_page') THEN false
+           ELSE sms_opt_out OR EXISTS (
+             SELECT 1 FROM public.clients other
+              WHERE other.organization_id = _org
+                AND other.sms_opt_out
+                AND right(public.phone_digits(other.primary_phone), 10)
+                    = right(public.phone_digits(_phone), 10))
+         END
    WHERE id = _client_id;
 END;
 $$;

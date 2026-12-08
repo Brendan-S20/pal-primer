@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
 import { shareCallerLookups } from "@/lib/caller-lookup.server";
 import { buildClientNamePatch } from "@/lib/client-name";
+import { optedOutByStop } from "@/lib/sms-keywords";
 import { needsANamedDog, SERVER_NEEDS_A_NAMED_DOG, storedDogBreed } from "@/lib/new-client-dogs";
 
 /**
@@ -876,12 +877,16 @@ export const getClient = createServerFn({ method: "GET" })
     const { data: client, error } = await supabase
       .from("clients")
       .select(
-        "id, display_name, first_name, last_name, company, account_type, primary_email, primary_phone, active, created_at, notes, portal_token, sms_opt_out, email_opt_out, comms_paused, sms_consent_at, sms_consent_phone, sms_consent_text, sms_consent_source, referral_code, referred_by_client_id, referral_applied_at, review_asked_at, review_submitted_at, tags, preferred_contact, referral_source, churn_score, autopay_paused, billing_frequency, dna_compliance_enabled, tax_exempt, emergency_contact_name, emergency_contact_phone, emergency_contact_may_approve_vet, vet_treatment_limit_cents, updated_at",
+        "id, display_name, first_name, last_name, company, account_type, primary_email, primary_phone, active, created_at, notes, portal_token, sms_opt_out, email_opt_out, comms_paused, sms_consent_at, sms_consent_phone, sms_consent_text, sms_consent_source, referral_code, referred_by_client_id, referral_applied_at, review_asked_at, review_submitted_at, tags, preferred_contact, referral_source, churn_score, autopay_paused, billing_frequency, dna_compliance_enabled, tax_exempt, emergency_contact_name, emergency_contact_phone, emergency_contact_may_approve_vet, vet_treatment_limit_cents, updated_at, organization_id",
       )
       .eq("id", data.clientId)
       .single();
     if (error) throw new Error(error.message);
-    return { client };
+    // Why texting is off, for the Texting consent panel.
+    const opted_out_by_stop = client.sms_opt_out
+      ? await optedOutByStop(supabase, client)
+      : false;
+    return { client: { ...client, opted_out_by_stop } };
   });
 
 export const getFieldClientInfo = createServerFn({ method: "GET" })
