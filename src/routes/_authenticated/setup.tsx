@@ -100,7 +100,12 @@ import { stepSave } from "@/lib/setup-step-save";
 import { createOrgInvite, listStaffAddresses, setStaffRouting } from "@/lib/users.functions";
 import { upsertFacility } from "@/lib/stations.functions";
 import { getStripeConnectStatus } from "@/lib/stripe-connect.functions";
-import { deviceTimezone, suggestSetupTimezone, timezoneOptions } from "@/lib/org-timezone";
+import {
+  deviceTimezone,
+  suggestSetupTimezone,
+  timezoneFromUsAddress,
+  timezoneOptions,
+} from "@/lib/org-timezone";
 import { DEFAULT_ORG_TIMEZONE } from "@/lib/org-day";
 import {
   closeSetupGuide,
@@ -501,6 +506,12 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
       ? (savedTz ?? DEFAULT_ORG_TIMEZONE)
       : suggestSetupTimezone({ saved: savedTz, device: deviceTimezone(), address: addressVal }));
   const writeTz = tz !== null || !alreadyDone;
+  // Before an address gives a zone, the preselected one is only a guess: the
+  // browser's zone, a zone signup stored, or the default (#1230 item 4). Say
+  // so without naming a source that may be wrong, so "Pacific (Los Angeles)"
+  // on a laptop does not read as a settled answer. An address whose state is
+  // spelled out ("Michigan") gives no zone, so the line stays: check it.
+  const tzIsGuess = tz === null && !alreadyDone && !timezoneFromUsAddress(addressVal);
   // The workday (#769): shown prefilled with what is stored (the column's
   // 08:00-17:00 for a new business) and saved with the step, so the hours
   // every arrival window is computed from are hours the owner has seen.
@@ -834,6 +845,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
           id="setup-timezone"
           value={tzVal}
           onChange={(e) => setTz(e.target.value)}
+          aria-describedby={tzIsGuess ? "setup-timezone-guess" : undefined}
           className="h-10 w-full rounded-md border bg-background px-3 text-sm touch:min-h-11"
         >
           {timezoneOptions(tzVal).map((t) => (
@@ -842,6 +854,15 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
             </option>
           ))}
         </select>
+        {tzIsGuess ? (
+          <p
+            id="setup-timezone-guess"
+            className="text-xs text-muted-foreground"
+            data-setup-tz-guess
+          >
+            A guess until your address gives the state. Check it before you save.
+          </p>
+        ) : null}
       </div>
       <fieldset className={fieldClass} data-setup-workday>
         <legend className="text-sm font-medium">Your workday</legend>
