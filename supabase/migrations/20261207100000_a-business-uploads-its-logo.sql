@@ -20,11 +20,13 @@
 --
 -- Until this runs the Branding page offers the web-address box only.
 --
--- To undo:
+-- To undo (only once the bucket is empty and no organizations.logo_url points at it):
+--   BEGIN;
+--   SET LOCAL storage.allow_delete_query = 'true';
 --   DROP POLICY IF EXISTS "org logos read" ON storage.objects;
 --   DROP POLICY IF EXISTS "org logos upload" ON storage.objects;
---   DELETE FROM storage.buckets WHERE id = 'org-logos';  -- only once empty,
---   and only after no organizations.logo_url points at it.
+--   DELETE FROM storage.buckets WHERE id = 'org-logos';
+--   COMMIT;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('org-logos', 'org-logos', true, 2097152, ARRAY['image/png'])
