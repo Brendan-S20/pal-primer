@@ -26,8 +26,11 @@ describe("setup time zone before an address", () => {
     );
     expect(setup).toMatch(/\{tzIsGuess \? \(\s*<p\s+id="setup-timezone-guess"/);
     expect(setup).toContain(
-      "From your browser. We'll update it from your address once you enter one.",
+      "A guess until your address gives the state. Check it before you save.",
     );
+    // Names no source: the guess can be a stored zone or the default (a
+    // London browser gets Chicago), not always the browser's.
+    expect(setup).not.toContain("From your browser");
     expect(setup).toContain('aria-describedby={tzIsGuess ? "setup-timezone-guess" : undefined}');
   });
 
@@ -37,6 +40,10 @@ describe("setup time zone before an address", () => {
     expect(
       suggestSetupTimezone({ saved: null, device: "America/Los_Angeles", address: addr }),
     ).toBe("America/Detroit");
+  });
+
+  it("keeps the line for a state that is spelled out", () => {
+    expect(timezoneFromUsAddress("123 Main St, Detroit, Michigan 48201")).toBeNull();
   });
 
   it("leaves what is saved alone", () => {

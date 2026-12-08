@@ -501,9 +501,11 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
       ? (savedTz ?? DEFAULT_ORG_TIMEZONE)
       : suggestSetupTimezone({ saved: savedTz, device: deviceTimezone(), address: addressVal }));
   const writeTz = tz !== null || !alreadyDone;
-  // Before an address gives a zone, the preselected one is only a guess from
-  // the browser or the zone signup stored from it (#1230 item 4). Say so, so
-  // "Pacific (Los Angeles)" on a laptop does not read as a settled answer.
+  // Before an address gives a zone, the preselected one is only a guess: the
+  // browser's zone, a zone signup stored, or the default (#1230 item 4). Say
+  // so without naming a source that may be wrong, so "Pacific (Los Angeles)"
+  // on a laptop does not read as a settled answer. An address whose state is
+  // spelled out ("Michigan") gives no zone, so the line stays: check it.
   const tzIsGuess = tz === null && !alreadyDone && !timezoneFromUsAddress(addressVal);
   // The workday (#769): shown prefilled with what is stored (the column's
   // 08:00-17:00 for a new business) and saved with the step, so the hours
@@ -836,7 +838,7 @@ function BusinessPanel({ onSaved, alreadyDone }: { onSaved: () => void; alreadyD
             className="text-xs text-muted-foreground"
             data-setup-tz-guess
           >
-            From your browser. We'll update it from your address once you enter one.
+            A guess until your address gives the state. Check it before you save.
           </p>
         ) : null}
       </div>
