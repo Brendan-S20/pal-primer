@@ -31,6 +31,22 @@ export const BUSINESS_STEP_MESSAGES = {
   officeEmail: "Check the office email. It should look like you@example.com.",
 } as const;
 
+/** Said under the services question while nothing is ticked (#1230 item 1).
+ *  A new business starts with nothing ticked on purpose (F-06), so the step
+ *  says up front that it needs one, instead of only after Save is pressed. */
+export const SERVICES_NEEDED_HINT = "Pick at least one to continue.";
+
+/** Whether to show SERVICES_NEEDED_HINT: only once the stored answer is
+ *  known (before that the boxes are not real yet), and only while nothing is
+ *  ticked. Once Save has named the services problem, that alert says it. */
+export function showServicesNeededHint(a: {
+  lines: readonly ServiceLine[];
+  known: boolean;
+  servicesAlertShown: boolean;
+}): boolean {
+  return a.known && a.lines.length === 0 && !a.servicesAlertShown;
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The first thing step 1 still needs, or null when it can save. */
