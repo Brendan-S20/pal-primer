@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- the admin client, loosely typed as elsewhere */
 // One page of `platform_admin_audit`, newest first (#1129 item 8).
 //
 // The caller has already checked that the reader is a platform admin.
