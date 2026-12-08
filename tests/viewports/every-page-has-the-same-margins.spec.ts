@@ -109,6 +109,8 @@ const REDIRECTS = new Set([
   "settings/team",
   // Forwards to settings/services, where the add-on catalog moved (2026-12-07).
   "settings/addons",
+  // Forwards to /preferences since My preferences moved to the account menu.
+  "settings/preferences",
 ]);
 
 const LEAF_PAGES = readdirSync(join(import.meta.dirname, "../../src/routes/_authenticated"))
