@@ -13,6 +13,14 @@ import { toast } from "sonner";
 import { titleHead } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { SettingsLoadError, SettingsLoadingFields } from "@/components/settings/SettingsLoadGate";
+import {
+  REVIEW_REWARD_FIELD_ID,
+  REWARD_PROBLEM,
+  firstProblemFieldId,
+  referralRewardCents,
+  revealField,
+  reviewUrlProblem,
+} from "@/lib/review-settings-form";
 
 export const Route = createFileRoute("/_authenticated/settings/reviews")({
   head: () => titleHead("Reviews & referrals", "Settings"),
@@ -57,6 +65,13 @@ function ReviewsSettings() {
     setSeeded(true);
   }, [data]);
 
+  // Checked here, in plain words, so a bad value never reaches the server's
+  // validator, whose failure read as raw JSON in the toast.
+  const urlProblem = reviewUrlProblem(url);
+  const rewardCents = referralRewardCents(reward);
+  const rewardProblem = rewardCents === null ? REWARD_PROBLEM : null;
+  const [showProblems, setShowProblems] = useState(false);
+
   const save = useMutation({
     mutationFn: () =>
       saveFn({
@@ -64,7 +79,7 @@ function ReviewsSettings() {
           organizationId: data!.id,
           googleReviewUrl: url.trim() || null,
           reviewAskEnabled: enabled,
-          referralRewardCents: Math.round(parseFloat(reward || "0") * 100),
+          referralRewardCents: rewardCents ?? 0,
           reviewAskTemplate: template.trim() || null,
         },
       }),
@@ -72,8 +87,22 @@ function ReviewsSettings() {
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["review-settings"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.error(
+        e.message.trim().startsWith("[")
+          ? "Couldn't save. Check the fields above and try again."
+          : e.message,
+      ),
   });
+
+  const onSave = () => {
+    if (urlProblem || rewardProblem) {
+      setShowProblems(true);
+      revealField(document, firstProblemFieldId(urlProblem, rewardProblem));
+      return;
+    }
+    save.mutate();
+  };
 
   // #945: a failed load fell through `isLoading` to `!data` and said "Set up
   // your organization first" to a business that had, with no way to retry;
@@ -122,19 +151,36 @@ function ReviewsSettings() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium">Google review URL</label>
+          <label htmlFor="review-url" className="mb-1 block text-sm font-medium">
+            Google review URL
+          </label>
           <Input
+            id="review-url"
+            type="url"
+            inputMode="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://g.page/r/…/review"
+            aria-invalid={showProblems && !!urlProblem}
+            aria-describedby={
+              showProblems && urlProblem ? "review-url-hint review-url-problem" : "review-url-hint"
+            }
           />
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p id="review-url-hint" className="mt-1 text-xs text-muted-foreground">
             Find this in your Google Business profile → "Ask for reviews".
           </p>
+          {showProblems && urlProblem ? (
+            <p id="review-url-problem" className="mt-1 text-xs text-destructive">
+              {urlProblem}
+            </p>
+          ) : null}
         </div>
 
         <div>
-          <label className="mb-1 flex flex-wrap items-center gap-2 text-sm font-medium">
+          <label
+            htmlFor="review-template"
+            className="mb-1 flex flex-wrap items-center gap-2 text-sm font-medium"
+          >
             Text message template
             {!texting && <TextingStateBadge />}
           </label>
@@ -144,6 +190,7 @@ function ReviewsSettings() {
             </p>
           )}
           <Textarea
+            id="review-template"
             value={template}
             onChange={(e) => setTemplate(e.target.value)}
             placeholder={DEFAULT_TEMPLATE}
@@ -172,20 +219,32 @@ function ReviewsSettings() {
           credit.
         </p>
         <div className="flex items-center gap-2">
-          <span className="text-sm">$</span>
+          <span className="text-sm" aria-hidden="true">
+            $
+          </span>
           <Input
+            id={REVIEW_REWARD_FIELD_ID}
             className="w-32"
             type="number"
             min="0"
+            max="1000"
             step="0.01"
+            aria-label="Referral reward in dollars"
             value={reward}
             onChange={(e) => setReward(e.target.value)}
+            aria-invalid={showProblems && !!rewardProblem}
+            aria-describedby={showProblems && rewardProblem ? "review-reward-problem" : undefined}
           />
           <span className="text-sm text-muted-foreground">per successful referral</span>
         </div>
+        {showProblems && rewardProblem ? (
+          <p id="review-reward-problem" className="text-xs text-destructive">
+            {rewardProblem}
+          </p>
+        ) : null}
       </div>
 
-      <Button onClick={() => save.mutate()} disabled={save.isPending}>
+      <Button onClick={onSave} disabled={save.isPending}>
         Save changes
       </Button>
 
