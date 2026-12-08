@@ -188,7 +188,7 @@ describe("Branding is set in one place", () => {
 
   it("Branding is in the Settings menu and in search", () => {
     const menu = readFileSync("src/routes/_authenticated/settings.tsx", "utf8");
-    expect(menu).toMatch(/title: "Business setup",[\s\S]{0,120}?tabs: \[\s*\{ label: "Branding"/);
+    expect(menu).toMatch(/title: "Your business",[\s\S]{0,120}?tabs: \[\s*\{ label: "Branding"/);
     const search = readFileSync("src/components/CommandPalette.tsx", "utf8");
     expect(search).toContain('{ label: "Branding", to: "/settings/branding", group: "Settings" }');
   });
