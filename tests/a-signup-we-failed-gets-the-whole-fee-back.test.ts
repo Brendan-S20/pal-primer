@@ -79,7 +79,10 @@ vi.mock("@/lib/stripe-connect.server", async (importOriginal) => ({
 }));
 vi.mock("@/lib/activity.server", () => ({ logActivity: async () => {} }));
 vi.mock("@/lib/email/enqueue.server", () => ({ enqueueAppEmail: async () => ({ ok: true }) }));
-vi.mock("@/lib/visit-generation.server", () => ({ generateVisitHorizon: async () => 0 }));
+vi.mock("@/lib/visit-generation.server", () => ({
+  generateVisitHorizon: async () => 0,
+  generateVisitHorizonAsService: async () => 0,
+}));
 vi.mock("@/lib/portal-links.server", () => ({ buildPortalLink: async () => "https://x.test/p" }));
 
 async function deliver(type: string, object: Record<string, unknown>) {

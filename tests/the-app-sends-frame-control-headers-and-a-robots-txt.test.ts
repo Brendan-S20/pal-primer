@@ -56,9 +56,19 @@ describe("the signup embed route", () => {
   it("only that route is exempt", () => {
     expect(isSignupEmbedPath("/signup/acme")).toBe(true);
     expect(isSignupEmbedPath("/signup/acme/")).toBe(true);
-    for (const p of ["/signup", "/signup/success", "/signup/a/b", "/lead/acme", "/"]) {
+    for (const p of ["/signup", "/signup/a/b", "/lead/acme", "/"]) {
       expect(isSignupEmbedPath(p), p).toBe(false);
     }
+  });
+
+  it("the success page the embedded form moves to after payment is exempt too", () => {
+    // SignupPayForm sends its own frame to /signup/success. With frame headers
+    // there, a customer who had just paid saw a browser error inside the
+    // business's site instead of "You're in".
+    expect(isSignupEmbedPath("/signup/success")).toBe(true);
+    const res = withSecurityHeaders(new Response("x"), "/signup/success");
+    expect(res.headers.has("x-frame-options")).toBe(false);
+    expect(res.headers.has("content-security-policy")).toBe(false);
   });
 
   it("the immutable-headers path honours the exemption too", () => {
