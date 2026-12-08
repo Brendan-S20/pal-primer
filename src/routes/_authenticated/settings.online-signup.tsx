@@ -527,12 +527,40 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
     <div className="space-y-4 rounded-lg border bg-card p-4">
       <h2 className="text-sm font-medium">Customize the form</h2>
 
-      <p className="text-sm">
-        Logo and colors:{" "}
-        <Link to="/settings/branding" className="underline">
-          Branding
-        </Link>
-      </p>
+      <div className="space-y-1">
+        <p className="text-sm">
+          Logo and colors:{" "}
+          <Link to="/settings/branding" className="underline">
+            Branding
+          </Link>
+        </p>
+        {/* What the public form shows when Branding is empty (#1238):
+            getPublicSignupForm sends Branding's logo and color, else the
+            ones saved on this form before #1245 moved them, else none, and
+            TenantSignupShell then draws the business name alone, in
+            var(--primary). A business with an old form logo or color is
+            told that instead, since the default line would be wrong. */}
+        <p
+          className="text-xs text-muted-foreground"
+          data-signup-branding-fallback={
+            initial.logoUrl && initial.brandColor
+              ? "legacy"
+              : initial.logoUrl
+                ? "legacy-logo"
+                : initial.brandColor
+                  ? "legacy-color"
+                  : ""
+          }
+        >
+          {initial.logoUrl && initial.brandColor
+            ? "With no logo or color in Branding, the form keeps the logo and color you saved on it before."
+            : initial.logoUrl
+              ? "With no logo or color in Branding, the form shows the logo you saved on it before, in HoundStack's default color."
+              : initial.brandColor
+                ? "With no logo or color in Branding, the form shows your business name without a logo, in the color you saved on it before."
+                : "With no logo or color in Branding, the form shows your business name without a logo, in HoundStack's default color."}
+        </p>
+      </div>
 
       <div>
         <Label htmlFor="form-headline" className="text-xs">
