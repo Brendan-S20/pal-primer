@@ -45,6 +45,7 @@ import {
   replaceInviteQuestion,
   staffActiveCopy,
 } from "@/lib/invite-copy";
+import { withSentInvite } from "@/lib/invite-list-cache";
 import { InviteLinkCard, type SentInvite } from "@/components/settings/InviteLinkCard";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { toastServerError } from "@/lib/server-outcome";
@@ -565,6 +566,23 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
     onSuccess: (r) => {
       if (!r || "replaceQuestion" in r) return;
       reportSend(email.trim(), r, r.resent ? "resent" : "created", r.id);
+      // The row appears now; the refetch below reconciles it (#1271).
+      if (r.id) {
+        const sentAt = new Date();
+        qc.setQueryData(["org-invites"], (old: Parameters<typeof withSentInvite>[0]) =>
+          withSentInvite(old, {
+            id: r.id,
+            email: email.trim().toLowerCase(),
+            role,
+            status: "pending",
+            created_at: sentAt.toISOString(),
+            expires_at: new Date(sentAt.getTime() + 14 * 86_400_000).toISOString(),
+            accepted_at: null,
+            invitee_name: name.trim() || null,
+            link: r.link ?? null,
+          }),
+        );
+      }
       setEmail("");
       setName("");
       void invalidateOnboardingStatus(qc);
