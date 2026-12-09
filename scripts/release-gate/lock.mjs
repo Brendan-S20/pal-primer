@@ -24,10 +24,20 @@ export async function runLockChecks(ctx) {
       billing_status: "active",
     });
     if (fieldTechOwner) {
+      // The seeder takes demo accounts only (#1267): comped for this call, and
+      // not afterwards, because a comped account is never locked.
+      const comped = await fx.admin
+        .from("organizations")
+        .update({ is_comped: true })
+        .eq("id", o.orgId);
+      if (comped.error) throw new Error(comped.error.message);
       const { error } = await o.client.rpc("seed_demo_org", { _org_id: o.orgId });
       if (error) console.log(`      (seed_demo_org for ${label}: ${error.message})`);
     }
-    const { error } = await fx.admin.from("organizations").update(final).eq("id", o.orgId);
+    const { error } = await fx.admin
+      .from("organizations")
+      .update({ ...final, is_comped: false })
+      .eq("id", o.orgId);
     if (error) throw new Error(error.message);
     return o;
   };

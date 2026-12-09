@@ -30,8 +30,9 @@ SELECT pg_advisory_xact_lock(hashtext('houndstack.proof.seed_demo_org'));
 INSERT INTO auth.users (id, email) VALUES
   ('a0000000-0000-4000-8000-00000000e001', 'owner@future.proof.invalid');
 SET LOCAL app.allow_protected_org_write = '1';
-INSERT INTO public.organizations (id, name, timezone) VALUES
-  ('0a000000-0000-4000-8000-0000000000e1', 'Future Proof', 'America/Chicago');
+-- Comped: seed_demo_org takes demo accounts only (#1267).
+INSERT INTO public.organizations (id, name, timezone, is_comped) VALUES
+  ('0a000000-0000-4000-8000-0000000000e1', 'Future Proof', 'America/Chicago', true);
 INSERT INTO public.user_roles (user_id, organization_id, role) VALUES
   ('a0000000-0000-4000-8000-00000000e001', '0a000000-0000-4000-8000-0000000000e1', 'owner');
 SET LOCAL app.allow_protected_org_write = '';

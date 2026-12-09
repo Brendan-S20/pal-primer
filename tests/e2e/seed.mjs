@@ -237,7 +237,22 @@ const asOwner = createClient(URL_, ANON, { auth: { persistSession: false } });
 const { error: signInErr } = await asOwner.auth.signInWithPassword(OWNER);
 if (signInErr) throw new Error(`sign in as the seeded owner: ${signInErr.message}`);
 
+// The seeder takes demo accounts only (#1267). The fixture is comped for the
+// call and put back, so the specs still drive an ordinary paying-or-trial org.
+const setComped = async (is_comped) => {
+  const { error } = await db.from("organizations").update({ is_comped }).eq("id", orgId);
+  if (error) throw new Error(`setting is_comped=${is_comped}: ${error.message}`);
+};
+const { data: before, error: beforeErr } = await db
+  .from("organizations")
+  .select("is_comped")
+  .eq("id", orgId)
+  .single();
+if (beforeErr) throw new Error(`reading is_comped: ${beforeErr.message}`);
+
+await setComped(true);
 const { data: seeded, error: seedErr } = await asOwner.rpc("seed_demo_org", { _org_id: orgId });
+await setComped(before.is_comped);
 if (seedErr) throw new Error(`seed_demo_org: ${seedErr.message}`);
 
 async function tidySeedRows() {
