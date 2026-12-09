@@ -24,6 +24,12 @@ import {
   validateNewPassword,
 } from "@/lib/password-recovery";
 
+/** How long "Password updated. Taking you in…" shows before /auth takes over
+ *  with its own "signing you in" state (#1136). It was 1500 ms of nothing but
+ *  waiting; measured on live (#1270) that was a fifth of the 7 s the person
+ *  watched. Long enough to read the line, no longer. */
+const HAND_OFF_DELAY_MS = 400;
+
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
   // No hydration timer for a client-only route; see _authenticated/route.tsx.
@@ -149,7 +155,7 @@ function ResetPasswordPage() {
     setTimeout(() => {
       handOffPasswordSet();
       void navigate({ to: "/auth" });
-    }, 1500);
+    }, HAND_OFF_DELAY_MS);
   };
 
   const cancelReset = async () => {

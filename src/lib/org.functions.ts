@@ -80,13 +80,19 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
     // the first (BUG-18) and the invitation would sit pending forever.
     // Somebody who already belongs to a business is a re-run, not a new one,
     // and bootstrap_organization answers that idempotently below.
-    const { data: member } = await (supabaseAdmin as any)
-      .from("user_roles")
-      .select("organization_id")
-      .eq("user_id", userId)
-      .limit(1);
+    // The membership and the auth user are asked together (#1270): neither
+    // needs the other, and each round trip here is time the person watches
+    // after "Update password". The auth user is also where the contact email
+    // below comes from, so it is read once.
+    const [{ data: member }, { data: who }] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("user_roles")
+        .select("organization_id")
+        .eq("user_id", userId)
+        .limit(1),
+      supabaseAdmin.auth.admin.getUserById(userId),
+    ]);
     if (!member?.length) {
-      const { data: who } = await supabaseAdmin.auth.admin.getUserById(userId);
       const email = who?.user?.email?.toLowerCase();
       if (email) {
         const { data: invites } = await (supabaseAdmin as any)
@@ -117,59 +123,68 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
     // The signup is finished: from here on an empty user_roles means the
     // person was taken off a business, not that theirs was never built
     // (#765, lib/signup-marker.ts).
-    if (orgId) {
+    // Everything after the organization exists is independent of the rest: the
+    // marker, the contact fields, the requested line and the coupon each touch
+    // their own column or table. They ran one after another, each a round trip
+    // to the database (#1270); now they run together. Only the contact write
+    // may fail the signup, as before; the other two never could.
+    const markerStep = async () => {
+      if (!orgId) return;
       const { clearSignupMarker } = await import("@/lib/signup-marker");
       await clearSignupMarker(supabaseAdmin, userId);
-
-      // The number typed at signup, where Settings and Profile read it. Not
-      // best-effort: a lost write here is exactly the "didn't save" this was
-      // reported as, so it throws, and the signup screen offers to try again.
-      // Safe to re-run: it fills only what is still empty.
-      const { applySignupEmail, applySignupPhone } = await import("@/lib/signup-contact.server");
-      const admin = supabaseAdmin as unknown as import("@/lib/signup-contact.server").AdminClient;
-      // The address they signed in with, from auth rather than the browser.
-      const { data: who } = await supabaseAdmin.auth.admin.getUserById(userId);
-      await applySignupEmail(admin, {
-        orgId: orgId as string,
-        email: who?.user?.email,
-      });
-      if (data.phone) {
-        await applySignupPhone(admin, {
+    };
+    const contactStep = async () => {
+      if (orgId) {
+        // The number typed at signup, where Settings and Profile read it. Not
+        // best-effort: a lost write here is exactly the "didn't save" this was
+        // reported as, so it throws, and the signup screen offers to try again.
+        // Safe to re-run: it fills only what is still empty.
+        const { applySignupEmail, applySignupPhone } = await import("@/lib/signup-contact.server");
+        const admin = supabaseAdmin as unknown as import("@/lib/signup-contact.server").AdminClient;
+        // The address they signed in with, from auth rather than the browser
+        // (read once, with the membership above).
+        await applySignupEmail(admin, {
           orgId: orgId as string,
-          userId,
-          phone: data.phone,
+          email: who?.user?.email,
         });
+        if (data.phone) {
+          await applySignupPhone(admin, {
+            orgId: orgId as string,
+            userId,
+            phone: data.phone,
+          });
+        }
       }
-    }
-
-    // The line the visitor came for (site-r2-03 / F-06). Only for somebody who
-    // had no business before this call -- an idempotent re-run for an existing
-    // org is not a signup -- and never at the cost of the signup: a failure
-    // here leaves the default, which setup step 1 still lets them change.
-    if (orgId && data.serviceLine && !member?.length) {
-      try {
-        const { startNewOrgOnRequestedLine } = await import("@/lib/org-features.functions");
-        const lines = await startNewOrgOnRequestedLine(supabase, orgId as string, data.serviceLine);
-        // A business that came for walking, sitting, grooming or training
-        // starts without the completion-photo rule; a scooper keeps it (#915,
-        // lib/new-business-defaults.ts). Only when the line was applied: the
-        // business still runs {pet_waste} otherwise, whose default is on.
-        if (lines) {
-          const { DEFAULT_SERVICE_LINES } = await import("@/lib/service-lines");
-          const { followNewBusinessPhotoDefault } =
-            await import("@/lib/new-business-defaults.server");
-          await followNewBusinessPhotoDefault(
+    };
+    const lineStep = async () => {
+      if (orgId && data.serviceLine && !member?.length) {
+        try {
+          const { startNewOrgOnRequestedLine } = await import("@/lib/org-features.functions");
+          const lines = await startNewOrgOnRequestedLine(
             supabase,
             orgId as string,
-            DEFAULT_SERVICE_LINES,
-            lines,
+            data.serviceLine,
           );
+          // A business that came for walking, sitting, grooming or training
+          // starts without the completion-photo rule; a scooper keeps it (#915,
+          // lib/new-business-defaults.ts). Only when the line was applied: the
+          // business still runs {pet_waste} otherwise, whose default is on.
+          if (lines) {
+            const { DEFAULT_SERVICE_LINES } = await import("@/lib/service-lines");
+            const { followNewBusinessPhotoDefault } =
+              await import("@/lib/new-business-defaults.server");
+            await followNewBusinessPhotoDefault(
+              supabase,
+              orgId as string,
+              DEFAULT_SERVICE_LINES,
+              lines,
+            );
+          }
+        } catch (e) {
+          console.error("requested service line not applied (continuing without it)", e);
         }
-      } catch (e) {
-        console.error("requested service line not applied (continuing without it)", e);
       }
-    }
-
+    };
     // Coupon capture: written once (only while null, so an idempotent re-run
     // for an existing org can't overwrite), audited best-effort. Application
     // happens later, at the first subscribe (createPlanSubscription).
@@ -182,40 +197,49 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
     // "never entered a code" and "we lost your code" are the same empty column.
     // This is the only place the difference is still visible.
     let promoStored: boolean | null = null;
-    if (orgId && couponCode) {
-      promoStored = false;
-      try {
-        const { data: updated } = await (supabaseAdmin as any)
-          .from("organizations")
-          .update({ signup_promo_code: couponCode })
-          .eq("id", orgId)
-          .is("signup_promo_code", null)
-          .select("id");
-        if (updated?.length) {
-          promoStored = true;
-          await supabaseAdmin.from("platform_admin_audit").insert({
-            actor_user_id: userId,
-            organization_id: orgId as string,
-            action: "signup_promo_captured",
-            after_json: { code: couponCode },
-          });
-        } else {
-          // Zero rows is NOT necessarily a failure: the `.is(null)` guard makes
-          // this idempotent, so a re-run against an org that already carries a
-          // code matches nothing and that is the correct outcome. Asking what
-          // is actually stored is the only way to tell that apart from a write
-          // that did not land.
-          const { data: row } = await (supabaseAdmin as any)
+    const promoStep = async () => {
+      if (orgId && couponCode) {
+        promoStored = false;
+        try {
+          const { data: updated } = await (supabaseAdmin as any)
             .from("organizations")
-            .select("signup_promo_code")
+            .update({ signup_promo_code: couponCode })
             .eq("id", orgId)
-            .maybeSingle();
-          promoStored = !!row?.signup_promo_code;
+            .is("signup_promo_code", null)
+            .select("id");
+          if (updated?.length) {
+            promoStored = true;
+            await supabaseAdmin.from("platform_admin_audit").insert({
+              actor_user_id: userId,
+              organization_id: orgId as string,
+              action: "signup_promo_captured",
+              after_json: { code: couponCode },
+            });
+          } else {
+            // Zero rows is NOT necessarily a failure: the `.is(null)` guard makes
+            // this idempotent, so a re-run against an org that already carries a
+            // code matches nothing and that is the correct outcome. Asking what
+            // is actually stored is the only way to tell that apart from a write
+            // that did not land.
+            const { data: row } = await (supabaseAdmin as any)
+              .from("organizations")
+              .select("signup_promo_code")
+              .eq("id", orgId)
+              .maybeSingle();
+            promoStored = !!row?.signup_promo_code;
+          }
+        } catch (e) {
+          console.error("signup promo capture failed (signup continues)", e);
         }
-      } catch (e) {
-        console.error("signup promo capture failed (signup continues)", e);
       }
-    }
+    };
+    const [contactDone] = await Promise.allSettled([
+      contactStep(),
+      markerStep(),
+      lineStep(),
+      promoStep(),
+    ]);
+    if (contactDone.status === "rejected") throw contactDone.reason;
     return { organizationId: orgId as string, promoStored };
   });
 
