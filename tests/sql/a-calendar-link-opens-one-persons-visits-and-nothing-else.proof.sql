@@ -18,7 +18,14 @@ DO $turn$ BEGIN PERFORM pg_advisory_lock(hashtext('houndstack.proof')); END $tur
 
 BEGIN;
 
+-- The replay below puts back this migration's own feed reader. Keep today's,
+-- which also opens encrypted entry codes (#1221), and restore it afterwards.
+SELECT pg_get_functiondef(oid) AS current_feed FROM pg_proc
+ WHERE oid = to_regproc('public.calendar_feed_events') \gset
+
 \i :migration
+
+:current_feed;
 
 -- ── Fixture: two tenants ────────────────────────────────────────────────────
 -- A: an owner, two technicians and a dispatcher. B: one technician.

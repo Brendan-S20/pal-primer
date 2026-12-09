@@ -99,11 +99,10 @@ describe.skipIf(!dbEnabled)("who can read a lock box code", () => {
     expect(data ?? []).toEqual([]);
   });
 
-  it("the service role can still read the column", async () => {
-    const { data, error } = await org.admin
-      .from("properties")
-      .select("gate_code, lock_box_code, key_tag")
-      .eq("id", propertyId);
+  it("the server reads the values through property_codes_for_server (#1221)", async () => {
+    const { data, error } = await org.admin.rpc("property_codes_for_server", {
+      _property_ids: [propertyId],
+    });
     expect(error).toBeNull();
     expect(data?.[0]).toMatchObject({
       gate_code: "*8080#",
@@ -130,7 +129,7 @@ describe.skipIf(!dbEnabled)("who can read a lock box code", () => {
       .update({ gate_code: "5678" })
       .eq("id", id);
     expect(error).toBeNull();
-    const { data } = await org.admin.from("properties").select("gate_code").eq("id", id);
+    const { data } = await org.admin.rpc("property_codes_for_server", { _property_ids: [id] });
     expect(data?.[0]?.gate_code).toBe("5678");
   });
 

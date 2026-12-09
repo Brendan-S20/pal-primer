@@ -349,11 +349,14 @@ export async function storedGateCode(propertyId: string, orgId: string): Promise
     const db = await admin();
     const { data } = await db
       .from("properties")
-      .select("gate_code")
+      .select("id, gate_code")
       .eq("id", propertyId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    return (data as { gate_code: string | null } | null)?.gate_code ?? null;
+    if (!data) return null;
+    const { openPropertyCodes } = await import("@/lib/property-codes.server");
+    const [row] = await openPropertyCodes(db, [data as { id: string; gate_code: string | null }]);
+    return row.gate_code;
   } catch {
     return null;
   }
