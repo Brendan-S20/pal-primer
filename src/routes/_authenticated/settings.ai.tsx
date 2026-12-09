@@ -18,6 +18,9 @@ import { AI_FEATURES } from "@/lib/ai-usage";
 import { ANY_AI_FEATURE_LIVE } from "@/lib/ai-launch";
 import { titleHead } from "@/lib/page-title";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { saasPurchaseAllowed } from "@/lib/app-store-billing";
+import { platform } from "@/lib/native";
+import { AI_ACTION_COUNTING_SENTENCE, aiOverageTermsLine } from "@/lib/ai-usage-wording";
 
 // IMP-9: this page used to ask the customer for an Anthropic or OpenAI API key
 // and tell them "You're billed by them directly." BYOK is retired — AI runs on
@@ -226,6 +229,10 @@ function AiUsageMeter() {
     ? 0
     : Math.min(100, Math.round((d.actionsUsed / (d.actionsIncluded || 1)) * 100));
   const rate = d.overageCentsPerAction;
+  // The iOS and Android apps sell nothing of HoundStack's: there this screen
+  // shows how much was used, never a price, an overage total or a ceiling to
+  // raise (#1215, decision on #1116).
+  const showMoney = saasPurchaseAllowed(platform());
 
   return (
     <div className="space-y-4 rounded-lg border p-4">
@@ -240,7 +247,7 @@ function AiUsageMeter() {
             <span className="font-medium">{d.actionsUsed.toLocaleString()}</span>
             {unlimited ? " actions" : ` of ${d.actionsIncluded?.toLocaleString()} included`}
           </span>
-          {d.overageCents > 0 && (
+          {showMoney && d.overageCents > 0 && (
             <span className="text-amber-700 dark:text-amber-500">
               ${(d.overageCents / 100).toFixed(2)} overage so far
             </span>
@@ -268,18 +275,21 @@ function AiUsageMeter() {
           <div>
             <span className="font-medium">AI is paused for the rest of this month.</span> You have
             used {d.actionsUsed.toLocaleString()} actions against a ceiling of{" "}
-            {d.hardCapActions?.toLocaleString()}. Raise the ceiling below, or it resets at the start
-            of next month.
+            {d.hardCapActions?.toLocaleString()}.{" "}
+            {showMoney
+              ? "Raise the ceiling below, or it resets at the start of next month."
+              : "It resets at the start of next month."}
           </div>
         </div>
       )}
 
-      {!unlimited && rate != null && (
+      {!unlimited && rate != null && d.actionsIncluded != null && showMoney && (
         <p className="text-xs text-muted-foreground">
-          Actions past {d.actionsIncluded?.toLocaleString()} are ${(rate / 100).toFixed(2)} each and
-          appear on your next invoice as a single line for the month. One action is one AI request:
-          a receptionist conversation counts once however many replies it takes.
+          {aiOverageTermsLine(d.actionsIncluded, rate)}
         </p>
+      )}
+      {!unlimited && !showMoney && (
+        <p className="text-xs text-muted-foreground">{AI_ACTION_COUNTING_SENTENCE}</p>
       )}
 
       {d.breakdown.length > 0 && (
@@ -294,7 +304,7 @@ function AiUsageMeter() {
         </div>
       )}
 
-      {!unlimited && (
+      {!unlimited && showMoney && (
         <div className="space-y-1 border-t pt-3">
           <label className="text-xs font-medium" htmlFor="ai-cap">
             Stop AI at
