@@ -14,7 +14,18 @@ import { AGREEMENT_BODY_MAX, AGREEMENT_TITLE_MAX, type Agreement } from "@/lib/a
 
 export function AgreementsSettings() {
   const listFn = useServerFn(listAgreements);
-  const q = useQuery({ queryKey: ["agreements"], queryFn: () => listFn() });
+  const q = useQuery({
+    queryKey: ["agreements"],
+    queryFn: async () => {
+      const r = await listFn();
+      // An empty answer is a failed load, not "no agreements": the page must
+      // not draw an editable form, or its notice, from nothing.
+      if (!r || typeof r.available !== "boolean" || !Array.isArray(r.agreements)) {
+        throw new Error("Agreements could not be loaded.");
+      }
+      return r;
+    },
+  });
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-6">
@@ -76,15 +87,13 @@ function AgreementForm({ agreement, onDone }: { agreement?: Agreement; onDone?: 
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const canSave = !!title.trim() && !!body.trim() && !save.isPending;
   const wordsChanged = !!agreement && (title.trim() !== agreement.title || body !== agreement.body);
   return (
-    <form
-      className="space-y-3 rounded-md border p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
+    // Not a <form>: Radix draws a hidden checkbox beside every Switch inside
+    // one, 20px tall and off the column's left edge, which the margin and
+    // tap-size sweeps rightly count. Enter in the title saves, as a form would.
+    <div className="space-y-3 rounded-md border p-4">
       <div className="space-y-1.5">
         <Label htmlFor={`agreement-title-${key}`}>Title</Label>
         <Input
@@ -92,6 +101,12 @@ function AgreementForm({ agreement, onDone }: { agreement?: Agreement; onDone?: 
           maxLength={AGREEMENT_TITLE_MAX}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && canSave) {
+              e.preventDefault();
+              save.mutate();
+            }
+          }}
         />
       </div>
       <div className="space-y-1.5">
@@ -123,7 +138,7 @@ function AgreementForm({ agreement, onDone }: { agreement?: Agreement; onDone?: 
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!title.trim() || !body.trim() || save.isPending}>
+        <Button type="button" onClick={() => save.mutate()} disabled={!canSave}>
           {save.isPending ? "Saving…" : "Save"}
         </Button>
         {onDone && (
@@ -132,6 +147,6 @@ function AgreementForm({ agreement, onDone }: { agreement?: Agreement; onDone?: 
           </Button>
         )}
       </div>
-    </form>
+    </div>
   );
 }

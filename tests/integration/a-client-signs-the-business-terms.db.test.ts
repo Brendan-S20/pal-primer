@@ -261,7 +261,7 @@ COMMIT;`,
     const before = await copies();
     expect(before.length).toBeGreaterThan(0);
     const refused = await org.owner.client.rpc("seed_demo_org", { _org_id: org.orgId });
-    expect(refused.error?.message).toMatch(/signed agreement stays/i);
+    expect(refused.error?.message).toMatch(/only available on demo accounts/i);
     expect(await copies()).toEqual(before);
 
     // Another demo's reseed leaves this business's copies alone.

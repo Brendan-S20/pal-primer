@@ -918,6 +918,23 @@ export const BASE_STUBS: Record<string, Stub> = {
   //    `data ?? []`. listLeads and getLeadFormConfig are answered above, with
   //    the conversion states and the awkward working leads together.
   getReports: fx.REPORTS,
+  // Settings → Agreements. Unstubbed it answered null and the page read
+  // `.available` off it. One signed-up agreement with a long title, so the
+  // form has real text to fit.
+  listAgreements: {
+    available: true,
+    agreements: [
+      {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        title: "Service agreement and liability waiver for dogs, cats and other animals",
+        body: "I authorize the business to care for my pets.",
+        version: 1,
+        required: true,
+        active: true,
+      },
+    ],
+  },
+  getClientAgreements: { signed: [], unsigned: [] },
   // /concerns. Unstubbed until 2026-09-28, when re-clean requests landed there
   // with a booking button; without this it drew only its empty state.
   listConcerns: fx.CONCERNS,
