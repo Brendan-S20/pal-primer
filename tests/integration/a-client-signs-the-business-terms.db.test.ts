@@ -8,7 +8,10 @@
  *      on their route, and nobody reads the address it came from;
  *    * no signed-in user and not the service role can add, change or delete a
  *      signed copy, and deleting the client is refused while one exists;
- *    * the account purge and deleting the whole business still remove them.
+ *    * the account purge and deleting the whole business still remove them;
+ *    * the demo reseed clears a demo account's copies, and is refused whole
+ *      for a business that is not a demo;
+ *    * undoing an import that added a signed client is refused and keeps both.
  *
  *  Local stack only; skipped without TEST_SUPABASE_* env. */
 import { createHash } from "node:crypto";
@@ -218,5 +221,86 @@ ROLLBACK;`,
     });
     expect(r.stderr).toBe("");
     expect(r.stdout.trim().split("\n")).toContain("0");
+  });
+
+  it("undoing an import cannot delete a client who has since signed", async () => {
+    const batch = await insertRow(org.admin, "import_batches", {
+      organization_id: org.orgId,
+      source: "jobber",
+      created_by: org.owner.userId,
+      status: "committed",
+      committed_at: new Date().toISOString(),
+    });
+    const imported = await org.admin
+      .from("clients")
+      .update({ import_batch_id: batch })
+      .eq("id", clientId);
+    expect(imported.error).toBeNull();
+    // Without its visit, nothing but the signed copy holds the client.
+    expect((await org.admin.from("visits").delete().eq("client_id", clientId)).error).toBeNull();
+    const before = await copies();
+    const undo = await org.owner.client.rpc("undo_import_batch", { _batch_id: batch });
+    expect(undo.error?.message).toMatch(/signed agreement stays/i);
+    expect(await copies()).toEqual(before);
+    const after = await org.admin.from("import_batches").select("undone_at").eq("id", batch);
+    expect(after.data).toEqual([{ undone_at: null }]);
+  });
+
+  const comp = (orgId: string) => {
+    const r = spawnSync("psql", [PG_URL!, "-X", "-v", "ON_ERROR_STOP=1"], {
+      encoding: "utf8",
+      input: `BEGIN;
+SELECT set_config('app.allow_protected_org_write', '1', true);
+UPDATE public.organizations SET is_comped = true WHERE id = '${orgId}';
+COMMIT;`,
+    });
+    expect(r.stderr).toBe("");
+  };
+
+  it("the demo reseed is refused for a real business and works for a demo", async () => {
+    const before = await copies();
+    expect(before.length).toBeGreaterThan(0);
+    const refused = await org.owner.client.rpc("seed_demo_org", { _org_id: org.orgId });
+    expect(refused.error?.message).toMatch(/signed agreement stays/i);
+    expect(await copies()).toEqual(before);
+
+    // Another demo's reseed leaves this business's copies alone.
+    comp(other.orgId);
+    const theirs = await other.owner.client.rpc("seed_demo_org", { _org_id: other.orgId });
+    expect(theirs.error).toBeNull();
+    expect(await copies()).toEqual(before);
+
+    comp(org.orgId);
+    const reseeded = await org.owner.client.rpc("seed_demo_org", { _org_id: org.orgId });
+    expect(reseeded.error).toBeNull();
+    expect(await copies()).toEqual([]);
+
+    // The marker did not outlive the reseed: a demo client's copy is kept again.
+    const again = await org.admin
+      .from("clients")
+      .select("id")
+      .eq("organization_id", org.orgId)
+      .limit(1)
+      .single();
+    const agreement = await org.owner.client
+      .from("client_agreements")
+      .insert({ organization_id: org.orgId, title: "Demo", body: "Demo words." })
+      .select("id")
+      .single();
+    await signFromPortal(
+      org.admin,
+      { clientId: again.data!.id, organizationId: org.orgId },
+      {
+        agreementId: agreement.data!.id,
+        version: 1,
+        name: "Demo Client",
+        ip: null,
+        userAgent: null,
+      },
+    );
+    const gone = await org.admin.from("clients").delete().eq("id", again.data!.id);
+    expect(gone.error?.message).toMatch(/signed agreement|violates/i);
+    const second = await org.owner.client.rpc("seed_demo_org", { _org_id: org.orgId });
+    expect(second.error).toBeNull();
   });
 });

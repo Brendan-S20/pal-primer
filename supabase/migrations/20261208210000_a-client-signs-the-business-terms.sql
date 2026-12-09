@@ -12,7 +12,8 @@
 -- calls after checking the client's portal sign-in. No app role may insert,
 -- update or delete one, and a delete that arrives by cascade (a client being
 -- removed) is refused. The exceptions are the account purge, which removes a
--- closed business's personal data, and the removal of the business itself.
+-- closed business's personal data, the removal of the business itself, and the
+-- demo reseed, which replaces a demo account's made-up clients.
 --
 -- Staff read a copy under the same rule as the client record it belongs to
 -- (may_read_client). The client reads their own through the server, scoped to
@@ -26,6 +27,7 @@
 --   DROP FUNCTION public.portal_sign_agreement(uuid, uuid, integer, text, text, text);
 --   DROP FUNCTION public.client_agreements_before_write();
 --   DROP FUNCTION public.agreement_signatures_are_kept();
+--   and re-run the latest seed_demo_org definition from before this file.
 
 CREATE TABLE IF NOT EXISTS public.client_agreements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -100,7 +102,7 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND (
-    -- purge_locked_account sets this for its own transaction.
+    -- purge_locked_account and the demo reseed set this around their delete.
     current_setting('app.allow_protected_org_write', true) = '1'
     -- The business itself is being removed.
     OR NOT EXISTS (SELECT 1 FROM public.organizations o WHERE o.id = OLD.organization_id)
@@ -207,6 +209,37 @@ REVOKE ALL ON FUNCTION public.portal_sign_agreement(uuid, uuid, integer, text, t
 GRANT EXECUTE ON FUNCTION public.portal_sign_agreement(uuid, uuid, integer, text, text, text)
   TO service_role;
 
+-- ── The demo reseed clears a demo account's own signed copies ─────────────
+-- seed_demo_org deletes the account's clients, which a signed copy refuses.
+-- Only an account the app counts as a demo (demo-org.ts: comped, or the slug
+-- 'demo') has its copies cleared first. Anyone else calling the function is
+-- still refused and loses nothing.
+DO $splice$
+DECLARE
+  _def text;
+  _from CONSTANT text := 'DELETE FROM public.clients       WHERE organization_id = _org_id;';
+  _add CONSTANT text := $add$IF EXISTS (SELECT 1 FROM public.organizations
+              WHERE id = _org_id AND (is_comped OR slug = 'demo')) THEN
+    PERFORM set_config('app.allow_protected_org_write', '1', true);
+    DELETE FROM public.agreement_signatures WHERE organization_id = _org_id;
+    PERFORM set_config('app.allow_protected_org_write', '', true);
+  END IF;
+  $add$;
+  _n integer;
+BEGIN
+  _def := pg_get_functiondef('public.seed_demo_org(uuid)'::regprocedure);
+  IF strpos(_def, 'DELETE FROM public.agreement_signatures') > 0 THEN
+    RAISE NOTICE 'seed_demo_org already clears demo signatures; leaving it alone.';
+    RETURN;
+  END IF;
+  _n := (length(_def) - length(replace(_def, _from, ''))) / length(_from);
+  IF _n IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'seed_demo_org deletes clients % time(s) as expected, not once; the splice anchor moved.', _n;
+  END IF;
+  EXECUTE replace(_def, _from, _add || _from);
+END
+$splice$;
+
 DO $verify$
 BEGIN
   IF has_table_privilege('authenticated', 'public.agreement_signatures', 'INSERT,UPDATE,DELETE,TRUNCATE')
@@ -226,6 +259,11 @@ BEGIN
        WHERE oid IN ('public.client_agreements'::regclass, 'public.agreement_signatures'::regclass)
          AND relrowsecurity) <> 2 THEN
     RAISE EXCEPTION 'row level security is off on an agreement table';
+  END IF;
+  IF strpos(pg_get_functiondef('public.seed_demo_org(uuid)'::regprocedure),
+            'DELETE FROM public.agreement_signatures') = 0
+     OR has_function_privilege('anon', 'public.seed_demo_org(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'the demo reseed was not updated as intended';
   END IF;
 END
 $verify$;

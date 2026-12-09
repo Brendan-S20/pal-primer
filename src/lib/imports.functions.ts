@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { agreementsNotSetUp } from "@/lib/agreements";
 import {
   importPlanRow,
   mapBalanceRow,
@@ -3243,6 +3244,32 @@ async function selectWhereIn<T>(
   return out;
 }
 
+/** How many of these clients hold a signed agreement. The database keeps a
+ *  signed copy, so it would refuse to delete them. */
+async function signedClientCount(
+  supabase: SupabaseClient<Database>,
+  ids: readonly string[],
+): Promise<number> {
+  const found = new Set<string>();
+  for (let i = 0; i < ids.length; i += IN_CHUNK) {
+    const chunk = ids.slice(i, i + IN_CHUNK);
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await (supabase as any)
+        .from("agreement_signatures")
+        .select("client_id")
+        .in("client_id", chunk)
+        .order("id")
+        .range(from, from + 999);
+      // Before the agreements migration runs there is nothing signed.
+      if (agreementsNotSetUp(error)) return 0;
+      if (error) throw new Error(error.message);
+      for (const row of data ?? []) found.add(row.client_id);
+      if ((data?.length ?? 0) < 1000) break;
+    }
+  }
+  return found.size;
+}
+
 /** What a committed batch created, by id: the rows' targets, and for a
  *  clients file every client that carries the batch's id (a row whose
  *  target could not be recorded still made its client, #617). */
@@ -3294,6 +3321,7 @@ async function importUsage(
   if (!ids.length) return usage;
   const entity = batch.entity ?? "clients";
   if (entity === "clients") {
+    usage.signedClients = await signedClientCount(supabase, ids);
     usage.visits = await countWhereIn(supabase, "visits", "client_id", ids);
     const invoices = await selectWhereIn<{ id: string; notes: string | null }>(
       supabase,

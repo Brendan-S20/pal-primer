@@ -340,6 +340,8 @@ export type UndoUsage = {
   /** Invoices on what this batch created (its own opening balances and any
    *  written since). Deleting them is a billing act. */
   invoices?: number;
+  /** Clients this batch created who have since signed an agreement. */
+  signedClients?: number;
 };
 
 /** Why an undo is refused to someone who can import but not bill: the
@@ -360,6 +362,10 @@ export function undoRefusal(
     return "Only an import that has been committed can be undone.";
   }
   if (!batch.committed_at) return "Only an import that has been committed can be undone.";
+  const signed = usage.signedClients ?? 0;
+  if (signed > 0) {
+    return `This import can't be undone: ${signed} client${signed === 1 ? " it added has" : "s it added have"} signed an agreement, and signed copies are kept. Mark clients you don't want as inactive instead.`;
+  }
   if (usage.updated > 0) {
     return `This import changed ${usage.updated} client${usage.updated === 1 ? "" : "s"} you already had, and their earlier values were not kept, so it cannot be undone. Edit those clients by hand instead.`;
   }
