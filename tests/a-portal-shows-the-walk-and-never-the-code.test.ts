@@ -32,6 +32,8 @@ const state = vi.hoisted(() => ({
   properties: [] as any[],
   updates: [] as Array<{ table: string; patch: any }>,
   activity: [] as any[],
+  sealed: null as Record<string, Record<string, string | null>> | null,
+  rpcError: null as string | null,
 }));
 
 vi.mock("@/lib/portal-auth.server", () => ({
@@ -78,7 +80,17 @@ vi.mock("@/integrations/supabase/client.server", () => {
     };
     return q;
   };
-  return { supabaseAdmin: { from } };
+  // Before the #1221 migration the function is not there. state.sealed stands
+  // for after it: the columns hold ciphertext and only this call opens them.
+  const rpc = async (_fn: string, args: { _property_ids: string[] }) => {
+    if (state.rpcError) return { data: null, error: { code: state.rpcError } };
+    if (!state.sealed) return { data: null, error: { code: "PGRST202" } };
+    return {
+      data: args._property_ids.map((id) => ({ property_id: id, ...state.sealed![id] })),
+      error: null,
+    };
+  };
+  return { supabaseAdmin: { from, rpc } };
 });
 
 const { portalGetAccess, portalUpdateAccess, portalAccessOf, accessPatch, portalUpdateAccessSchema } =
@@ -141,6 +153,48 @@ beforeEach(() => {
   ];
   state.updates = [];
   state.activity = [];
+  state.sealed = null;
+  state.rpcError = null;
+});
+
+describe("once the codes are encrypted in the database (#1221)", () => {
+  const seal = () => {
+    Object.assign(state.properties[0], {
+      key_location: "enc1:KEY",
+      lock_box_code: "enc1:BOX",
+      gate_code: "enc1:DOOR",
+    });
+    state.sealed = {
+      [P_OWN]: { key_location: "Blue pot", lock_box_code: SECRET_BOX, gate_code: SECRET_DOOR },
+    };
+  };
+
+  it("shows where the key is in plain words, and still no code", async () => {
+    seal();
+    const out = await portalGetAccess({ data: { token: TOKEN } });
+    expect(out.properties[0]).toMatchObject({
+      keyLocation: "Blue pot",
+      lockBoxSet: true,
+      doorCodeSet: true,
+    });
+    const text = JSON.stringify(out);
+    for (const secret of ["enc1:", SECRET_BOX, SECRET_DOOR]) expect(text).not.toContain(secret);
+  });
+
+  it("answers a save the same way", async () => {
+    seal();
+    const out = await portalUpdateAccess({
+      data: { token: TOKEN, propertyId: P_OWN, accessMethod: "key" },
+    });
+    expect(out.access.keyLocation).toBe("Blue pot");
+    expect(JSON.stringify(out)).not.toContain("enc1:");
+  });
+
+  it("refuses rather than show ciphertext when the codes cannot be opened", async () => {
+    seal();
+    state.rpcError = "XX000";
+    await expect(portalGetAccess({ data: { token: TOKEN } })).rejects.toThrow(/couldn't be loaded/);
+  });
 });
 
 describe("what the portal is told", () => {

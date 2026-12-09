@@ -75,6 +75,11 @@ pg_cron's run history (`cron.job_run_details`).
   schedule today.
 - **Vault secrets** (`cron_service_role_key` and the like). Encrypted with a
   key that belongs to the project, so they are recreated, not restored.
+  **One cannot be recreated:** `property_entry_code_key` opens the property
+  entry codes (gate, lock box and key details). Keep a copy outside the project.
+  After restoring into a new project, put it back with
+  `select vault.create_secret('<saved value>', 'property_entry_code_key');`
+  Without the saved value those codes cannot be read again.
 - **Project settings that are not rows**: auth providers (Google/Apple),
   redirect URLs, SMTP, the auth hook, API keys, the custom domain
   `api.houndstack.com`.

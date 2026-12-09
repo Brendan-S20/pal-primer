@@ -27,9 +27,15 @@ DO $turn$ BEGIN PERFORM pg_advisory_lock(hashtext('houndstack.proof')); END $tur
 BEGIN;
 
 \if :{?migration}
+-- The replay below puts back this migration's own code readers. Keep today's,
+-- which also open encrypted entry codes (#1221), and restore them afterwards.
+SELECT pg_get_functiondef(to_regproc('public.property_access_codes')) AS current_codes,
+       pg_get_functiondef(to_regproc('public.stay_access_codes')) AS current_stay_codes \gset
 \i :migration
 -- Twice: the file must run again without error or change.
 \i :migration
+:current_codes;
+:current_stay_codes;
 \endif
 
 -- ── Fixture ─────────────────────────────────────────────────────────────────

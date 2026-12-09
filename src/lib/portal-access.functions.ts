@@ -102,7 +102,9 @@ export const portalGetAccess = createServerFn({ method: "GET" })
       .in("id", ids)
       .order("created_at");
     if (error) throw new Error(error.message);
-    return { properties: ((rows ?? []) as PropertyRow[]).map(portalAccessOf) };
+    const { openPropertyCodes } = await import("@/lib/property-codes.server");
+    const opened = await openPropertyCodes(sb, (rows ?? []) as PropertyRow[]);
+    return { properties: opened.map(portalAccessOf) };
   });
 
 /** A code: undefined leaves it alone, null removes it, a string replaces it. */
@@ -198,5 +200,7 @@ export const portalUpdateAccess = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("access activity line failed", (e as Error).message);
     }
-    return { access: portalAccessOf(row) };
+    const { openPropertyCodes } = await import("@/lib/property-codes.server");
+    const [opened] = await openPropertyCodes(sb, [row]);
+    return { access: portalAccessOf(opened) };
   });

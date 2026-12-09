@@ -82,7 +82,8 @@ describe("the database reads", () => {
     const at = last.indexOf("FUNCTION public.property_access_codes(");
     const fn = last.slice(at, last.indexOf("$function$;", at));
     expect(fn).toMatch(/RETURNS TABLE \(property_id uuid, gate_code text,/);
-    expect(fn).toMatch(/SELECT p\.id, p\.gate_code,/);
+    // The stored value is encrypted (#1221), so it is opened on the way out.
+    expect(fn).toMatch(/SELECT p\.id,\s+entry_codes\.open\(p\.gate_code, p\.id, 'gate_code'\),/);
   });
 
   it("no migration after the revoke grants SELECT on the whole properties table again", () => {
