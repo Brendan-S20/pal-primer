@@ -1,4 +1,5 @@
 import { useStartPoints } from "@/hooks/useStartPoints";
+import { ClientUnsignedNotice } from "@/components/agreements/UnsignedNotice";
 import { honestEta, showDriveLine } from "@/lib/start-point";
 import i18n from "@/lib/i18n";
 import { completeFromOffice, useOfficeCompleteOverride } from "@/components/OfficeCompleteOverride";
@@ -516,6 +517,7 @@ export function VisitDetailDrawer({
           </div>
         ) : (
           <div className="mt-4 space-y-4">
+            <ClientUnsignedNotice clientId={v.client_id} />
             {hazards.length > 0 && (
               <div className="rounded-md border-2 border-destructive/50 bg-destructive/10 p-3 text-sm">
                 <div className="flex items-center gap-2 font-semibold text-destructive">

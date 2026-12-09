@@ -345,6 +345,9 @@ const es: Translations = {
     aggressive: "agresivo",
     unknown: "carácter desconocido",
   },
+  agreements: {
+    unsigned: "Falta firmar. Se requiere antes de la primera visita",
+  },
   fieldClient: {
     backToMyDay: "Volver a Mi día",
     heading: "Datos del cliente para el campo",

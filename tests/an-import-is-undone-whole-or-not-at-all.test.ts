@@ -160,6 +160,23 @@ describe("undo is one call, and the server writes nothing of its own", () => {
     expect(batch.commit_started_at).toBeTruthy();
   });
 
+  it("refuses, in words, once a client it added has signed an agreement", async () => {
+    const batchId = await committedJobberBatch();
+    const [client] = tables.clients;
+    // Two copies from one client count as one client.
+    tables.agreement_signatures = [
+      { id: "s1", client_id: client.id },
+      { id: "s2", client_id: client.id },
+    ];
+    const before = counts();
+    const says = /can't be undone: 1 client it added has signed an agreement/;
+    expect((await call(getImportBatch, { batchId })).undoBlock).toMatch(says);
+    await expect(call(undoImport, { batchId })).rejects.toThrow(says);
+    expect(counts()).toEqual(before);
+    expect(fake.rpcCalls?.some((c) => c.name === "undo_import_batch")).toBe(false);
+    expect(tables.agreement_signatures).toHaveLength(2);
+  });
+
   it("does not ask the billing permission for a batch that wrote no invoice", async () => {
     const { headers, rows } = jobberSample();
     const mapping = { ...autoMap("jobber", headers, "clients"), balance: null };

@@ -40,6 +40,10 @@ const SERVICE_ROLE_READS: Readonly<Record<string, { count: number; why: string }
     count: 1,
     why: "storedGateCode compares the old gate code before an edit; never returned to a browser",
   },
+  "src/lib/platform-website-submissions.functions.ts": {
+    count: 1,
+    why: "website_submissions, not a narrowed table (user_agent is also a withheld name on agreement_signatures); service role, platform admins only",
+  },
   "src/lib/portal-access.functions.ts": {
     count: 2,
     why: "the client's own portal, after requirePortalSession; there is no signed-in staff user",

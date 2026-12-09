@@ -35,7 +35,9 @@ INSERT INTO _withheld VALUES
   ('properties', 'key_tag'),
   ('properties', 'lock_box_code'),
   ('accounting_connections', 'access_token'),
-  ('accounting_connections', 'refresh_token')
+  ('accounting_connections', 'refresh_token'),
+  ('agreement_signatures', 'ip'),
+  ('agreement_signatures', 'user_agent')
 -- withheld:end
 ;
 

@@ -1,4 +1,6 @@
 import { PetSafetyLog } from "@/components/PetSafetyLog";
+import { ClientUnsignedNotice } from "@/components/agreements/UnsignedNotice";
+import { SignedAgreements } from "@/components/agreements/SignedAgreements";
 import { useServiceLines } from "@/components/CommercialOnly";
 // Client detail page (docs/client-detail-refactor.md): a persistent header,
 // eight tabs, read-only by default, editing in right-side drawers. The heavy
@@ -338,6 +340,7 @@ function ClientDetail() {
             serviceLines.includes("pet_waste"),
           )}
           petExtra={(d) => <PetSafetyLog dogId={d.id} name={d.name ?? ""} />}
+          notice={<ClientUnsignedNotice clientId={clientId} />}
         />
       );
     }
@@ -395,6 +398,8 @@ function ClientDetail() {
         canBill={canBill}
         onEditClient={() => setEditClientOpen(true)}
       />
+
+      <ClientUnsignedNotice clientId={clientId} />
 
       <Tabs value={effectiveTab} onValueChange={setTab} className="space-y-5">
         {/* Mobile Phase 2: below `md` the 9 pills scroll horizontally on one
@@ -483,6 +488,9 @@ function ClientDetail() {
             canBill={canBill}
             onGoToTab={setTab}
           />
+          <div className="mt-4">
+            <SignedAgreements clientId={clientId} clientName={client.display_name ?? ""} />
+          </div>
         </TabsContent>
 
         <TabsContent value="properties">

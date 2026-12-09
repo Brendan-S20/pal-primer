@@ -46,6 +46,8 @@ export const TECH_SCREENS: { file: string; only?: string[] }[] = [
   // component on the same route and stays in English.
   { file: "src/components/client-detail/FieldClientView.tsx" },
   { file: "src/components/PetSafetyLog.tsx" },
+  // "Not signed yet" on a stop and on the client page a tech opens from it.
+  { file: "src/components/agreements/UnsignedNotice.tsx" },
   // (src/components/my-day/RouteLockScreen.tsx left this list on 2026-10-08:
   // its toggle and toasts are gone, and what remains draws nothing. The
   // card's words are built in the tech's language by live-activity-state.ts,
