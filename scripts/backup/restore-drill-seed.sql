@@ -26,9 +26,10 @@ VALUES ('d0000000-0000-4000-8000-00000000d001', '00000000-0000-0000-0000-0000000
 ON CONFLICT (id) DO NOTHING;
 
 SET LOCAL app.allow_protected_org_write = '1';
-INSERT INTO public.organizations (id, name, timezone)
-VALUES ('0d000000-0000-4000-8000-0000000000d1', 'Restore Drill Yard', 'America/Detroit')
-ON CONFLICT (id) DO NOTHING;
+-- Comped: seed_demo_org takes demo accounts only (#1267).
+INSERT INTO public.organizations (id, name, timezone, is_comped)
+VALUES ('0d000000-0000-4000-8000-0000000000d1', 'Restore Drill Yard', 'America/Detroit', true)
+ON CONFLICT (id) DO UPDATE SET is_comped = true;
 INSERT INTO public.user_roles (user_id, organization_id, role)
 SELECT 'd0000000-0000-4000-8000-00000000d001', '0d000000-0000-4000-8000-0000000000d1', 'owner'
 WHERE NOT EXISTS (SELECT 1 FROM public.user_roles

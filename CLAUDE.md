@@ -384,13 +384,15 @@ to none.
 migration count, seeds a tenant, and drives a browser against it — real
 Postgres, real RLS, real sign-in through the two-stage form.
 
-### Five things it had to learn, which are written into the files
+### Six things it had to learn, which are written into the files
 
 - **The seeder refuses a service-role caller.** `seed_demo_org` checks
   `auth.uid()` against the caller's role, and a service-role request has none,
   so the most privileged key in the system is the one identity it rejects.
   The seed signs in as the owner instead, which means the fixture is built
   through the same path the product's own Reseed button takes.
+- **It takes demo accounts only** (comped, or the slug `demo`), so the seed
+  comps its org for the one call and puts it back (#1267).
 - **It refuses an org with no field technician**, correctly: an org with
   visits and nobody to run them is a state the product cannot reach, so
   seeding one would build a fixture tidier than reality — the exact failure
