@@ -163,8 +163,16 @@ describe("a code that was never stored says so at signup", () => {
 
   it("still does not block signup", () => {
     // Losing a discount is not worth losing a customer. The account is created
-    // either way; only the telling is new.
-    expect(captureBlock()).not.toMatch(/\bthrow\b/);
+    // either way; only the telling is new. The steps run together (#1270), and
+    // the one throw left re-raises the contact write, which could always fail
+    // the signup; the promo step is settled, never awaited bare.
+    const block = captureBlock();
+    expect(block).toMatch(/Promise\.allSettled\(\[[\s\S]*promoStep\(\)/);
+    const rest = block.replace(
+      /if \(contactDone\.status === "rejected"\) throw contactDone\.reason;/,
+      "",
+    );
+    expect(rest).not.toMatch(/\bthrow\b/);
   });
 });
 
