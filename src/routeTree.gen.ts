@@ -83,6 +83,7 @@ import { Route as PlatformDirectoryReviewsRouteImport } from './routes/platform.
 import { Route as PlatformHealthRouteImport } from './routes/platform.health'
 import { Route as PlatformInvitesRouteImport } from './routes/platform.invites'
 import { Route as PlatformInvoicesRouteImport } from './routes/platform.invoices'
+import { Route as PlatformJobsRouteImport } from './routes/platform.jobs'
 import { Route as PlatformOverviewRouteImport } from './routes/platform.overview'
 import { Route as PlatformPlansRouteImport } from './routes/platform.plans'
 import { Route as PlatformReferralsRouteImport } from './routes/platform.referrals'
@@ -564,6 +565,11 @@ const PlatformInvitesRoute = PlatformInvitesRouteImport.update({
 const PlatformInvoicesRoute = PlatformInvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformJobsRoute = PlatformJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
   getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformOverviewRoute = PlatformOverviewRouteImport.update({
@@ -1228,6 +1234,7 @@ export interface FileRoutesByFullPath {
   '/platform/health': typeof PlatformHealthRoute
   '/platform/invites': typeof PlatformInvitesRoute
   '/platform/invoices': typeof PlatformInvoicesRoute
+  '/platform/jobs': typeof PlatformJobsRoute
   '/platform/overview': typeof PlatformOverviewRoute
   '/platform/plans': typeof PlatformPlansRoute
   '/platform/referrals': typeof PlatformReferralsRoute
@@ -1402,6 +1409,7 @@ export interface FileRoutesByTo {
   '/platform/health': typeof PlatformHealthRoute
   '/platform/invites': typeof PlatformInvitesRoute
   '/platform/invoices': typeof PlatformInvoicesRoute
+  '/platform/jobs': typeof PlatformJobsRoute
   '/platform/overview': typeof PlatformOverviewRoute
   '/platform/plans': typeof PlatformPlansRoute
   '/platform/referrals': typeof PlatformReferralsRoute
@@ -1583,6 +1591,7 @@ export interface FileRoutesById {
   '/platform/health': typeof PlatformHealthRoute
   '/platform/invites': typeof PlatformInvitesRoute
   '/platform/invoices': typeof PlatformInvoicesRoute
+  '/platform/jobs': typeof PlatformJobsRoute
   '/platform/overview': typeof PlatformOverviewRoute
   '/platform/plans': typeof PlatformPlansRoute
   '/platform/referrals': typeof PlatformReferralsRoute
@@ -1766,6 +1775,7 @@ export interface FileRouteTypes {
     | '/platform/health'
     | '/platform/invites'
     | '/platform/invoices'
+    | '/platform/jobs'
     | '/platform/overview'
     | '/platform/plans'
     | '/platform/referrals'
@@ -1940,6 +1950,7 @@ export interface FileRouteTypes {
     | '/platform/health'
     | '/platform/invites'
     | '/platform/invoices'
+    | '/platform/jobs'
     | '/platform/overview'
     | '/platform/plans'
     | '/platform/referrals'
@@ -2120,6 +2131,7 @@ export interface FileRouteTypes {
     | '/platform/health'
     | '/platform/invites'
     | '/platform/invoices'
+    | '/platform/jobs'
     | '/platform/overview'
     | '/platform/plans'
     | '/platform/referrals'
@@ -2814,6 +2826,13 @@ declare module '@tanstack/react-router' {
       path: '/invoices'
       fullPath: '/platform/invoices'
       preLoaderRoute: typeof PlatformInvoicesRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/jobs': {
+      id: '/platform/jobs'
+      path: '/jobs'
+      fullPath: '/platform/jobs'
+      preLoaderRoute: typeof PlatformJobsRouteImport
       parentRoute: typeof PlatformRoute
     }
     '/platform/overview': {
@@ -3818,6 +3837,7 @@ interface PlatformRouteChildren {
   PlatformHealthRoute: typeof PlatformHealthRoute
   PlatformInvitesRoute: typeof PlatformInvitesRoute
   PlatformInvoicesRoute: typeof PlatformInvoicesRoute
+  PlatformJobsRoute: typeof PlatformJobsRoute
   PlatformOverviewRoute: typeof PlatformOverviewRoute
   PlatformPlansRoute: typeof PlatformPlansRoute
   PlatformReferralsRoute: typeof PlatformReferralsRoute
@@ -3841,6 +3861,7 @@ const PlatformRouteChildren: PlatformRouteChildren = {
   PlatformHealthRoute: PlatformHealthRoute,
   PlatformInvitesRoute: PlatformInvitesRoute,
   PlatformInvoicesRoute: PlatformInvoicesRoute,
+  PlatformJobsRoute: PlatformJobsRoute,
   PlatformOverviewRoute: PlatformOverviewRoute,
   PlatformPlansRoute: PlatformPlansRoute,
   PlatformReferralsRoute: PlatformReferralsRoute,
