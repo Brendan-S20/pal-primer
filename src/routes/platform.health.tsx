@@ -12,6 +12,7 @@ import { sendClientTestError } from "@/lib/monitoring/client";
 import { sendMonitoringTestError } from "@/lib/monitoring/test-error.functions";
 import { buildCommit } from "@/lib/build-commit";
 import { AccountDeletionCard } from "@/components/platform/AccountDeletionCard";
+import { OrgsWithoutOwnerCard } from "@/components/platform/OrgsWithoutOwnerCard";
 
 export const Route = createFileRoute("/platform/health")({
   head: () => ({ meta: [{ title: pageTitle("Health", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -171,6 +172,7 @@ function HealthPage() {
         </CardContent>
       </Card>
       <AccountDeletionCard />
+      <OrgsWithoutOwnerCard />
     </div>
   );
 }
