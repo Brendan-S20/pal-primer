@@ -122,11 +122,17 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
         organization_id?: string | null;
         was_member?: boolean;
         promo_stored?: boolean | null;
+        marker_cleared?: boolean;
         contact_error?: string | null;
       };
       // The business and owner stay; the person is told and can try again.
       if (r.contact_error)
         throw new Error(`Your contact details were not saved: ${r.contact_error}`);
+      // The function could not clear the marker: do it the old way.
+      if (r.organization_id && r.marker_cleared === false) {
+        const { clearSignupMarker } = await import("@/lib/signup-marker");
+        await clearSignupMarker(supabaseAdmin, userId);
+      }
       await applyRequestedLine(!r.was_member, r.organization_id);
       return {
         organizationId: r.organization_id as string,

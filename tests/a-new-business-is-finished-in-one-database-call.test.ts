@@ -92,6 +92,36 @@ describe("the database function", () => {
     expect(fn).toContain("'signup_promo_captured'");
   });
 
+  it("ignores a phone longer than 40 characters, as bootstrapSchema does", () => {
+    expect(fn).toMatch(/char_length\(_phone_clean\) <= 40/);
+    const guard = fn.slice(
+      fn.indexOf("_phone_clean := trim"),
+      fn.indexOf("EXCEPTION WHEN OTHERS THEN"),
+    );
+    expect(guard.indexOf("<= 40")).toBeLessThan(guard.indexOf("UPDATE public.organizations"));
+  });
+
+  it("writes contact, coupon and audit only for an owner of the returned business", () => {
+    expect(fn).toMatch(
+      /_is_owner := EXISTS \(SELECT 1 FROM public\.user_roles\s+WHERE user_id = _uid AND organization_id = _org_id\s+AND role = 'owner'\)/,
+    );
+    expect(fn).toMatch(/IF _is_owner AND _email IS NOT NULL/);
+    expect(fn).toMatch(/IF _is_owner AND char_length\(_phone_clean\)/);
+    expect(fn).toMatch(/IF _coupon IS NOT NULL AND _is_owner THEN/);
+    // The audit row sits inside the coupon block, so it is owner-only too.
+    const coupon = fn.slice(fn.indexOf("_coupon IS NOT NULL AND _is_owner"));
+    expect(coupon).toContain("platform_admin_audit");
+    // The marker is the caller's own and is not gated.
+    const marker = fn.slice(fn.indexOf("The signup is finished"), fn.indexOf("Coupon capture"));
+    expect(marker).not.toContain("_is_owner");
+  });
+
+  it("asserts the owner gate and the phone cap at the end of the migration", () => {
+    const check = sql.slice(sql.indexOf("DO $check$"));
+    expect(check).toContain("_is_owner");
+    expect(check).toContain("char_length(_phone_clean) <= 40");
+  });
+
   it("has a rollback that drops only the function", () => {
     expect(down).toMatch(
       /DROP FUNCTION IF EXISTS public\.bootstrap_organization_and_finish\(text, text, text, jsonb, text, text, text\)/,
@@ -135,6 +165,13 @@ describe("bootstrapOrganization uses it, and still works without it", () => {
       handler.indexOf("One database call"),
     );
     expect(line).toMatch(/catch \(e\)[\s\S]*continuing without it/);
+  });
+
+  it("clears the marker the old way when the function could not", () => {
+    expect(handler).toMatch(/r\.marker_cleared === false/);
+    const at = handler.indexOf("r.marker_cleared === false");
+    const block = handler.slice(at, handler.indexOf("applyRequestedLine(!r.was_member"));
+    expect(block).toContain("clearSignupMarker(supabaseAdmin, userId)");
   });
 
   it("classifies the promo code before the call, and an invalid one never blocks", () => {

@@ -22,6 +22,9 @@
 -- seeds services and training packages in app code and stays there, run
 -- after this call, best effort, as now.
 --
+-- Writes the contact, coupon and audit rows only when auth.uid() is an OWNER of
+-- the business returned (any other member gets the id back, nothing written),
+-- and ignores a phone longer than 40 characters (as bootstrapSchema does).
 -- Acts only for auth.uid() and the business just made or found for them.
 -- Callable by signed-in users only. The app falls back to the old path while
 -- this is not applied (PGRST202 / 42883).
@@ -54,6 +57,7 @@ DECLARE
   _promo_stored boolean := NULL;
   _marker_cleared boolean := false;
   _n integer;
+  _is_owner boolean := false;
   _coupon text := NULLIF(trim(COALESCE(_coupon_code, '')), '');
 BEGIN
   IF _uid IS NULL THEN
@@ -84,14 +88,21 @@ BEGIN
   _org_id := public.bootstrap_organization(_org_name, _display_name, _ref_code, _utm, _timezone);
 
   IF _org_id IS NOT NULL THEN
+    -- Only an owner of this business may fill its contact or coupon fields: an
+    -- existing member (a tech, say) gets the id back and nothing is written.
+    _is_owner := EXISTS (SELECT 1 FROM public.user_roles
+                          WHERE user_id = _uid AND organization_id = _org_id
+                            AND role = 'owner');
+
     -- The contact write: the one step that may fail the signup.
     BEGIN
-      IF _email IS NOT NULL AND trim(_email) <> '' THEN
+      IF _is_owner AND _email IS NOT NULL AND trim(_email) <> '' THEN
         UPDATE public.organizations SET contact_email = trim(_email)
          WHERE id = _org_id AND contact_email IS NULL;
       END IF;
       _phone_clean := trim(COALESCE(_phone, ''));
-      IF length(regexp_replace(_phone_clean, '\D', '', 'g')) >= 7 THEN
+      IF _is_owner AND char_length(_phone_clean) <= 40
+         AND length(regexp_replace(_phone_clean, '\D', '', 'g')) >= 7 THEN
         UPDATE public.organizations SET contact_phone = _phone_clean
          WHERE id = _org_id AND (contact_phone IS NULL OR contact_phone = '');
         UPDATE public.staff SET phone = _phone_clean
@@ -115,7 +126,7 @@ BEGIN
     END;
 
     -- Coupon capture: only while empty; audited. Never fails the signup.
-    IF _coupon IS NOT NULL THEN
+    IF _coupon IS NOT NULL AND _is_owner THEN
       _promo_stored := false;
       BEGIN
         UPDATE public.organizations SET signup_promo_code = _coupon
@@ -172,6 +183,14 @@ BEGIN
      OR EXISTS (SELECT 1 FROM pg_proc p, unnest(COALESCE(p.proargnames, '{}'::text[])) a(n)
                  WHERE p.oid = _sig::regprocedure AND (a.n ~* 'user|uid|org_id|organization_id')) THEN
     RAISE EXCEPTION 'bootstrap_organization_and_finish must act only for auth.uid()';
+  END IF;
+  -- Writes are owner-only and the phone is capped.
+  IF _src NOT LIKE '%_is_owner boolean%'
+     OR _src NOT LIKE '%AND role = ''owner''%'
+     OR _src NOT LIKE '%IF _is_owner AND%'
+     OR _src NOT LIKE '%_coupon IS NOT NULL AND _is_owner%'
+     OR _src NOT LIKE '%char_length(_phone_clean) <= 40%' THEN
+    RAISE EXCEPTION 'bootstrap_organization_and_finish must write only for an owner and cap the phone at 40';
   END IF;
   IF has_function_privilege('anon', _sig, 'EXECUTE')
      OR has_function_privilege('public', _sig, 'EXECUTE') THEN
