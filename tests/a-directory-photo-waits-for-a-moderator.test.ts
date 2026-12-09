@@ -150,6 +150,7 @@ describe("the migration", () => {
       "20261207110000_a-website-box-answer-is-kept-with-the-request.sql", // does not touch the directory view
       "20261208230000_only-a-demo-account-is-reseeded.sql", // does not touch the directory view
       "20261209160000_entry-codes-are-encrypted-in-the-database.sql", // property entry codes only
+      "20261209190000_a-new-business-is-finished-in-one-database-call.sql", // signup only; does not touch the directory view
     ];
     for (const f of LATER_AND_UNRELATED.filter((f) => files.includes(f))) {
       expect(read(`supabase/migrations/${f}`).replaceAll("view_client_directory", "")).not.toMatch(

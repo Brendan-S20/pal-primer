@@ -110,6 +110,9 @@ function fakeClient() {
       h.rpcs.push({ name, args });
       const org = () => h.db.organizations.find((o) => o.id === args._org_id);
       switch (name) {
+        // Before the one-call migration is applied the function does not exist; the app falls back (#1270).
+        case "bootstrap_organization_and_finish":
+          return { data: null, error: { code: "PGRST202", message: "not found" } };
         case "bootstrap_organization": {
           // What the database function does, as far as these screens read it.
           if (!h.db.organizations.some((o) => o.id === ORG)) {

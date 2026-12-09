@@ -49,6 +49,9 @@ export const validateSignupCode = createServerFn({ method: "POST" })
     return { valid: true as const, kind: hit.kind, message: hit.description };
   });
 
+// PostgREST / Postgres say this when the function is not in the database yet.
+const BOOTSTRAP_NOT_APPLIED = new Set(["PGRST202", "42883"]);
+
 export const bootstrapOrganization = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => bootstrapSchema.parse(data))
@@ -73,6 +76,64 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
         console.error("signup code classification failed (continuing without it)", e);
       }
     }
+
+    // The requested service line (a non-default line only): app code, because
+    // it seeds services and training packages. Best effort, never fails signup.
+    const applyRequestedLine = async (isNewMember: boolean, orgId?: string | null) => {
+      if (orgId && data.serviceLine && isNewMember) {
+        try {
+          const { startNewOrgOnRequestedLine } = await import("@/lib/org-features.functions");
+          const lines = await startNewOrgOnRequestedLine(supabase, orgId, data.serviceLine);
+          // A business that came for walking, sitting, grooming or training
+          // starts without the completion-photo rule; a scooper keeps it (#915,
+          // lib/new-business-defaults.ts). Only when the line was applied: the
+          // business still runs {pet_waste} otherwise, whose default is on.
+          if (lines) {
+            const { DEFAULT_SERVICE_LINES } = await import("@/lib/service-lines");
+            const { followNewBusinessPhotoDefault } =
+              await import("@/lib/new-business-defaults.server");
+            await followNewBusinessPhotoDefault(supabase, orgId, DEFAULT_SERVICE_LINES, lines);
+          }
+        } catch (e) {
+          console.error("requested service line not applied (continuing without it)", e);
+        }
+      }
+    };
+
+    // One database call does the invite check, the business, the contact
+    // fields, the marker and the coupon (#1270: each was a round trip, ~3 s in
+    // a row). Only the contact write can fail the signup, as before. While the
+    // function is not in the database yet (PGRST202 / 42883) the steps below
+    // run one by one, as they did.
+    const { data: done, error: oneCallError } = await supabase.rpc(
+      "bootstrap_organization_and_finish" as never,
+      {
+        _org_name: data.orgName,
+        _display_name: data.displayName,
+        _ref_code: refCode,
+        _utm: data.utm && Object.keys(data.utm).length ? data.utm : undefined,
+        _timezone: data.timezone || undefined,
+        _phone: data.phone || undefined,
+        _coupon_code: couponCode ?? undefined,
+      } as never,
+    );
+    if (!oneCallError) {
+      const r = (done ?? {}) as {
+        organization_id?: string | null;
+        was_member?: boolean;
+        promo_stored?: boolean | null;
+        contact_error?: string | null;
+      };
+      // The business and owner stay; the person is told and can try again.
+      if (r.contact_error)
+        throw new Error(`Your contact details were not saved: ${r.contact_error}`);
+      await applyRequestedLine(!r.was_member, r.organization_id);
+      return {
+        organizationId: r.organization_id as string,
+        promoStored: (r.promo_stored ?? null) as boolean | null,
+      };
+    }
+    if (!BOOTSTRAP_NOT_APPLIED.has(oneCallError.code ?? "")) throw new Error(oneCallError.message);
 
     // An invited address never gets a business of its own by accident (#568).
     // Every client path tries the invitation first; this is the backstop for
@@ -156,35 +217,7 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
         }
       }
     };
-    const lineStep = async () => {
-      if (orgId && data.serviceLine && !member?.length) {
-        try {
-          const { startNewOrgOnRequestedLine } = await import("@/lib/org-features.functions");
-          const lines = await startNewOrgOnRequestedLine(
-            supabase,
-            orgId as string,
-            data.serviceLine,
-          );
-          // A business that came for walking, sitting, grooming or training
-          // starts without the completion-photo rule; a scooper keeps it (#915,
-          // lib/new-business-defaults.ts). Only when the line was applied: the
-          // business still runs {pet_waste} otherwise, whose default is on.
-          if (lines) {
-            const { DEFAULT_SERVICE_LINES } = await import("@/lib/service-lines");
-            const { followNewBusinessPhotoDefault } =
-              await import("@/lib/new-business-defaults.server");
-            await followNewBusinessPhotoDefault(
-              supabase,
-              orgId as string,
-              DEFAULT_SERVICE_LINES,
-              lines,
-            );
-          }
-        } catch (e) {
-          console.error("requested service line not applied (continuing without it)", e);
-        }
-      }
-    };
+    const lineStep = () => applyRequestedLine(!member?.length, orgId as string | null);
     // Coupon capture: written once (only while null, so an idempotent re-run
     // for an existing org can't overwrite), audited best-effort. Application
     // happens later, at the first subscribe (createPlanSubscription).
