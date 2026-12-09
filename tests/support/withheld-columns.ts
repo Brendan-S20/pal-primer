@@ -42,6 +42,11 @@ export const NARROWED_TABLES: Readonly<Record<string, NarrowedTable>> = {
     withheld: ["access_token", "refresh_token"],
     readThrough: "nothing: the tokens are read on the service role only",
   },
+  agreement_signatures: {
+    narrowedBy: "20261208210000_a-client-signs-the-business-terms.sql",
+    withheld: ["ip", "user_agent"],
+    readThrough: "nothing: kept as evidence, read on the service role only",
+  },
 };
 
 export const WITHHELD_COLUMNS: readonly string[] = [

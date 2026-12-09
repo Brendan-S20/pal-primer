@@ -391,6 +391,9 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
     aggressive: "عدواني",
     unknown: "الطبع غير معروف",
   },
+  agreements: {
+    unsigned: "لم يتم التوقيع بعد، والتوقيع مطلوب قبل الزيارة الأولى",
+  },
   fieldClient: {
     backToMyDay: "العودة إلى «يومي»",
     heading: "معلومات العميل الميدانية",

@@ -118,6 +118,7 @@ import { Route as AuthenticatedQuotesNewRouteImport } from './routes/_authentica
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedSettingsAccountingRouteImport } from './routes/_authenticated/settings.accounting'
 import { Route as AuthenticatedSettingsAddonsRouteImport } from './routes/_authenticated/settings.addons'
+import { Route as AuthenticatedSettingsAgreementsRouteImport } from './routes/_authenticated/settings.agreements'
 import { Route as AuthenticatedSettingsAiRouteImport } from './routes/_authenticated/settings.ai'
 import { Route as AuthenticatedSettingsAiReceptionistRouteImport } from './routes/_authenticated/settings.ai-receptionist'
 import { Route as AuthenticatedSettingsAutomationRouteImport } from './routes/_authenticated/settings.automation'
@@ -759,6 +760,12 @@ const AuthenticatedSettingsAddonsRoute =
     path: '/addons',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
+const AuthenticatedSettingsAgreementsRoute =
+  AuthenticatedSettingsAgreementsRouteImport.update({
+    id: '/agreements',
+    path: '/agreements',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 const AuthenticatedSettingsAiRoute = AuthenticatedSettingsAiRouteImport.update({
   id: '/ai',
   path: '/ai',
@@ -1263,6 +1270,7 @@ export interface FileRoutesByFullPath {
   '/quotes/new': typeof AuthenticatedQuotesNewRoute
   '/settings/accounting': typeof AuthenticatedSettingsAccountingRoute
   '/settings/addons': typeof AuthenticatedSettingsAddonsRoute
+  '/settings/agreements': typeof AuthenticatedSettingsAgreementsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-receptionist': typeof AuthenticatedSettingsAiReceptionistRoute
   '/settings/automation': typeof AuthenticatedSettingsAutomationRoute
@@ -1437,6 +1445,7 @@ export interface FileRoutesByTo {
   '/quotes/new': typeof AuthenticatedQuotesNewRoute
   '/settings/accounting': typeof AuthenticatedSettingsAccountingRoute
   '/settings/addons': typeof AuthenticatedSettingsAddonsRoute
+  '/settings/agreements': typeof AuthenticatedSettingsAgreementsRoute
   '/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/settings/ai-receptionist': typeof AuthenticatedSettingsAiReceptionistRoute
   '/settings/automation': typeof AuthenticatedSettingsAutomationRoute
@@ -1620,6 +1629,7 @@ export interface FileRoutesById {
   '/_authenticated/quotes/new': typeof AuthenticatedQuotesNewRoute
   '/_authenticated/settings/accounting': typeof AuthenticatedSettingsAccountingRoute
   '/_authenticated/settings/addons': typeof AuthenticatedSettingsAddonsRoute
+  '/_authenticated/settings/agreements': typeof AuthenticatedSettingsAgreementsRoute
   '/_authenticated/settings/ai': typeof AuthenticatedSettingsAiRoute
   '/_authenticated/settings/ai-receptionist': typeof AuthenticatedSettingsAiReceptionistRoute
   '/_authenticated/settings/automation': typeof AuthenticatedSettingsAutomationRoute
@@ -1804,6 +1814,7 @@ export interface FileRouteTypes {
     | '/quotes/new'
     | '/settings/accounting'
     | '/settings/addons'
+    | '/settings/agreements'
     | '/settings/ai'
     | '/settings/ai-receptionist'
     | '/settings/automation'
@@ -1978,6 +1989,7 @@ export interface FileRouteTypes {
     | '/quotes/new'
     | '/settings/accounting'
     | '/settings/addons'
+    | '/settings/agreements'
     | '/settings/ai'
     | '/settings/ai-receptionist'
     | '/settings/automation'
@@ -2160,6 +2172,7 @@ export interface FileRouteTypes {
     | '/_authenticated/quotes/new'
     | '/_authenticated/settings/accounting'
     | '/_authenticated/settings/addons'
+    | '/_authenticated/settings/agreements'
     | '/_authenticated/settings/ai'
     | '/_authenticated/settings/ai-receptionist'
     | '/_authenticated/settings/automation'
@@ -3073,6 +3086,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAddonsRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
+    '/_authenticated/settings/agreements': {
+      id: '/_authenticated/settings/agreements'
+      path: '/agreements'
+      fullPath: '/settings/agreements'
+      preLoaderRoute: typeof AuthenticatedSettingsAgreementsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
     '/_authenticated/settings/ai': {
       id: '/_authenticated/settings/ai'
       path: '/ai'
@@ -3662,6 +3682,7 @@ const AuthenticatedQuotesRouteWithChildren =
 interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsAccountingRoute: typeof AuthenticatedSettingsAccountingRoute
   AuthenticatedSettingsAddonsRoute: typeof AuthenticatedSettingsAddonsRoute
+  AuthenticatedSettingsAgreementsRoute: typeof AuthenticatedSettingsAgreementsRoute
   AuthenticatedSettingsAiRoute: typeof AuthenticatedSettingsAiRoute
   AuthenticatedSettingsAiReceptionistRoute: typeof AuthenticatedSettingsAiReceptionistRoute
   AuthenticatedSettingsAutomationRoute: typeof AuthenticatedSettingsAutomationRoute
@@ -3697,6 +3718,7 @@ interface AuthenticatedSettingsRouteChildren {
 const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsAccountingRoute: AuthenticatedSettingsAccountingRoute,
   AuthenticatedSettingsAddonsRoute: AuthenticatedSettingsAddonsRoute,
+  AuthenticatedSettingsAgreementsRoute: AuthenticatedSettingsAgreementsRoute,
   AuthenticatedSettingsAiRoute: AuthenticatedSettingsAiRoute,
   AuthenticatedSettingsAiReceptionistRoute:
     AuthenticatedSettingsAiReceptionistRoute,

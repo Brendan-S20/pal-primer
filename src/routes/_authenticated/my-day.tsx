@@ -1,4 +1,5 @@
 import { isVaccineStartBlocked, petsMissingVaccines, type MissingVaccine } from "@/lib/pet-safety";
+import { UnsignedNotice, useUnsignedRequired } from "@/components/agreements/UnsignedNotice";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { roleLabelKey, techIsTrainer } from "@/lib/humanize";
 import { daysBetweenOrgDays, orgLocalDay, orgLocalDayTime, orgLocalTime } from "@/lib/org-day";
@@ -532,6 +533,10 @@ function MyDay() {
   // folded under one line below the list. Same rule as the lock screen
   // (routeStops in lib/live-activity-state.ts).
   const visits = useMemo(() => routeStops(dayAsWorked), [dayAsWorked]);
+  // Stops whose client has not signed what the business requires first.
+  const unsignedByClient = useUnsignedRequired(
+    visits.map((v: { client_id?: string | null }) => v.client_id),
+  );
   const canceledVisits = useMemo(
     () => dayAsWorked.filter((v: { status: string }) => v.status === "canceled"),
     [dayAsWorked],
@@ -1190,6 +1195,7 @@ function MyDay() {
                   preview={previewing}
                   canText={data?.canText === true}
                   onLogExpense={previewing ? undefined : () => setExpenseOpen(true)}
+                  unsignedAgreements={unsignedByClient[v.client_id]}
                 />
               ))}
             </ol>
@@ -1808,6 +1814,7 @@ function VisitCard({
   preview = false,
   canText = false,
   onLogExpense,
+  unsignedAgreements,
 }: {
   visit: any;
   /** The whole day, for a group walk's pickup order (WalkMeta). */
@@ -1820,6 +1827,8 @@ function VisitCard({
   canText?: boolean;
   /** Opens the page's one "Log an expense" sheet. Absent while previewing. */
   onLogExpense?: () => void;
+  /** Titles of required agreements this client has not signed. */
+  unsignedAgreements?: string[];
 }) {
   const qc = useQueryClient();
   const { t } = useTranslation();
@@ -2900,6 +2909,12 @@ function VisitCard({
               <Phone className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("myDay.call")}
             </a>
           )}
+        </div>
+      )}
+
+      {!collapsed && !finalStatus && unsignedAgreements && (
+        <div className="mt-2">
+          <UnsignedNotice titles={unsignedAgreements} />
         </div>
       )}
 

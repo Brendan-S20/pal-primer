@@ -96,6 +96,7 @@ export const APP_LINK_PATH_PREFIXES: readonly string[] = [
   "/settings/accounting",
   // Forwards to /settings/services, where the add-on catalog moved (2026-12-07).
   "/settings/addons",
+  "/settings/agreements",
   "/settings/ai",
   "/settings/automation",
   "/settings/blackouts",

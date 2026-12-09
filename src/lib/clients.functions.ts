@@ -1,4 +1,5 @@
 import { COAT_TYPES } from "@/lib/groom";
+import { agreementsNotSetUp } from "@/lib/agreements";
 import { createServerFn } from "@tanstack/react-start";
 import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
 import { z } from "zod";
@@ -2174,6 +2175,18 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
       { count: propCount },
     ] = guards;
     if ((visitCount ?? 0) > 0 || (invoiceCount ?? 0) > 0 || (subCount ?? 0) > 0)
+      throw new Error("This client has history. Mark them inactive instead of deleting.");
+
+    // A signed agreement is history too, and the database keeps it. Asked
+    // before anything below is deleted. Not a head count: that loses the error
+    // code that says the table is not there yet.
+    const signed = await (supabase as any)
+      .from("agreement_signatures")
+      .select("id")
+      .eq("client_id", data.clientId)
+      .limit(1);
+    if (signed.error && !agreementsNotSetUp(signed.error)) throw new Error(signed.error.message);
+    if (signed.data?.length)
       throw new Error("This client has history. Mark them inactive instead of deleting.");
 
     if ((propCount ?? 0) > 0) {

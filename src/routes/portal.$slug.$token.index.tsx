@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, Sparkles, ArrowRight, Camera, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TrainingCard } from "@/components/portal/TrainingCard";
+import { AgreementsCard } from "@/components/portal/AgreementsCard";
 import {
   usePortalCtx,
   usePortalTimezone,
@@ -44,6 +45,8 @@ function PortalHome() {
 
   return (
     <div className="space-y-6">
+      <AgreementsCard />
+
       {/* Next visit spotlight */}
       <section>
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">

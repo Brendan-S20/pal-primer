@@ -47,6 +47,7 @@ export function FieldClientView({
   grooming = false,
   petWaste = true,
   petExtra,
+  notice,
 }: {
   client: any;
   properties: any[];
@@ -58,6 +59,8 @@ export function FieldClientView({
   /** Drawn under each pet: the route passes the pet's safety log (#729).
    *  A slot rather than an import, so this view stays free of data hooks. */
   petExtra?: (dog: { id: string; name?: string | null }) => ReactNode;
+  /** Drawn above the client's name: the unsigned-agreements notice. */
+  notice?: ReactNode;
 }) {
   const { t } = useTranslation();
   useDocumentTitle(
@@ -105,6 +108,8 @@ export function FieldClientView({
       >
         {t("fieldClient.backToMyDay")}
       </Link>
+
+      {notice}
 
       <header className="space-y-1">
         <p className="text-xs font-semibold uppercase text-muted-foreground">

@@ -120,6 +120,9 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   "/setup": ["owner", "office_manager"],
   // Must precede the "/settings" prefix entry — canAccess takes the first match.
   "/settings/billing": ["owner"],
+  // The terms clients sign in the portal: the same audience as the server
+  // gate, manage_settings. Must precede the "/settings" prefix.
+  "/settings/agreements": ["owner", "office_manager"],
   // The business name, logo and office contact: office only, as the card was
   // when it sat on Client portal.
   "/settings/branding": ["owner", "office_manager"],

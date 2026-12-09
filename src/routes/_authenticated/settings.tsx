@@ -73,6 +73,7 @@ const TAB_GROUPS: TabGroup[] = [
     title: "For your clients",
     tabs: [
       { label: "Client portal", to: "/settings/client-portal" },
+      { label: "Agreements", to: "/settings/agreements" },
       { label: "Signup & quote form", to: "/settings/online-signup" },
       // HoundStack's own directory (#630): the owner's opt-in profile.
       { label: "Directory listing", to: "/settings/directory" },

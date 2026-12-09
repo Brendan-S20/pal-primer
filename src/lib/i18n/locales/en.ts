@@ -352,6 +352,9 @@ const en = {
   /** The client page a tech opens from a stop's "Client info"
    *  (components/client-detail/FieldClientView.tsx). Hazard flags use
    *  `hazard.*` and temperaments `dog.*`, the words the stop card uses. */
+  agreements: {
+    unsigned: "Not signed yet, required before the first visit",
+  },
   fieldClient: {
     backToMyDay: "Back to My Day",
     heading: "Field client info",

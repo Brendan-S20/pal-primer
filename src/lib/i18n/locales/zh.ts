@@ -333,6 +333,9 @@ const zh: TranslationsWithPlurals<"other"> = {
     aggressive: "有攻击性",
     unknown: "性情未知",
   },
+  agreements: {
+    unsigned: "尚未签署，首次上门前必须签署",
+  },
   fieldClient: {
     backToMyDay: "返回我的一天",
     heading: "客户现场信息",

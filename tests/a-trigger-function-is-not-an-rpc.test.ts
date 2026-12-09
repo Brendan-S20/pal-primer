@@ -375,7 +375,12 @@ describe("no trigger function is executable by a signed-in user", () => {
     // 120 -> 121 (20261206210000, turning a person off signs them out,
     // #1219): tg_sign_out_a_turned_off_person ends their sessions and push
     // registrations. Revoked from PUBLIC, anon and authenticated there.
-    expect(triggerFunctions().size).toBe(121);
+    //
+    // 121 -> 123 (20261208210000, a client signs the business terms):
+    // client_agreements_before_write numbers the versions, and
+    // agreement_signatures_are_kept refuses an edit or delete of a signed
+    // copy. Both revoked from PUBLIC, anon and authenticated there.
+    expect(triggerFunctions().size).toBe(123);
   });
 
   it("revokes all thirty-four row-trigger functions, by return type and not by name", () => {
