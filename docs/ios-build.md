@@ -584,9 +584,13 @@ lifecycle:
 back without a scene. `tests/ios-27-would-not-launch-an-app-without-a-scene.test.ts`
 fails on that.
 
-`.github/workflows/ios-launch.yml` runs `scripts/ios-launch-smoke.sh` on a
-macOS runner: the newest installed Xcode, a fresh iPhone and iPad on the
-newest iOS runtime, a fresh iPhone and iPad on the newest iOS 26.x runtime
+`.github/workflows/ios-launch.yml` runs `scripts/ios-launch-smoke.sh` on the
+self-hosted Mac, on a push to main that touches the native project, weekly,
+and by hand. It does not run on pull requests; dispatch it on a branch to
+check one before it merges (the same holds for
+`ios-release-entitlements.yml`, which has no weekly run). Each run uses the
+newest installed Xcode, a fresh iPhone and iPad on the newest iOS runtime, a
+fresh iPhone and iPad on the newest iOS 26.x runtime
 (#620), and `ios/UITests/HoundStackUITests/ColdLaunch.swift` on
 each (five cold launches to the sign-in form, a link from cold, a link while
 running). It needs no session, which is why it can run unattended. When the

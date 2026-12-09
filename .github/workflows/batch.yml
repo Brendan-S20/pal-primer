@@ -13,8 +13,8 @@ name: Batch
 #   sandboxes.yml   both heavy jobs, unconditionally (a dispatch is not a
 #                   pull request, so its gate answers true for both).
 #   ios-launch.yml  only when the batch's diff against main touches the paths
-#                   that workflow's pull_request filter lists, kept in step
-#                   with it below. The Mac is the scarcest runner here.
+#                   that workflow's push filter lists, kept in step with it
+#                   below. The Mac is the scarcest runner here.
 #
 # Each dispatched run appears under its own workflow, on the batch branch,
 # with the same job names as anywhere else.
@@ -85,7 +85,7 @@ jobs:
           ios=false
           while IFS= read -r f; do
             case "$f" in
-              # Keep in step with ios-launch.yml's pull_request paths.
+              # Keep in step with ios-launch.yml's push paths.
               ios/*|capacitor.config.ts|package.json|package-lock.json) ios=true ;;
               scripts/ios-launch-smoke.sh|.github/workflows/ios-launch.yml) ios=true ;;
             esac
