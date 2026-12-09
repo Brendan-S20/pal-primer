@@ -36,6 +36,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { load } from "js-yaml";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -181,24 +182,28 @@ describe("the app knows which it is, and hides the button when it is not entitle
   });
 });
 
-describe("a Mac measures what Xcode resolves, on every pull request that could change it", () => {
+describe("a Mac measures what Xcode resolves, on every change to main that could alter it", () => {
   const wf = read(".github/workflows/ios-release-entitlements.yml");
   const code = wf
     .split("\n")
     .filter((l) => !/^\s*#/.test(l))
     .join("\n");
 
-  it("runs on a pull request touching the entitlements, Info.plist or the project, drafts included", () => {
+  it("runs on a push to main touching the entitlements, Info.plist or the project, and by hand", () => {
+    const { on } = load(wf) as {
+      on: { push: { branches: string[]; paths: string[] }; workflow_dispatch: unknown };
+    };
+    expect(on.push.branches).toEqual(["main"]);
     for (const p of [
       "ios/App/App/*.entitlements",
       "ios/App/App/Info.plist",
       "ios/App/App.xcodeproj/project.pbxproj",
     ]) {
-      expect(code).toContain(`"${p}"`);
+      expect(on.push.paths).toContain(p);
     }
-    // ios-launch.yml skips drafts; this one must not, or the question goes
-    // unasked on exactly the draft that changes the answer.
-    expect(code).not.toMatch(/pull_request\.draft/);
+    // The whole list: a pull_request trigger would put PR code on the
+    // self-hosted Mac.
+    expect(Object.keys(on).sort()).toEqual(["push", "workflow_dispatch"]);
   });
 
   it("runs the check script, which asserts both directions", () => {

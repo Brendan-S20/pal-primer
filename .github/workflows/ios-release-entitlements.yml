@@ -15,21 +15,15 @@ name: iOS release entitlements
 # #855: Xcode Cloud failed "Exporting for App Store / Ad Hoc Distribution" on
 # every archive after #847, because #757 put a development-only entitlement in
 # the one file both configurations signed with. Xcode Cloud archives main
-# only, so nothing ran this question on a pull request.
+# only, so nothing ran this question before Xcode Cloud did.
 #
 # ── WHEN ────────────────────────────────────────────────────────────────────
 #
-# On a pull request (drafts included: it is two builds and an archive, not
-# four simulators) or a push to main that touches the iOS project, and by hand.
+# On a push to main that touches the iOS project, and by hand. Not on pull
+# requests: this runs on the self-hosted Mac. To check a branch before it
+# merges, dispatch this workflow on it.
 
 on:
-  pull_request:
-    paths:
-      - "ios/App/App/*.entitlements"
-      - "ios/App/App/Info.plist"
-      - "ios/App/App.xcodeproj/project.pbxproj"
-      - "scripts/ios-release-entitlements-check.sh"
-      - ".github/workflows/ios-release-entitlements.yml"
   push:
     branches: [main]
     paths:

@@ -17,7 +17,11 @@ const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const wfText = read(".github/workflows/ios-launch.yml");
 const wf = load(wfText) as {
-  on: { workflow_dispatch: { inputs: Record<string, { type?: string; default?: unknown }> } };
+  on: {
+    push: { branches: string[] };
+    schedule: { cron: string }[];
+    workflow_dispatch: { inputs: Record<string, { type?: string; default?: unknown }> };
+  };
   jobs: {
     launch: { steps: { name?: string; if?: string; run?: string; env?: Record<string, string> }[] };
   };
@@ -27,6 +31,17 @@ const steps = wf.jobs.launch.steps;
 
 describe("the workflow step", () => {
   const step = steps.find((s) => s.env?.SMOKE_RELEASE_SIGNED_IN);
+
+  it("runs on a push to main, weekly and by hand, never on a pull request", () => {
+    expect(Object.keys(wf.on).sort()).toEqual(["push", "schedule", "workflow_dispatch"]);
+    expect(wf.on.push.branches).toEqual(["main"]);
+    expect(wf.on.schedule).toEqual([{ cron: "17 14 * * 1" }]);
+    expect(Object.keys(wf.on.workflow_dispatch.inputs).sort()).toEqual([
+      "pin_device_type",
+      "pin_runtime",
+      "release_signed_in",
+    ]);
+  });
 
   it("is a boolean dispatch input, off by default", () => {
     const input = wf.on.workflow_dispatch.inputs.release_signed_in;

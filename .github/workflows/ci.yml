@@ -29,7 +29,7 @@ on:
     # that job); marking the PR "Ready for review" starts a full run, and
     # every later push to a non-draft PR is a full run too. Merging needs
     # Ready, so the checks a merge is gated on always come from a full run.
-    # Same in sandboxes.yml and ios-launch.yml.
+    # Same in sandboxes.yml.
     types: [opened, synchronize, reopened, ready_for_review]
   # The migration check reflects the state of the LIVE DATABASE, not of this
   # commit, so it can go stale (or newly pass) without anyone pushing anything.
