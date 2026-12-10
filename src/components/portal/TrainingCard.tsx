@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { portalGetTraining } from "@/lib/portal-training.functions";
-import { usePortalCtx, fmtDayShort } from "@/lib/portal-ui";
+import { usePortalCtx, fmtDayShort, PortalLoadFailed } from "@/lib/portal-ui";
 
 /** The way in to the Training page, on Home and on Visits (lessons are
  *  visits, and the portal's six tabs have no room for a seventh at 320px).
@@ -20,6 +20,17 @@ export function TrainingCard() {
     staleTime: 30_000,
     enabled: verified,
   });
+  if (q.isError) {
+    // A failed read is not "training isn't offered" (#1347).
+    return (
+      <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">
+          <GraduationCap className="h-4 w-4 shrink-0" /> Training
+        </h2>
+        <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />
+      </section>
+    );
+  }
   const data = q.data;
   if (!data?.visible) return null;
   const active = data.packages.filter((p) => p.state === "active");

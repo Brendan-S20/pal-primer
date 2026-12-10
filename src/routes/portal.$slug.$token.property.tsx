@@ -46,6 +46,16 @@ function PortalProperty() {
         </p>
       )}
 
+      {/* A failed read is not "one address" (#1347): say so, with Retry. */}
+      {propsQ.isError && (
+        <section>
+          <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
+            <MapPin className="h-4 w-4 shrink-0" /> Your properties
+          </h2>
+          <PortalLoadFailed onRetry={() => propsQ.refetch()} retrying={propsQ.isFetching} />
+        </section>
+      )}
+
       {properties.length > 1 && (
         <section>
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
@@ -139,7 +149,10 @@ function PortalProperty() {
           </ul>
         )}
 
-        {(catalogQ.data ?? []).length > 0 ? (
+        {/* A failed catalog read is not "No add-ons available yet" (#1347). */}
+        {catalogQ.isError ? (
+          <PortalLoadFailed onRetry={() => catalogQ.refetch()} retrying={catalogQ.isFetching} />
+        ) : (catalogQ.data ?? []).length > 0 ? (
           <ul className="grid gap-2">
             {catalogQ.data!.map((a) => (
               <AddonCard key={a.addon_service_id} a={a} properties={properties}

@@ -11,7 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PortalVisitReport } from "@/components/portal/VisitReport";
 import { Footprints } from "lucide-react";
 import { portalListWalks, type PortalWalkReport } from "@/lib/portal-walks.functions";
-import { usePortalCtx } from "@/lib/portal-ui";
+import { PortalLoadFailed, usePortalCtx } from "@/lib/portal-ui";
 
 /** The walks query, shared by the reports and the upcoming list's windows. */
 export function usePortalWalks() {
@@ -26,10 +26,34 @@ export function usePortalWalks() {
   return {
     reports: q.data?.reports ?? [],
     upcomingWindows: q.data?.upcomingWindows ?? {},
+    failed: q.isError,
+    retry: () => void q.refetch(),
+    retrying: q.isFetching,
   };
 }
 
-export function WalkReportsSection({ reports }: { reports: PortalWalkReport[] }) {
+/** A failed read says so with Retry (#1347); it is not "no walks". */
+export function WalkReportsSection({
+  reports,
+  failed = false,
+  onRetry,
+  retrying = false,
+}: {
+  reports: PortalWalkReport[];
+  failed?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
+  if (failed && onRetry) {
+    return (
+      <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">
+          <Footprints className="h-4 w-4 shrink-0" /> Walk reports
+        </h2>
+        <PortalLoadFailed onRetry={onRetry} retrying={retrying} />
+      </section>
+    );
+  }
   if (reports.length === 0) return null;
   return (
     <section>

@@ -149,6 +149,10 @@ function SelfServeSection({ token }: { token: string }) {
     onError: (e) => toast.error(portalError(e)),
   });
 
+  // A failed read is not "the business doesn't offer these" (#1347).
+  if (optsQ.isError) {
+    return <PortalLoadFailed onRetry={() => optsQ.refetch()} retrying={optsQ.isFetching} />;
+  }
   if (!opts || (!opts.allowVacationHold && !opts.allowFrequencyChange)) return null;
 
   return (

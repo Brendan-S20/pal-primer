@@ -27,7 +27,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { portalOneOffBookingOptions, portalRequestOneOff } from "@/lib/portal.functions";
 import { oneOffPriceFor } from "@/lib/one-off-booking";
-import { fmtDay, fmtDayShort, money, portalError, usePortalCtx } from "@/lib/portal-ui";
+import {
+  fmtDay,
+  fmtDayShort,
+  money,
+  portalError,
+  PortalLoadFailed,
+  usePortalCtx,
+} from "@/lib/portal-ui";
 import { windowLabel, type WalkWindow } from "@/lib/walk-windows";
 
 const selectClass =
@@ -104,6 +111,8 @@ export function OneOffBookingCard() {
     onError: (e) => toast.error(portalError(e)),
   });
 
+  // Not "nothing to book" (#1347): a failed read says so, with Retry.
+  if (q.isError) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
   if (q.isLoading || !opts) return null;
   if (opts.properties.length === 0) return null;
 
