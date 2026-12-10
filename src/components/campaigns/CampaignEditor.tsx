@@ -5,14 +5,13 @@
 // choose, check, send. Everything that stops Send is listed next to the
 // button, in words, rather than leaving a greyed-out button to be puzzled
 // over on a phone in a driveway.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Eye, Send, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { readableError } from "@/lib/readable-error";
-import { useSingleFlight } from "@/lib/single-flight";
 import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -115,6 +114,12 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
   const canSend = blockers.length === 0 && !!counted;
 
   const saveFn = useServerFn(saveCampaignDraft);
+  // One draft save at a time, across Save draft and the save Send makes first.
+  // A tap sets it in the same event, before isPending reaches the buttons. It
+  // is released in the mutation's own onSettled, which runs for every save: a
+  // per-call onSettled (useSingleFlight's) is dropped when Send's mutateAsync
+  // becomes the latest call, and Save draft would stay stuck until a reload.
+  const saving = useRef(false);
   const saveM = useMutation({
     mutationFn: async () => {
       if (!audience) throw new Error("Choose a tag for this audience.");
@@ -132,8 +137,15 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
         qc.invalidateQueries({ queryKey: ["campaign", campaign.id] });
       }
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
-  const fireSave = useSingleFlight(saveM.mutate);
+  const fireSave = () => {
+    if (saving.current) return;
+    saving.current = true;
+    saveM.mutate();
+  };
 
   const previewFn = useServerFn(previewCampaignEmail);
   const previewM = useMutation({
@@ -176,6 +188,8 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
     if (!audience || !counted) return;
     let id = campaign?.id ?? null;
     if (dirty || !id) {
+      if (saving.current) return;
+      saving.current = true;
       try {
         const saved = await saveM.mutateAsync();
         id = saved.id;

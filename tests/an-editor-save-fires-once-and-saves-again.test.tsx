@@ -11,8 +11,41 @@ import { readFileSync } from "node:fs";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useSingleFlight } from "@/lib/single-flight";
+import { CampaignEditor } from "@/components/campaigns/CampaignEditor";
+import type { CampaignRow } from "@/lib/campaigns.functions";
+
+// The real CampaignEditor with its server calls stubbed. Every draft save is
+// held open until the test answers it; Send's confirm says no, so only the
+// save before it runs.
+const saves = vi.hoisted(() => [] as Array<() => void>);
+vi.mock("@tanstack/react-start", async (orig) => ({
+  ...(await orig<object>()),
+  useServerFn: (fn: unknown) => fn,
+}));
+vi.mock("@tanstack/react-router", async (orig) => ({
+  ...(await orig<object>()),
+  useNavigate: () => () => {},
+}));
+vi.mock("@/components/ConfirmDialog", () => ({
+  useConfirmDialog: () => ({ confirm: async () => false, dialog: null }),
+}));
+vi.mock("@/lib/campaigns.functions", () => ({
+  saveCampaignDraft: () => new Promise((resolve) => saves.push(() => resolve({ id: "c1" }))),
+  getCampaignAudience: async () => ({
+    recipients: 3,
+    matched: 3,
+    excluded: 0,
+    overCap: false,
+    tags: [],
+    activeCount: 3,
+    inactiveCount: 0,
+  }),
+  previewCampaignEmail: async () => ({ html: "" }),
+  sendCampaign: async () => ({ outcome: "started", queued: 3 }),
+  deleteCampaignDraft: async () => ({}),
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,8 +57,8 @@ const editors: Array<[string, string[], string[]]> = [
   ],
   [
     "campaigns/CampaignEditor.tsx",
-    ["useSingleFlight(saveM.mutate)", "onClick={() => fireSave()}"],
-    ["saveM.mutate("],
+    ["saving.current = false;", "if (saving.current) return;", "onClick={() => fireSave()}"],
+    ["onClick={() => saveM.mutate()}", "useSingleFlight(saveM.mutate)"],
   ],
 ];
 
@@ -84,5 +117,83 @@ describe("a mounted editor saves more than once", () => {
     expect(pending).toHaveLength(4);
 
     await act(async () => root.unmount());
+  });
+});
+
+describe("Save draft then Send in the same moment", () => {
+  it("leaves Save draft working once both saves have landed", async () => {
+    const campaign = {
+      id: "c1",
+      status: "draft",
+      subject: "Spring deep clean",
+      heading: "Spring",
+      body: "Twenty dollars off.",
+      buttonLabel: null,
+      buttonUrl: null,
+      audience: { kind: "active" },
+      audienceLabel: "Active clients",
+      recipientCount: null,
+      createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-01T00:00:00Z",
+      sentAt: null,
+      completedAt: null,
+      stats: null,
+    } as unknown as CampaignRow;
+    const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: qc },
+          createElement(CampaignEditor, { campaign, contactAddress: "1 Main St, Troy MI" }),
+        ),
+      );
+    });
+    const button = (re: RegExp) =>
+      [...host.querySelectorAll("button")].find((b) => re.test(b.textContent ?? ""))!;
+    const subject = host.querySelector<HTMLInputElement>("#campaign-subject")!;
+    const type = async (v: string) => {
+      await act(async () => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        set.call(subject, v);
+        subject.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    await type("Spring deep clean, $20 off");
+    expect(button(/^Send to 3$/).disabled).toBe(false);
+    // Both taps land before either button re-renders as busy.
+    await act(async () => {
+      button(/^Save draft$/).click();
+      button(/^Send to 3$/).click();
+    });
+    // One save between them: Send does not start a second while Save
+    // draft's is in flight (on campaigns.new that was a second draft).
+    expect(saves).toHaveLength(1);
+    await act(async () => {
+      for (const answer of saves) answer();
+    });
+
+    await type("Spring deep clean, $25 off");
+    const save = button(/^Save draft$/);
+    expect(save.disabled).toBe(false);
+    await act(async () => save.click());
+    expect(saves).toHaveLength(2);
+    await act(async () => saves[1]());
+
+    // Send's own save, then Save draft again: still free afterwards.
+    await type("Spring deep clean, $30 off");
+    await act(async () => button(/^Send to 3$/).click());
+    expect(saves).toHaveLength(3);
+    await act(async () => saves[2]());
+    await type("Spring deep clean, $35 off");
+    await act(async () => button(/^Save draft$/).click());
+    expect(saves).toHaveLength(4);
+
+    await act(async () => root.unmount());
+    host.remove();
   });
 });
