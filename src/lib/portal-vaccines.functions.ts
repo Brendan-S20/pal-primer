@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -38,7 +39,7 @@ async function ownedDog(db: Db, session: PortalSession, dogId: string) {
     .eq("properties.client_id", session.clientId)
     .eq("properties.organization_id", session.organizationId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   if (!data) throw new Error("Pet not found");
 }
 async function belowPortalCap(db: Db, dogId: string) {
@@ -47,7 +48,7 @@ async function belowPortalCap(db: Db, dogId: string) {
     .select("id", { count: "exact", head: true })
     .eq("dog_id", dogId)
     .eq("source", "portal");
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   if (count == null || count >= 20)
     throw new Error("This pet has reached the 20-record upload limit. Contact the office.");
 }
@@ -68,7 +69,7 @@ export const portalListVaccines = createServerFn({ method: "GET" })
       .eq("properties.client_id", session.clientId)
       .eq("properties.organization_id", session.organizationId)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     const pets = await Promise.all(
       (dogs ?? []).map(async (dog) => {
         const { data: records, error } = await db
@@ -79,7 +80,7 @@ export const portalListVaccines = createServerFn({ method: "GET" })
           .eq("dog_id", dog.id)
           .eq("organization_id", session.organizationId)
           .order("expires_on", { ascending: false });
-        if (error) throw new Error(error.message);
+        if (error) throw portalFailure(error);
         return {
           id: dog.id,
           name: dog.name,
@@ -106,7 +107,7 @@ export const portalRequestVaccineUpload = createServerFn({ method: "POST" })
     const { data: signed, error } = await db.storage
       .from(VACCINE_BUCKET)
       .createSignedUploadUrl(path, { upsert: false });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { path, signedUrl: signed.signedUrl, token: signed.token };
   });
 
@@ -158,7 +159,7 @@ export const portalConfirmVaccineUpload = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { id: record.id };
   });
 
@@ -174,12 +175,12 @@ export const portalReadVaccineRecord = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .eq("organization_id", session.organizationId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     if (!record?.storage_path) throw new Error("Vaccine document not found");
     await ownedDog(db, session, record.dog_id);
     const { data: signed, error: signError } = await db.storage
       .from(VACCINE_BUCKET)
       .createSignedUrl(record.storage_path, 300);
-    if (signError) throw new Error(signError.message);
+    if (signError) throw portalFailure(signError);
     return { signedUrl: signed.signedUrl };
   });

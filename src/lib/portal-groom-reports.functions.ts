@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PortalGroomReport } from "@/lib/groom-report";
@@ -44,7 +45,7 @@ export const portalListGroomReports = createServerFn({ method: "GET" })
       .select("timezone, service_lines")
       .eq("id", session.organizationId)
       .maybeSingle();
-    if (orgErr) throw new Error(orgErr.message);
+    if (orgErr) throw portalFailure(orgErr);
     const { serviceLinesOrDefault } = await import("@/lib/service-lines");
     if (!org || !serviceLinesOrDefault(org.service_lines).includes("mobile_grooming")) return empty;
     const { orgToday } = await import("@/lib/org-day");

@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 // Training in the customer portal, and the two package notices.
 //
 // Server-only: import inside handlers with `await import(...)`. Every reader
@@ -444,7 +445,7 @@ export async function buyPackageFromPortal(
     .select("service_lines")
     .eq("id", session.organizationId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   if (
     !serviceLinesOrDefault(org?.service_lines).includes("training") ||
     !(await trainingIsForSale())

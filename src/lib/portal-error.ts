@@ -1,0 +1,26 @@
+// What a portal customer reads when a portal server call fails (#1348).
+//
+// A Supabase/Postgres error's text is for the log, not for a customer. Every
+// portal path that used to `throw new Error(error.message)` throws this
+// sentence instead and writes the real error to the server log.
+
+export const PORTAL_FALLBACK_MESSAGE =
+  "We couldn't finish that. Try again in a minute, or reply to any of our texts or emails.";
+
+type DbErrorLike = { message?: string } | null | undefined;
+
+/** The Error to throw for a database failure. The real text goes to the log only. */
+export function portalFailure(error: DbErrorLike): Error {
+  console.error("portal database error", error?.message ?? error);
+  return new Error(PORTAL_FALLBACK_MESSAGE);
+}
+
+/** For RPCs whose refusals the product words itself: a mapped sentence is
+ *  kept; anything the mapper passes through unchanged is database text and
+ *  becomes the fallback. */
+export function portalRefusal(error: DbErrorLike, map: (raw: string) => string): Error {
+  const raw = error?.message ?? "";
+  const mapped = map(raw);
+  if (mapped !== raw) return new Error(mapped);
+  return portalFailure(error);
+}

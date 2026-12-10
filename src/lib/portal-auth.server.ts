@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 // Server-only portal authentication: OTP issue/verify + short-lived session
 // cookies. The {uuid} in the URL only identifies WHICH client's portal is
 // being requested; unlocking it requires a one-time code sent to the contact
@@ -104,7 +105,7 @@ async function resolveContact(token: string): Promise<ContactRow | null> {
     )
     .eq("portal_token", token)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   if (!data || !data.active) return null;
   const org: any = Array.isArray(data.organizations) ? data.organizations[0] : data.organizations;
   return {
@@ -408,7 +409,7 @@ export async function issuePortalOtp(
     })
     .select("id")
     .single();
-  if (otpInsertError) throw new Error(otpInsertError.message);
+  if (otpInsertError) throw portalFailure(otpInsertError);
   const otpRowId = (otpRow as { id?: string } | null)?.id ?? null;
   const rollbackOtp = async () => {
     if (!otpRowId) return;
@@ -631,7 +632,7 @@ export async function startPortalPreview(clientId: string, staffUserId: string):
     .select("portal_token, organization_id, active")
     .eq("id", clientId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   if (!data?.portal_token) throw new Error("This client has no portal link yet.");
   if (!data.active) throw new Error("An inactive client's portal is switched off.");
   await createPortalSession(data.portal_token, clientId, data.organization_id, staffUserId);
@@ -686,7 +687,7 @@ async function matchClients(
     q = q.not("primary_phone", "is", null);
   }
   const { data, error } = await q;
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   const rows = (data ?? []) as any[];
   const filtered =
     c.kind === "email"
