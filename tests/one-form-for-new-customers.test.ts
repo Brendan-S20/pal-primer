@@ -239,7 +239,8 @@ describe("consent: the booking link asks, and never requires", () => {
     // compact (inside an iframe) hides the header only
     const footer = shell.slice(shell.indexOf("<footer"));
     expect(footer).not.toMatch(/compact \?\s*null/);
-    expect((page.match(/<TenantSignupShell/g) ?? []).length).toBe(3);
+    // Loading, the form, the wrong link, and a lookup that failed (#1401).
+    expect((page.match(/<TenantSignupShell/g) ?? []).length).toBe(4);
   });
 
   it("the account holder's consent string is untouched", () => {

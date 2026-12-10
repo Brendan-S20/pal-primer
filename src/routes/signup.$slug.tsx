@@ -163,7 +163,10 @@ function SignupPage() {
   }
 
   // A failed refetch (a return to the tab after five minutes, offline) keeps
-  // the form it already has, and what was typed in it.
+  // the form it already has, and what was typed in it. A lookup that failed
+  // with nothing to show says it didn't load, not that the link is wrong
+  // (#1401): the link may be fine and the connection not.
+  if (formQ.isError && !formQ.data) return <LoadFailed compact={embedded} />;
   if (!formQ.data) return <Unavailable compact={embedded} />;
 
   const org = formQ.data;
@@ -293,7 +296,7 @@ function BusinessFacts({
 }
 
 /** A slug that names no business (HTTP 404 from the loader), or a lookup
- *  that answered nothing in the browser. Unbranded: there is no tenant to
+ *  in the browser that answered no business. Unbranded: there is no tenant to
  *  wear, and the unavailable state used to sit under a HoundStack header,
  *  the one page a prospect reaches when a tenant's link is wrong. */
 function Unavailable({ compact = false }: { compact?: boolean }) {
@@ -304,6 +307,19 @@ function Unavailable({ compact = false }: { compact?: boolean }) {
         <p className="mt-3 text-muted-foreground">
           Check the link with the business that sent it to you.
         </p>
+      </div>
+    </TenantSignupShell>
+  );
+}
+
+/** The lookup failed in the browser and there is no form to keep. Same
+ *  unbranded card as Unavailable: there is still no tenant to wear. */
+function LoadFailed({ compact = false }: { compact?: boolean }) {
+  return (
+    <TenantSignupShell orgName={null} compact={compact}>
+      <div className="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6">
+        <h1 className="text-2xl font-semibold">This page didn't load.</h1>
+        <p className="mt-3 text-muted-foreground">Check your connection and try again.</p>
       </div>
     </TenantSignupShell>
   );
