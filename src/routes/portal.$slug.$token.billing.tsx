@@ -12,7 +12,6 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { LoadError } from "@/components/LoadError";
 import {
   portalCreateSetupIntent,
   portalFinalizeCardSetup,
@@ -255,11 +254,7 @@ function PortalBilling() {
           </p>
         )}
         {invoicesQ.isError ? (
-          <LoadError
-            what="your invoices"
-            onRetry={() => invoicesQ.refetch()}
-            retrying={invoicesQ.isFetching}
-          />
+          <PortalLoadFailed onRetry={() => invoicesQ.refetch()} retrying={invoicesQ.isFetching} />
         ) : (invoicesQ.data?.invoices ?? []).length === 0 ? (
           <EmptyBox
             title="No invoices yet"

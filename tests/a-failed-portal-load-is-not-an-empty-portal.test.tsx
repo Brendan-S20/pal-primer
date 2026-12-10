@@ -157,7 +157,16 @@ describe("a failed portal load says so", () => {
   it("Billing: a failed invoice read is not 'No invoices yet'", async () => {
     const html = await render("portal.$slug.$token.billing", { invoicesQ: failed() });
     expect(html).not.toContain("No invoices yet");
-    expect(html).toContain("Couldn&#x27;t load your invoices.");
+    expect(html).toContain(FAILED_COPY);
+    expect(html).not.toContain("Couldn&#x27;t load your invoices.");
+    expect(html).toContain("Retry");
+  });
+
+  it("Billing: the retry button shows Retrying while that read is fetching", async () => {
+    const html = await render("portal.$slug.$token.billing", {
+      invoicesQ: q({ isError: true, isFetching: true, error: new Error("x") }),
+    });
+    expect(html).toContain("Retrying…");
   });
 
   it("Property: a failed dogs read is not 'No dogs on file yet'", async () => {
