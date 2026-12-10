@@ -84,7 +84,14 @@ function PublicPayPage() {
       : null;
   const returningFromRedirect = redirectStatus === "succeeded" || redirectStatus === "processing";
 
+  // The server refuses a token that isn't a UUID before it reads anything, so
+  // such a link can never be an invoice. Don't ask: asking meant three refused
+  // retries and about ten seconds on "Loading invoice…" before the page said
+  // the link isn't valid.
+  const tokenCanExist = z.string().uuid().safeParse(token).success;
+
   const invoiceQ = useQuery({
+    enabled: tokenCanExist,
     queryKey: ["public-invoice", token],
     // The refund figure comes from its own read (#674), fetched alongside so
     // the page never first says Paid and then corrects itself to Refunded.
@@ -176,7 +183,7 @@ function PublicPayPage() {
   // A lookup that failed says nothing about the link (#1209), so don't call it
   // invalid. A token that isn't a UUID is refused by the server every time, so
   // that one still reads as a bad link.
-  if (invoiceQ.isError && !data && z.string().uuid().safeParse(token).success) {
+  if (invoiceQ.isError && !data && tokenCanExist) {
     return (
       <div role="alert" className="mx-auto max-w-lg space-y-2 p-8 text-center">
         <h1 className="text-lg font-semibold">We couldn't load this invoice</h1>
