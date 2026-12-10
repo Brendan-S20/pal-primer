@@ -35,6 +35,7 @@ import { BASE_STYLES, storedBaseStyle, storeBaseStyle, type TileVariant } from "
 import { StatusChip } from "@/components/client-detail/primitives";
 import { listTimeOff } from "@/lib/users.functions";
 import { MobileDayList } from "@/components/schedule/MobileDayList";
+import { LoadError } from "@/components/LoadError";
 import { StaffRoutingDialog } from "@/components/routes/StaffRoutingDialog";
 import { LaneStrip } from "@/components/routes/LaneStrip";
 import { AutoRoutingPanel } from "@/components/routes/AutoRoutingPanel";
@@ -518,13 +519,26 @@ function RoutesPage() {
       day: "numeric",
     });
   }, [range, day, rangeStart, rangeEnd, orgTodayIso]);
-  const { data: visitsData } = useQuery({
+  const visitsQ = useQuery({
     queryKey: ["visits", rangeStart, rangeEnd],
     queryFn: () =>
       listV({
         data: { day: rangeStart, ...(rangeEnd !== rangeStart ? { throughDay: rangeEnd } : {}) },
       }),
   });
+  const visitsData = visitsQ.data;
+  /** Whether the visits on screen are a real answer (#1311).
+   *
+   *  Every visit view below — map, board, both phone lists, calendar — read
+   *  `visitsData?.visits ?? []`, so a load that failed, one still in flight,
+   *  and one paused because the device is offline all drew "No visits
+   *  today.": the crew's day looked empty when nobody knew what it held. Until
+   *  a load has succeeded for this window they draw nothing; once it has
+   *  failed (or is paused offline, which never retries on its own) they are
+   *  replaced by "Couldn't load this day." and Retry. A refetch that fails
+   *  AFTER a success keeps the last real answer on screen. */
+  const visitsLoaded = visitsData !== undefined;
+  const visitsFailed = !visitsLoaded && (visitsQ.isError || visitsQ.fetchStatus === "paused");
   const { data: staffData } = useQuery({ queryKey: ["staff"], queryFn: () => listS() });
 
   /** Is the selected day forecast to rain or snow?
@@ -1024,8 +1038,13 @@ function RoutesPage() {
     const toItems = next[toCol];
     const overIdx = toItems.findIndex((v) => v.id === overIdStr);
     const insertAt = overIdx === -1 ? toItems.length : overIdx;
-    moved.assigned_staff_id = toCol === UNASSIGNED ? null : toCol;
-    toItems.splice(insertAt, 0, moved);
+    // A copy, never `moved` itself (#1312). `next` copies the lanes, not the
+    // visits, so `moved` is the object inside the ["visits", …] query data.
+    // Changing it there meant `setLocalColumns(null)` after a failed or
+    // cancelled move rebuilt the board from the changed object, and when the
+    // refetch failed too the card stayed in the lane it never reached.
+    const placed = { ...moved, assigned_staff_id: toCol === UNASSIGNED ? null : toCol };
+    toItems.splice(insertAt, 0, placed);
     next[toCol] = toItems;
     setLocalColumns(next);
 
@@ -1519,7 +1538,15 @@ function RoutesPage() {
         </div>
       )}
 
-      {range !== "today" && (
+      {visitsFailed && (
+        <LoadError
+          what="this day"
+          onRetry={() => void visitsQ.refetch()}
+          retrying={visitsQ.isFetching}
+        />
+      )}
+
+      {range !== "today" && visitsLoaded && (
         <LaneStrip
           from={rangeStart}
           to={rangeEnd}
@@ -1537,7 +1564,7 @@ function RoutesPage() {
         />
       )}
 
-      {range !== "today" && (
+      {range !== "today" && visitsLoaded && (
         <div
           className={
             viewMode === "map"
@@ -1601,7 +1628,7 @@ function RoutesPage() {
           Stacked, the board began below the fold on every laptop, so a pin and
           the lane it belongs to were never visible together — which is most of
           what hovering one to light the other is for. */}
-      {range === "today" && (
+      {range === "today" && visitsLoaded && (
         <div
           className={
             sideBySide && viewMode === "map"
@@ -1926,7 +1953,7 @@ function RoutesPage() {
           genuinely different inputs is clearer than one that is neither.
           Rendered at EVERY range: week/month once left phones with no visit
           list at all. */}
-      {range !== "today" && (
+      {range !== "today" && visitsLoaded && (
         <div className="md:hidden">
           <MobileDayList
             visits={visits.filter((v: any) => v.scheduled_on === day)}
