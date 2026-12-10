@@ -15,6 +15,7 @@ import { Loader2, ArrowLeft, ShieldCheck } from "lucide-react";
 import { portalCreateInvoicePaymentIntent } from "@/lib/portal.functions";
 import { stripeAppearance } from "@/lib/stripe-appearance";
 import { money } from "@/lib/portal-ui";
+import { readableError } from "@/lib/readable-error";
 import { TipPicker, TipTotals, useTipSync } from "@/components/TipPicker";
 import { customerTitle } from "@/lib/page-title";
 
@@ -144,7 +145,7 @@ function PayInvoice() {
 
       {intentQ.isError && (
         <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-          {(intentQ.error as Error).message ?? "Could not start payment."}
+          {readableError(intentQ.error, "Could not start payment.")}
         </div>
       )}
 

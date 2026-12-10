@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PortalVaccines } from "@/components/portal/PortalVaccines";
 import { GroomReportsSection } from "@/components/portal/GroomReports";
-import { usePortalCtx, EmptyBox, fmtDayShort, money } from "@/lib/portal-ui";
+import { usePortalCtx, EmptyBox, fmtDayShort, money, portalError } from "@/lib/portal-ui";
 import { portalGetGrooming, portalRequestGroom } from "@/lib/portal-groom.functions";
 import {
   GROOM_REQUEST_MAX_DAYS_AHEAD,
@@ -162,7 +162,7 @@ function RequestGroomCard({ page }: { page: Grooming }) {
       setPicked([]);
       qc.invalidateQueries({ queryKey: ["portal", token] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   if (page.pets.length === 0) {

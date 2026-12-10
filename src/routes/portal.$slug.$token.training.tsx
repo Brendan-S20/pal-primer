@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { usePortalCtx, EmptyBox, fmtDayShort, money } from "@/lib/portal-ui";
+import { usePortalCtx, EmptyBox, fmtDayShort, money, portalError } from "@/lib/portal-ui";
 import {
   portalBuyTrainingPackage,
   portalGetTraining,
@@ -357,7 +357,7 @@ function LessonRequestForm({
       void qc.invalidateQueries({ queryKey: ["portal", token] });
       onDone();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
   if (!data.properties.length)
     return <p className="text-muted-foreground">Add an address on the Property tab first.</p>;
@@ -463,7 +463,7 @@ function BuySection({ data }: { data: Training }) {
         params: { slug, token, invoiceId: r.invoiceId },
       });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const needsDog = data.dogs.length > 1;
   return (

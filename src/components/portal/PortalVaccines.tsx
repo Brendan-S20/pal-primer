@@ -10,6 +10,7 @@ import {
   portalReadVaccineRecord,
   portalRequestVaccineUpload,
 } from "@/lib/portal-vaccines.functions";
+import { portalError } from "@/lib/portal-ui";
 import { VACCINE_LABELS, VACCINE_STATUS_LABELS, type Vaccine } from "@/lib/vaccines";
 import { vaccineFields, vaccineFileSize, vaccineMime } from "@/lib/vaccines.schema";
 
@@ -50,14 +51,14 @@ export function PortalVaccines({ token }: { token: string }) {
       qc.invalidateQueries({ queryKey: ["portal-vaccines", token] });
       toast.success("Vaccine record uploaded");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const open = useMutation({
     mutationFn: (id: string) => read({ data: { token, id } }),
     onSuccess: (r) => {
       window.location.assign(r.signedUrl);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
   if (q.data && !q.data.enabled) return null;
   return (
@@ -66,7 +67,7 @@ export function PortalVaccines({ token }: { token: string }) {
       {q.isLoading && <p className="text-sm">Loading vaccine records…</p>}
       {q.error && (
         <p role="alert" className="text-sm text-destructive">
-          {q.error.message}
+          {portalError(q.error)}
         </p>
       )}
       {q.data?.pets.length === 0 && (

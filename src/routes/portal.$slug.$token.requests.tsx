@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarPlus, MessageCircleWarning } from "lucide-react";
 import { OneOffBookingCard } from "@/components/portal/OneOffBookingCard";
 import {
-  usePortalCtx, RequestsList, ReportGeneralConcern, PortalChangeRequestsList,
+  usePortalCtx, RequestsList, ReportGeneralConcern, PortalChangeRequestsList, PortalLoadFailed,
 } from "@/lib/portal-ui";
 
 export const Route = createFileRoute("/portal/$slug/$token/requests")({
@@ -23,7 +23,11 @@ function PortalRequests() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <MessageCircleWarning className="h-4 w-4 shrink-0" /> Your requests
         </h2>
-        <RequestsList rows={requestsQ.data ?? []} />
+        {requestsQ.isError ? (
+          <PortalLoadFailed onRetry={() => requestsQ.refetch()} retrying={requestsQ.isFetching} />
+        ) : (
+          <RequestsList rows={requestsQ.data ?? []} />
+        )}
       </section>
 
       {/* Reschedules and skips, with the business's answer (#730). */}
@@ -41,7 +45,7 @@ function PortalRequests() {
       <section>
         <h2 className="mb-2 text-lg font-semibold">Report a concern</h2>
         <ReportGeneralConcern onSubmit={(cat, msg) =>
-          concernMut.mutate({ visitId: null, category: cat as any, message: msg })
+          concernMut.mutateAsync({ visitId: null, category: cat as any, message: msg })
         } pending={concernMut.isPending} petWaste={petWaste} />
       </section>
     </div>
