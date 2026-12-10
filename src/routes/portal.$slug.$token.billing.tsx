@@ -254,7 +254,7 @@ function PortalBilling() {
             )}
           </p>
         )}
-        {invoicesQ.isError ? (
+        {invoicesQ.isError && !invoicesQ.data ? (
           <PortalLoadFailed onRetry={() => invoicesQ.refetch()} retrying={invoicesQ.isFetching} />
         ) : invoicesQ.isPending ? (
           <PortalListLoading />
@@ -366,7 +366,7 @@ function PortalBilling() {
         )}
       </div>
 
-      {subsQ.isError && (
+      {subsQ.isError && !subsQ.data && (
         <PortalLoadFailed onRetry={() => subsQ.refetch()} retrying={subsQ.isFetching} />
       )}
       {(subsQ.data ?? []).length > 0 && (
@@ -410,7 +410,7 @@ function CardSetup({ token, onDone }: { token: string; onDone: () => void }) {
 
   if (q.isLoading)
     return <p className="text-xs text-muted-foreground">Loading secure card form…</p>;
-  if (q.error) return <p className="text-xs text-destructive">{portalError(q.error)}</p>;
+  if (q.error && !q.data) return <p className="text-xs text-destructive">{portalError(q.error)}</p>;
   if (!q.data || !stripePromise) return null;
 
   return (

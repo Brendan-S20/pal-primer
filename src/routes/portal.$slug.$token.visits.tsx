@@ -64,7 +64,7 @@ function PortalVisits() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <CalendarDays className="h-4 w-4 shrink-0" /> Upcoming visits
         </h2>
-        {visitsQ.isError ? (
+        {visitsQ.isError && !visitsQ.data ? (
           <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
         ) : visitsQ.isPending ? (
           <PortalListLoading />
@@ -99,7 +99,7 @@ function PortalVisits() {
         )}
       </section>
 
-      {subsQ.isError && (
+      {subsQ.isError && !subsQ.data && (
         <PortalLoadFailed onRetry={() => subsQ.refetch()} retrying={subsQ.isFetching} />
       )}
       {(subsQ.data ?? []).length > 0 && (
@@ -147,7 +147,7 @@ function PortalVisits() {
       />
 
       {/* Past visits belong with visits, not under Requests (G4). */}
-      {historyQ.isError ? (
+      {historyQ.isError && !historyQ.data ? (
         <PortalLoadFailed onRetry={() => historyQ.refetch()} retrying={historyQ.isFetching} />
       ) : (
         <ServiceHistorySection

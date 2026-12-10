@@ -65,7 +65,7 @@ export function PortalVaccines({ token }: { token: string }) {
     <section className="space-y-4 rounded-lg border bg-card p-4">
       <h2 className="text-lg font-semibold">Vaccines</h2>
       {q.isLoading && <p className="text-sm">Loading vaccine records…</p>}
-      {q.error && (
+      {q.error && !q.data && (
         <p role="alert" className="text-sm text-destructive">
           {portalError(q.error)}
         </p>

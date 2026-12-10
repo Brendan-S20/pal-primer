@@ -67,7 +67,7 @@ function PortalAccount() {
           <Gift className="h-4 w-4 shrink-0" />{" "}
           {isCommercial ? "Refer another property" : "Refer a neighbor"}
         </h2>
-        {referralQ.isError ? (
+        {referralQ.isError && !referralQ.data ? (
           <PortalLoadFailed onRetry={() => referralQ.refetch()} retrying={referralQ.isFetching} />
         ) : referralQ.data?.referral_code ? (
           <ReferralCard
@@ -150,7 +150,7 @@ function SelfServeSection({ token }: { token: string }) {
   });
 
   // A failed read is not "the business doesn't offer these" (#1347).
-  if (optsQ.isError) {
+  if (optsQ.isError && !optsQ.data) {
     return <PortalLoadFailed onRetry={() => optsQ.refetch()} retrying={optsQ.isFetching} />;
   }
   if (!opts || (!opts.allowVacationHold && !opts.allowFrequencyChange)) return null;

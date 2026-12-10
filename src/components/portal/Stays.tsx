@@ -115,7 +115,7 @@ export function PortalStayRequest() {
     onError: (e) => toast.error(portalError(e)),
   });
   if (!opts?.offered)
-    return q.isError ? (
+    return q.isError && !q.data ? (
       <p role="alert" className="text-sm text-destructive">
         Stay requests could not be loaded. Refresh to try again.
       </p>
@@ -347,7 +347,7 @@ const VISIT_STATUS: Record<string, string> = {
 export function PortalStayTimeline() {
   const q = usePortalStays();
   const { token, slug } = usePortalCtx();
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <p role="alert" className="text-sm text-destructive">
         Stay timelines could not be loaded. Refresh to try again.

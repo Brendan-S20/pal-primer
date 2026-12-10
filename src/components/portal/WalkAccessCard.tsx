@@ -43,7 +43,7 @@ export function WalkAccessCard() {
     enabled: verified,
     staleTime: 30_000,
   });
-  if (q.isError) {
+  if (q.isError && !q.data) {
     // Not "no walk plan" (#1347): the read failed, so say that, with Retry.
     return (
       <section>

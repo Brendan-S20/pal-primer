@@ -2502,7 +2502,7 @@ export function PortalChangeRequestsList({ token }: { token: string }) {
     queryKey: ["portal", token, "change-requests"],
     queryFn: () => listFn({ data: { token } }),
   });
-  if (q.isError) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
+  if (q.isError && !q.data) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
   const rows = q.data ?? [];
   if (rows.length === 0) return null;
   return (

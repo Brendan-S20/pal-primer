@@ -84,7 +84,7 @@ function PortalHome() {
               </Link>
             </div>
           </div>
-        ) : visitsQ.isError ? (
+        ) : visitsQ.isError && !visitsQ.data ? (
           <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
         ) : visitsQ.isPending ? (
           <PortalListLoading />
@@ -128,7 +128,7 @@ function PortalHome() {
             </div>
           </div>
         </section>
-      ) : invoicesQ.isError ? (
+      ) : invoicesQ.isError && !invoicesQ.data ? (
         <PortalLoadFailed onRetry={() => invoicesQ.refetch()} retrying={invoicesQ.isFetching} />
       ) : null}
 
@@ -163,7 +163,7 @@ function PortalHome() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <Camera className="h-4 w-4 shrink-0" /> Recent service
         </h2>
-        {historyQ.isError ? (
+        {historyQ.isError && !historyQ.data ? (
           <PortalLoadFailed onRetry={() => historyQ.refetch()} retrying={historyQ.isFetching} />
         ) : recent.length === 0 ? (
           <EmptyBox

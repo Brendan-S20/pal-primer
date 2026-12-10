@@ -20,7 +20,7 @@ export function TrainingCard() {
     staleTime: 30_000,
     enabled: verified,
   });
-  if (q.isError) {
+  if (q.isError && !q.data) {
     // A failed read is not "training isn't offered" (#1347).
     return (
       <section>

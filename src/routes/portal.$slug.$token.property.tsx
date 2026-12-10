@@ -47,7 +47,7 @@ function PortalProperty() {
       )}
 
       {/* A failed read is not "one address" (#1347): say so, with Retry. */}
-      {propsQ.isError && (
+      {propsQ.isError && !propsQ.data && (
         <section>
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
             <MapPin className="h-4 w-4 shrink-0" /> Your properties
@@ -82,7 +82,7 @@ function PortalProperty() {
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
             <Building2 className="h-4 w-4 shrink-0" /> Property & stations
           </h2>
-          {stationsQ.isError ? (
+          {stationsQ.isError && !stationsQ.data ? (
             <PortalLoadFailed onRetry={() => stationsQ.refetch()} retrying={stationsQ.isFetching} />
           ) : (
             <StationsPanel rows={stationsQ.data ?? []} />
@@ -93,7 +93,7 @@ function PortalProperty() {
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
             <Dog className="h-4 w-4 shrink-0" /> Your dogs on file
           </h2>
-          {dogsQ.isError ? (
+          {dogsQ.isError && !dogsQ.data ? (
             <PortalLoadFailed onRetry={() => dogsQ.refetch()} retrying={dogsQ.isFetching} />
           ) : dogsQ.isPending ? (
             <PortalListLoading />
@@ -150,7 +150,7 @@ function PortalProperty() {
         )}
 
         {/* A failed catalog read is not "No add-ons available yet" (#1347). */}
-        {catalogQ.isError ? (
+        {catalogQ.isError && !catalogQ.data ? (
           <PortalLoadFailed onRetry={() => catalogQ.refetch()} retrying={catalogQ.isFetching} />
         ) : (catalogQ.data ?? []).length > 0 ? (
           <ul className="grid gap-2">

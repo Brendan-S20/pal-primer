@@ -26,7 +26,7 @@ export function usePortalWalks() {
   return {
     reports: q.data?.reports ?? [],
     upcomingWindows: q.data?.upcomingWindows ?? {},
-    failed: q.isError,
+    failed: q.isError && !q.data,
     retry: () => void q.refetch(),
     retrying: q.isFetching,
   };

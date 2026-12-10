@@ -23,7 +23,7 @@ function PortalRequests() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <MessageCircleWarning className="h-4 w-4 shrink-0" /> Your requests
         </h2>
-        {requestsQ.isError ? (
+        {requestsQ.isError && !requestsQ.data ? (
           <PortalLoadFailed onRetry={() => requestsQ.refetch()} retrying={requestsQ.isFetching} />
         ) : requestsQ.isPending ? (
           <PortalListLoading />
