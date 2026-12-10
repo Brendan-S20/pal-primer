@@ -67,7 +67,7 @@ function PublicTrackingPage() {
   useDocumentTitle(
     q.isLoading
       ? null
-      : q.isError
+      : q.isError && !q.data
         ? trackingTabTitle("error")
         : !q.data || !q.data.found
           ? trackingTabTitle("invalid")
@@ -81,7 +81,8 @@ function PublicTrackingPage() {
       </div>
     );
   }
-  if (q.isError) {
+  // One failed poll keeps the map it has; its "updated" line shows its age.
+  if (q.isError && !q.data) {
     return (
       <div className="mx-auto max-w-lg space-y-3 p-6 text-center">
         <h1 className="text-lg font-semibold">This page could not be loaded</h1>

@@ -162,7 +162,9 @@ function SignupPage() {
     );
   }
 
-  if (formQ.error || !formQ.data) return <Unavailable compact={embedded} />;
+  // A failed refetch (a return to the tab after five minutes, offline) keeps
+  // the form it already has, and what was typed in it.
+  if (!formQ.data) return <Unavailable compact={embedded} />;
 
   const org = formQ.data;
   const fromDirectory = directoryBookingSearch(search as Record<string, unknown>);

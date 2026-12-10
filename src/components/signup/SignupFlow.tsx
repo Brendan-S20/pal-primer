@@ -52,6 +52,7 @@ import { ClientSmsConsentWordingText } from "@/components/ClientSmsConsentWordin
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 // The /pure entry adds js.stripe.com only when loadStripe() runs, on a
 // payment screen. The bare entry adds it the moment this module is imported,
 // which put Stripe on every page, /auth included (R2-52).
@@ -167,6 +168,9 @@ const EMAIL_RE = /.+@.+\..+/;
 
 /** How long the form lookup is fresh. The public route seeds it from its
  *  loader (#524), and a fresh entry is not fetched again on hydration. */
+/** This form's own line for a failed send (the quote request below). */
+const SEND_FAILED = "Something went wrong. Please try again.";
+
 export const SIGNUP_FORM_STALE_MS = 5 * 60_000;
 
 /** The width the page variant lays out in two columns at (Tailwind's `lg`).
@@ -439,7 +443,7 @@ export function SignupFlow({
           ...extrasField,
         },
       }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, SEND_FAILED)),
   });
 
   // Payment happens right here (no redirect to Stripe): this mints the
@@ -493,7 +497,7 @@ export function SignupFlow({
         },
       }),
     onSuccess: (r) => setIntent(r),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, SEND_FAILED)),
   });
 
   // "Get a quote by email": the hosted lead form's own endpoint, unchanged,
@@ -513,7 +517,8 @@ export function SignupFlow({
         body: JSON.stringify({
           ...lead,
           message: quoteRequestMessage(lead.message, {
-            pack: pack && packDetail ? { ...packDetail, sessions_count: pack.sessions_count } : null,
+            pack:
+              pack && packDetail ? { ...packDetail, sessions_count: pack.sessions_count } : null,
             lastNight: stay && form.last_night ? form.last_night : null,
           }),
           frequency: stay || !repeats ? "" : frequency,
@@ -526,7 +531,7 @@ export function SignupFlow({
       });
       if (!res.ok) {
         const b = await res.json().catch(() => ({}));
-        throw new Error((b as any).error || "Something went wrong. Please try again.");
+        throw new Error((b as any).error || SEND_FAILED);
       }
       return (await res.json().catch(() => ({}))) as { serviceArea?: string };
     },
@@ -693,7 +698,8 @@ export function SignupFlow({
   if (formQ.isLoading) {
     return <p className="py-6 text-sm text-muted-foreground">Loading…</p>;
   }
-  if (formQ.error || !formQ.data) {
+  // A failed refetch keeps the form it already has, and what was typed in it.
+  if (!formQ.data) {
     return <p className="py-6 text-sm text-destructive">This page isn't available.</p>;
   }
 
@@ -1348,7 +1354,7 @@ export function SignupFlow({
                   : groomTimesQ.isFetching
                     ? GROOM_COPY.timeLoading
                     : (groomTimesQ.data?.problem ??
-                      (groomTimesQ.error ? (groomTimesQ.error as Error).message : null) ??
+                      (groomTimesQ.error ? readableError(groomTimesQ.error, SEND_FAILED) : null) ??
                       GROOM_COPY.timeHint)}
             </p>
           </div>
@@ -1410,7 +1416,7 @@ export function SignupFlow({
         <p className="text-xs text-muted-foreground">{detailsProblem}</p>
       )}
       {leadMut.error ? (
-        <p className="text-sm text-destructive">{(leadMut.error as Error).message}</p>
+        <p className="text-sm text-destructive">{readableError(leadMut.error, SEND_FAILED)}</p>
       ) : null}
       <p className="text-center text-2xs text-muted-foreground">{QUOTE_REQUEST_DISCLOSURE}</p>
     </div>
