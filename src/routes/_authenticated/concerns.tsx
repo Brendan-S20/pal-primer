@@ -754,6 +754,7 @@ function ConcernsPage() {
                     {c.resolution_note ? `: ${c.resolution_note}` : ""}
                     <button
                       className="ml-2 text-primary underline underline-offset-2 max-md:inline-block max-md:py-2"
+                      disabled={mut.isPending}
                       onClick={() => mut.mutate({ ticketId: c.id, status: "in_progress" })}
                     >
                       Reopen

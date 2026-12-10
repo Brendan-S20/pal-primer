@@ -401,7 +401,12 @@ function WasteLogPage() {
                       {t("wasteLog.receipt")}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" onClick={() => delMut.mutate(m.id)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={delMut.isPending}
+                    onClick={() => delMut.mutate(m.id)}
+                  >
                     {t("common.delete")}
                   </Button>
                 </div>

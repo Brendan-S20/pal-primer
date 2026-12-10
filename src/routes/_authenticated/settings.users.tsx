@@ -387,6 +387,7 @@ function UsersPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                disabled={toggleActive.isPending}
                                 onClick={async () => {
                                   const name = u.display_name ?? u.email ?? null;
                                   const copy = staffActiveCopy(name, !u.active);
