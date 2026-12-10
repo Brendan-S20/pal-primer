@@ -485,7 +485,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
         </div>
         {saveM.error && (
           <p role="alert" className="text-sm text-destructive">
-            {(saveM.error as Error).message}
+            {readableError(saveM.error, i18n.t("common.notSaved"))}
           </p>
         )}
       </div>
