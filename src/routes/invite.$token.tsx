@@ -154,7 +154,9 @@ function InvitePage() {
           <h1 className="font-semibold leading-none tracking-tight">{inviteTitle(q.data?.kind)}</h1>
         </CardHeader>
         <CardContent className="space-y-4">
-          {q.isLoading || checkingSession ? (
+          {/* A token that can't exist is "Invite not found" at once: it never
+              waits on the session check, which took about 3 s on live (#1287). */}
+          {q.isLoading || (checkingSession && inviteTokenCanExist(token)) ? (
             <div className="text-sm text-muted-foreground">Checking invite…</div>
           ) : q.isError && !q.data && token.length >= MIN_TOKEN_LENGTH ? (
             // The lookup request itself failed (offline, server down). That
