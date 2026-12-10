@@ -88,7 +88,7 @@ export function BusinessAdvisor() {
             Reading the last {windowDays} days…
           </CardContent>
         </Card>
-      ) : metricsQ.isError ? (
+      ) : metricsQ.isError && !metricsQ.data ? (
         <LoadError
           what="your numbers for these days"
           onRetry={() => void metricsQ.refetch()}

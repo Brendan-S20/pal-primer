@@ -318,7 +318,7 @@ export function WeatherPopover() {
         <div className="max-h-[min(60vh,420px)] space-y-2 overflow-y-auto p-3">
           {query.isLoading && open ? (
             <LoadingSkeleton />
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <div className="space-y-2 py-2 text-center">
               <p className="text-sm text-muted-foreground">
                 Couldn't load the forecast.

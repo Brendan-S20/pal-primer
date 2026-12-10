@@ -358,7 +358,7 @@ export function useFirstRun(): boolean {
   // The shared query (D5/D9): one answer for the banner, checklist, /setup
   // and the nav, refreshed by every mutation that finishes a step.
   const q = useOnboardingStatus({ enabled: promptsSetup(role) && guide.phase === "open" });
-  return isFirstRun({ role, phase: guide.phase, status: q.data, failed: q.isError });
+  return isFirstRun({ role, phase: guide.phase, status: q.data, failed: q.isError && !q.data });
 }
 
 /**

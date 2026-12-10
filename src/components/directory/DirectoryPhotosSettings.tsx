@@ -113,7 +113,7 @@ export function DirectoryPhotosSettings({ disabled }: { disabled: boolean }) {
         ) : null}
       </div>
 
-      {q.isError ? (
+      {q.isError && !q.data ? (
         <p className="text-sm text-destructive">
           Couldn't load your photos. Try again in a moment.
         </p>

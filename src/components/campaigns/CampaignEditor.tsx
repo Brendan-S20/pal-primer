@@ -389,7 +389,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
 
             <AudienceCount
               loading={audienceQ.isLoading}
-              error={audienceQ.error as Error | null}
+              error={audienceQ.data ? null : (audienceQ.error as Error | null)}
               onRetry={() => void audienceQ.refetch()}
               retrying={audienceQ.isFetching}
               needsTag={!audience}

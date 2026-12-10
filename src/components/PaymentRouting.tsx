@@ -148,7 +148,7 @@ export function PaymentRouting() {
   if (q.isLoading) {
     return <p className="text-sm text-muted-foreground">Loading payment routing…</p>;
   }
-  if (q.error) {
+  if (q.error && !data) {
     return (
       <LoadError what="payment routing" onRetry={() => void q.refetch()} retrying={q.isFetching} />
     );

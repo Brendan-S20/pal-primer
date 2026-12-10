@@ -234,7 +234,7 @@ export function PlanAtSetPriceDrawer({
             <span className="text-muted-foreground">Choose a property to see the set price.</span>
           ) : price.isLoading ? (
             <span className="text-muted-foreground">Working out the set price…</span>
-          ) : price.isError ? (
+          ) : price.isError && !price.data ? (
             <LoadError
               what="the set price"
               onRetry={() => void price.refetch()}

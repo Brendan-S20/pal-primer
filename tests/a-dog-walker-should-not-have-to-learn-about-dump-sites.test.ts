@@ -319,7 +319,7 @@ describe("an answer that cannot be read is pet waste", () => {
     expect(hook).toMatch(
       /if \(q\.isLoading\) return \{ lines: \[\.\.\.DEFAULT_SERVICE_LINES\], petWaste: true, known: false \}/,
     );
-    expect(hook).toMatch(/serviceLinesOrDefault\(q\.isError \? null : q\.data\?\.serviceLines\)/);
+    expect(hook).toMatch(/serviceLinesOrDefault\(q\.data\?\.serviceLines\)/);
     expect([...DEFAULT_SERVICE_LINES]).toEqual(["pet_waste"]);
   });
 

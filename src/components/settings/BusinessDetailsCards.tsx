@@ -201,7 +201,7 @@ export function DumpSitesCard() {
       <CardContent className="space-y-3">
         {q.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : q.isError ? (
+        ) : q.isError && !q.data ? (
           <p className="text-sm text-destructive">We could not load your dump sites.</p>
         ) : sites.length === 0 ? (
           <p className="text-sm text-muted-foreground">No dump site yet.</p>

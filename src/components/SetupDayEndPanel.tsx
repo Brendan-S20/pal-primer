@@ -100,7 +100,7 @@ export function DayEndPanel({ done, onSaved }: { done: boolean; onSaved: () => v
   }
 
   if (staffQ.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (staffQ.isError) {
+  if (staffQ.isError && !staffQ.data) {
     return (
       <p className="text-sm">
         We could not load who runs routes. Each person's end of day can be set in {usersLink}.
