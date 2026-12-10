@@ -137,6 +137,9 @@ async function attachEvidence(sources: EvidenceSources) {
 export async function watchForFreeze(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Debugger.enable");
+  // Performance.getMetrics answers with an empty list until this is sent, and
+  // a frozen page will not serve it later, so it goes on while the page is idle.
+  await cdp.send("Performance.enable");
 
   return {
     async expectAnswers(

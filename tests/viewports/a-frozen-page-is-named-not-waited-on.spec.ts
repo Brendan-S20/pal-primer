@@ -106,6 +106,7 @@ test("the sweep's check fails a frozen page in its deadline, with the stuck func
   const kept = JSON.parse(evidence!.body!.toString());
   expect(kept.runner.cpus).toBeGreaterThan(0);
   expect(kept).toHaveProperty("pageMetrics");
+  expect(kept.pageMetrics.metrics.length).toBeGreaterThan(0);
   expect(kept).toHaveProperty("browserProcesses");
 });
 
