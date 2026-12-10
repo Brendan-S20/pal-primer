@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { humanizeEnum } from "@/lib/humanize";
 import { formatDateTime, formatPhone } from "@/lib/format";
@@ -53,7 +55,7 @@ function LeadsPage() {
       qc.invalidateQueries({ queryKey: ["leads"] });
       toast.success("Updated");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Converting opens the new-client wizard started from the lead, and the
@@ -91,7 +93,7 @@ function LeadsPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["leads"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

@@ -30,6 +30,8 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { downloadInvoicePdf } from "@/lib/document-pdf.functions";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { pageTitle, titleHead, useDocumentTitle } from "@/lib/page-title";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { isInvoiceOverdue } from "@/lib/overdue";
@@ -220,7 +222,7 @@ function InvoiceDetail() {
         poll: statusFn,
         onSent: () => qc.invalidateQueries({ queryKey: ["invoice", invoiceId] }),
       }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const syncFn = useServerFn(syncInvoice);
@@ -233,7 +235,7 @@ function InvoiceDetail() {
       for (const e of r.payment_errors) toast.error(e);
       qc.invalidateQueries({ queryKey: ["invoice", invoiceId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (q.isLoading) return <p className="text-muted-foreground">Loading…</p>;

@@ -8,6 +8,8 @@ import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, Send } from "lucide-react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
@@ -79,7 +81,7 @@ function QuoteDetailPage() {
       else toast.warning(m.text, { duration: 10_000 });
       refresh();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The initial cleanup and anything else that is not a per-visit price. The
@@ -92,7 +94,7 @@ function QuoteDetailPage() {
       refresh();
       if (r.invoiceId) navigate({ to: "/invoices/$invoiceId", params: { invoiceId: r.invoiceId } });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // A prospect's deposit is invoiced at conversion, a client's at acceptance.
   // This is for when neither could: the same once-only database function.
@@ -102,12 +104,12 @@ function QuoteDetailPage() {
       toast.success("Deposit invoice made");
       refresh();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const sendDepositM = useMutation({
     mutationFn: (invoiceId: string) => sendInvoiceFn({ data: { invoiceId } }),
     onSuccess: (r) => reportQueuedSend(r, { what: "Deposit invoice", poll: statusFn }),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const withdrawM = useMutation({
     mutationFn: () => withdrawFn({ data: { id: quoteId } }),
@@ -115,7 +117,7 @@ function QuoteDetailPage() {
       toast.success("Quote withdrawn. The link now shows it as expired.");
       refresh();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const deleteM = useMutation({
     mutationFn: () => deleteFn({ data: { id: quoteId } }),
@@ -124,7 +126,7 @@ function QuoteDetailPage() {
       qc.invalidateQueries({ queryKey: ["quotes"] });
       navigate({ to: "/quotes" });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const duplicateM = useMutation({
     mutationFn: () => duplicateFn({ data: { id: quoteId } }),
@@ -133,7 +135,7 @@ function QuoteDetailPage() {
       qc.invalidateQueries({ queryKey: ["quotes"] });
       navigate({ to: "/quotes/$quoteId", params: { quoteId: id } });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const back = (

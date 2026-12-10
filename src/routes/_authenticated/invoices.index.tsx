@@ -44,6 +44,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { downloadCsv } from "@/lib/csv";
 import { draftInvoiceItems, lineTotalCents, parseQuantity } from "@/lib/invoice-lines";
 import { HelpTip } from "@/components/HelpTip";
@@ -238,7 +240,7 @@ function NewInvoiceDialog() {
       setCreationKey(crypto.randomUUID());
       navigate({ to: "/invoices/$invoiceId", params: { invoiceId: r.invoiceId } });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
     onSettled: () => {
       submitting.current = false;
     },
@@ -649,7 +651,7 @@ function InvoicesPage() {
       setAdvancedOpen(false);
       qc.invalidateQueries({ queryKey: ["invoices"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const stats = useMemo(() => {
@@ -732,7 +734,7 @@ function InvoicesPage() {
       sel.clear();
       refreshMoney();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const paidM = useMutation({
@@ -757,7 +759,7 @@ function InvoicesPage() {
       sel.clear();
       refreshMoney();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Bulk send: loops the existing single-invoice sendInvoiceEmail over the
@@ -786,7 +788,7 @@ function InvoicesPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["invoices"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const exportSelectedCsv = () =>
@@ -809,7 +811,7 @@ function InvoicesPage() {
         poll: statusFn,
         onSent: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
       }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // One invoice from its row: the row's updated_at as it was when the
   // action was picked goes with it, so a payment or void somebody else saved
