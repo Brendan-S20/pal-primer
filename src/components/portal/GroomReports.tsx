@@ -24,7 +24,7 @@ export function GroomReportsSection() {
     enabled: verified,
     staleTime: 30_000,
   });
-  if (q.isError) {
+  if (q.isError && !q.data) {
     return (
       <section>
         <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">

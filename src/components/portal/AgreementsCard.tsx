@@ -25,7 +25,7 @@ export function AgreementsCard() {
     staleTime: 30_000,
     enabled: verified,
   });
-  if (q.isError) {
+  if (q.isError && !q.data) {
     return (
       <p role="alert" className="text-sm text-destructive">
         We couldn't load your agreements. Reload the page to try again.

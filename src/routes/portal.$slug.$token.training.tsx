@@ -69,7 +69,7 @@ function PortalTraining() {
 
   if (q.isLoading)
     return <p className="p-4 text-center text-sm text-muted-foreground">Loading your training…</p>;
-  if (q.error)
+  if (q.isError && !q.data)
     return (
       <EmptyBox
         icon={<GraduationCap className="h-6 w-6 shrink-0" />}

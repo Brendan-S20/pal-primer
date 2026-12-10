@@ -112,7 +112,7 @@ export function OneOffBookingCard() {
   });
 
   // Not "nothing to book" (#1347): a failed read says so, with Retry.
-  if (q.isError) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
+  if (q.isError && !q.data) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
   if (q.isLoading || !opts) return null;
   if (opts.properties.length === 0) return null;
 

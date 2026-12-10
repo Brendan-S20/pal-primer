@@ -69,7 +69,7 @@ function PortalGrooming() {
     );
   }
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading grooming…</p>;
-  if (q.error || !q.data || !q.data.visible) {
+  if (!q.data || !q.data.visible) {
     return (
       <p role="alert" className="text-sm text-destructive">
         We can't load grooming right now. Try again in a minute.
