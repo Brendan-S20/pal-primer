@@ -22,6 +22,8 @@
 // the first one that has not, and a failed consent stops here like any other
 // failed save. The verification email stays best-effort: it is not a setting.
 
+import { COULDNT_REACH, NO_ANSWER } from "@/lib/readable-error";
+
 export type SignupForm = {
   email: string;
   orgName: string;
@@ -188,18 +190,13 @@ export async function finishSignup(
   return "workspace";
 }
 
-// The browser's words for "no answer came back" (Chrome, Safari, Firefox).
-// They say nothing a person can act on, so the screen words it itself.
-const NO_ANSWER = /failed to fetch|load failed|networkerror|network request failed|fetch failed/i;
-
 /** The sentence a Get started step shows for a failure: a real message from
  *  the server is kept as it is; the browser's "Failed to fetch" is replaced
  *  by one that says what to do. */
 export function signupFailureText(err: unknown): string {
   const message = err instanceof Error ? err.message.trim() : "";
   if (!message) return "Something went wrong. Try again.";
-  if (NO_ANSWER.test(message))
-    return "We couldn't reach HoundStack. Check your connection and try again.";
+  if (NO_ANSWER.test(message)) return COULDNT_REACH;
   return message;
 }
 

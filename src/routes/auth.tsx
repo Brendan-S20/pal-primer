@@ -1,3 +1,4 @@
+import { readableError } from "@/lib/readable-error";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -539,7 +540,7 @@ function AuthPage() {
         // starts a second flow underneath the first.
       } catch (err) {
         setLoading(false);
-        setError(err instanceof Error ? err.message : `${label} sign-in failed`);
+        setError(readableError(err, `${label} sign-in failed`));
       }
       return;
     }
@@ -563,7 +564,7 @@ function AuthPage() {
         setLoading(false);
         const msg = /unsupported|not enabled|provider is not/i.test(oauthErr.message ?? "")
           ? `${label} sign-in isn't available yet. Try email or Google.`
-          : (oauthErr.message ?? `${label} sign-in failed`);
+          : readableError(oauthErr.message, `${label} sign-in failed`);
         return setError(msg);
       }
       if (!oauthData?.url) {
@@ -585,7 +586,7 @@ function AuthPage() {
       // Browser is redirecting to the provider.
     } catch (err) {
       setLoading(false);
-      setError(err instanceof Error ? err.message : `${label} sign-in failed`);
+      setError(readableError(err, `${label} sign-in failed`));
     }
   };
 

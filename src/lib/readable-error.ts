@@ -1,5 +1,13 @@
 import { isValidationIssues } from "@/lib/monitoring/policy";
 
+// The browser's words for "no answer came back" (Chrome, Safari, Firefox,
+// undici). They say nothing a person can act on, so the screen words it itself.
+export const NO_ANSWER =
+  /failed to fetch|load failed|networkerror|network request failed|fetch failed|typeerror\b.*\bfetch/i;
+
+/** The one sentence every screen shows when no answer came back. */
+export const COULDNT_REACH = "We couldn't reach HoundStack. Check your connection and try again.";
+
 /**
  * The text a toast shows for a failed server call.
  *
@@ -7,11 +15,12 @@ import { isValidationIssues } from "@/lib/monitoring/policy";
  * JSON, and a toast of `e.message` then shows a person brackets and field
  * paths (#608: every grooming skip reason did this). That message is for a
  * developer, so it becomes `fallback`, which the caller writes in the user's
- * language. Any other message is the product saying no in words, and is
- * shown as it is.
+ * language. The browser's own "Failed to fetch" becomes COULDNT_REACH. Any
+ * other message is the product saying no in words, and is shown as it is.
  */
 export function readableError(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   if (!message.trim() || isValidationIssues(message.trim())) return fallback;
+  if (NO_ANSWER.test(message)) return COULDNT_REACH;
   return message;
 }
