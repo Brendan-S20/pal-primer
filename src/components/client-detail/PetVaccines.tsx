@@ -53,6 +53,7 @@ function OfficePetVaccines({ dogId, name }: { dogId: string; name: string }) {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader><DialogTitle>Vaccines: {name}</DialogTitle><DialogDescription>Records and private documents for this pet.</DialogDescription></DialogHeader>
           {status.data && <ul className="space-y-1 text-sm">{status.data.vaccines.map((v) => <li key={v.vaccine}>{VACCINE_LABELS[v.vaccine as Vaccine]}: {VACCINE_STATUS_LABELS[v.state]}{v.expiresOn ? ` (${v.expiresOn})` : ""}{v.unverified ? ", Unverified" : ""}</li>)}</ul>}
+          {status.isError && <LoadError what="vaccine status" onRetry={() => void status.refetch()} retrying={status.isFetching} />}
           {records.isLoading && <p className="text-sm">Loading records…</p>}
           {records.error && <LoadError what="vaccine records" onRetry={() => void records.refetch()} retrying={records.isFetching} />}
           <ul className="space-y-2">

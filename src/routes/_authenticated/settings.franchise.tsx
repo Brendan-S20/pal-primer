@@ -262,7 +262,9 @@ function MyStatements() {
       rows={q.data?.statements ?? []}
       audience="location"
       isLoading={q.isLoading}
-      error={q.error ? (q.error as Error).message : null}
+      failed={q.isError}
+      onRetry={() => void q.refetch()}
+      retrying={q.isFetching}
     />
   );
 }
