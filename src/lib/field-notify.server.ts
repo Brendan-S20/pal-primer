@@ -343,23 +343,26 @@ export async function startRouteWatch(input: {
  *  whether it changed. Signed-in users cannot select gate_code
  *  (property_access_codes is their only read), so this uses the service role.
  *  The caller must already have read the property under RLS. The value is
- *  only compared, never returned to a browser. Null when it cannot be read. */
+ *  only compared, never returned to a browser. Null only when the property
+ *  has no row or no code; a failed read throws, so a code that exists is never
+ *  mistaken for none (and then overwritten without the alert). */
 export async function storedGateCode(propertyId: string, orgId: string): Promise<string | null> {
-  try {
-    const db = await admin();
-    const { data } = await db
-      .from("properties")
-      .select("id, gate_code")
-      .eq("id", propertyId)
-      .eq("organization_id", orgId)
-      .maybeSingle();
-    if (!data) return null;
-    const { openPropertyCodes } = await import("@/lib/property-codes.server");
-    const [row] = await openPropertyCodes(db, [data as { id: string; gate_code: string | null }]);
-    return row.gate_code;
-  } catch {
-    return null;
+  const db = await admin();
+  const { data, error } = await db
+    .from("properties")
+    .select("id, gate_code")
+    .eq("id", propertyId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (error) {
+    // The message can quote a row, so only the code is logged.
+    console.warn("[field-notify] stored gate code read failed", error.code);
+    throw new Error("The entry details couldn't be loaded. Please try again.");
   }
+  if (!data) return null;
+  const { openPropertyCodes } = await import("@/lib/property-codes.server");
+  const [row] = await openPropertyCodes(db, [data as { id: string; gate_code: string | null }]);
+  return row.gate_code;
 }
 
 /** The gate code, the do-not-enter rule or the hazard notes changed on a
