@@ -39,7 +39,7 @@
 //   dynamic import()            -> not flagged (the graph follows those)
 
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -134,60 +134,54 @@ describe("it did not get slow doing it", () => {
   });
 
   it("runs in a few seconds and exits green", () => {
-    // ── WHY THIS MEASURES TWICE AND KEEPS THE FASTER ───────────────────
+    // ── WHY THIS BUDGETS THE SCAN'S CPU TIME, NOT THE CLOCK ────────────
     //
     // The budget guards the regression described above: 92 seconds before the
     // cache, 2.3 after. That is a ~40x cliff, and 30s sits an order of
     // magnitude clear of the healthy figure while still catching it.
     //
-    // What a single reading cannot separate is "the algorithm regressed" from
-    // "the machine was busy". CI runs on a self-hosted Mac — a laptop that also
-    // runs the Sandboxes jobs — and on 2026-08-15 this failed at 31,038ms, on a
-    // run where the whole suite took 126s against 15.6s locally: roughly an 8x
-    // load factor on every step. Nothing had changed but two SQL comments.
+    // Wall-clock cannot tell "the algorithm regressed" from "the machine was
+    // busy". CI runs on a self-hosted Mac that also runs the Sandboxes jobs;
+    // it failed at 31,038ms on 2026-08-15 (load ~8x) and at ~40s on
+    // 2026-12-10 (load average ~600), with nothing changed. Best-of-two stopped
+    // helping once the whole machine stayed saturated: both runs were slow.
     //
-    // Taking the best of two runs fixes exactly that and nothing else. A
-    // genuine regression is slow both times, so the guard keeps its teeth —
-    // verified by forcing it, which fails with "got slow, on two consecutive
-    // runs". A transient blip now has to land on both attempts.
+    // A busy machine stretches the clock, not the CPU the scan burns. So the
+    // scan reports its own process.cpuUsage() on exit (a --import preload;
+    // the script is untouched) and the 30s budget is on that. A real
+    // regression burns ~40x the CPU however idle the machine is, so the
+    // guard keeps its teeth. The number is NOT raised. The vitest timeout
+    // below is wall-clock and only there to stop a hang, so it is generous.
     //
-    // The budget is deliberately NOT raised. A bigger number would buy
-    // tolerance by giving up the range where the real regression lives.
-    // `execFileSync` THROWS on a non-zero exit, and the thrown Error's message
-    // is the useless one-liner `Command failed: node scripts/...`. The script's
-    // own diagnosis -- which names the files it believes are unwired -- is on
-    // the error's `stdout` and `stderr`, and was being discarded.
-    //
-    // That cost two wrong guesses at a Windows failure: the probe reported
-    // `Command failed` three runs running, and the thing that would have said
-    // WHY was sitting on an object nobody read. A test that runs a subprocess
-    // owes you its output when it fails, on every platform.
-    const time = () => {
-      const started = Date.now();
-      try {
-        const out = execFileSync("node", ["scripts/check-dead-machinery.mjs"], {
-          cwd: root,
-          encoding: "utf8",
-        });
-        return { ms: Date.now() - started, out };
-      } catch (err) {
-        const e = err as { stdout?: string; stderr?: string; status?: number };
+    // The failure path owes you the script's own output: it names the files
+    // it believes are unwired, and a bare `Command failed` cost two wrong
+    // guesses at a Windows failure once.
+    const MARK = "__CPU_MS__=";
+    const preload =
+      "process.on('exit',()=>{const u=process.cpuUsage();" +
+      `process.stderr.write("\\n${MARK}"+Math.round((u.user+u.system)/1000)+"\\n")});`;
+    const run = () => {
+      const r = spawnSync(
+        "node",
+        ["--import", `data:text/javascript,${encodeURIComponent(preload)}`, "scripts/check-dead-machinery.mjs"],
+        { cwd: root, encoding: "utf8" },
+      );
+      if (r.status !== 0) {
         throw new Error(
-          `check-dead-machinery.mjs exited ${e.status ?? "?"}.\n` +
-            `--- its stdout ---\n${e.stdout ?? "(none)"}\n` +
-            `--- its stderr ---\n${e.stderr ?? "(none)"}`,
+          `check-dead-machinery.mjs exited ${r.status ?? "?"}.\n` +
+            `--- its stdout ---\n${r.stdout || "(none)"}\n` +
+            `--- its stderr ---\n${r.stderr || "(none)"}`,
         );
       }
+      const m = new RegExp(`${MARK}(\\d+)`).exec(r.stderr);
+      expect(m, "the CPU preload did not report").not.toBeNull();
+      return { cpuMs: Number(m![1]), out: r.stdout };
     };
-    const first = time();
-    const best = first.ms < 30_000 ? first : time();
-    expect(best.ms, "the dead-machinery scan got slow, on two consecutive runs").toBeLessThan(
-      30_000,
-    );
+    const best = run();
+    expect(best.cpuMs, "the dead-machinery scan burned too much CPU").toBeLessThan(30_000);
     expect(best.out).toMatch(/nothing newly built-and-unwired/);
-    // 90s, not 40: two runs of a check budgeted at 30s each need the headroom,
-    // and a timeout that fires before the assertion can reports the wrong fault.
-  }, 90_000);
+    // Wall-clock cap, a hang guard only: CPU is what is asserted above.
+  }, 600_000);
 });
 
 describe("the three files the new rule found", () => {
