@@ -28,6 +28,7 @@ import {
 import { usePickerLines } from "@/components/CommercialOnly";
 import { useOrgToday } from "@/hooks/useOrgToday";
 import { createSubscription, getPlanSetPrice } from "@/lib/subscriptions.functions";
+import { LoadError } from "@/components/LoadError";
 
 /** The schedules a set price exists for (setPriceFrequency on the server).
  *  Twice weekly has a set price too, but needs its two days chosen, which is
@@ -232,7 +233,11 @@ export function PlanAtSetPriceDrawer({
           ) : price.isLoading ? (
             <span className="text-muted-foreground">Working out the set price…</span>
           ) : price.isError ? (
-            <span className="text-destructive">{(price.error as Error).message}</span>
+            <LoadError
+              what="the set price"
+              onRetry={() => void price.refetch()}
+              retrying={price.isFetching}
+            />
           ) : cents != null ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="text-muted-foreground">Set price</span>

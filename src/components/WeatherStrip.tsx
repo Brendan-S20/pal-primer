@@ -236,7 +236,7 @@ export function WeatherStrip({ day }: { day: string }) {
 
       {analyze.isError && !analyze.isPending && (
         <p className="mt-2 text-xs text-destructive">
-          Couldn't check the weather ({(analyze.error as Error)?.message ?? "service error"}).{" "}
+          Couldn't check the weather.{" "}
           <button
             type="button"
             className="underline underline-offset-2"

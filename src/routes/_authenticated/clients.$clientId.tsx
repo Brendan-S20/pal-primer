@@ -32,6 +32,7 @@ import { FieldClientView } from "@/components/client-detail/FieldClientView";
 import { Skeleton } from "@/components/ui/skeleton";
 import { pageTitle, titleHead, useDocumentTitle } from "@/lib/page-title";
 import { fieldClientIsYardWork } from "@/lib/walk-concerns";
+import { LoadError } from "@/components/LoadError";
 
 // ── EVERY TAB BUT THE FIRST IS ITS OWN CHUNK ─────────────────────────────
 //
@@ -188,6 +189,7 @@ function ClientDetail() {
     isLoading,
     error,
     refetch: refetchClient,
+    isFetching,
   } = useQuery({
     queryKey: ["client", clientId],
     queryFn: () => getClientFn({ data: { clientId } }),
@@ -381,7 +383,13 @@ function ClientDetail() {
         <ClientDetailSkeleton />
       </>
     );
-  if (error) return <LoadError what="this client" onRetry={() => void refetchClient()} />;
+  if (error)
+    return (
+      <>
+        {backLink}
+        <LoadError what="this client" onRetry={() => void refetchClient()} retrying={isFetching} />
+      </>
+    );
 
   const client = clientData!.client as any;
   const properties = propsData?.properties ?? [];

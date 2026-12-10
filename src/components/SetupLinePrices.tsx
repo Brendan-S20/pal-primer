@@ -30,6 +30,7 @@ import {
   setServicePackageActive,
 } from "@/lib/training-packages.functions";
 import { listTrainingSkills, saveTrainingSkill } from "@/lib/training-progress.functions";
+import { LoadError } from "@/components/LoadError";
 
 // ── /setup, step 2: what a stay, a groom and a lesson cost (#959) ─────────
 //
@@ -197,9 +198,11 @@ export function GroomSetupForm({
     return <p className="text-sm">You have no grooms to price yet. Add one in {settingsLink}.</p>;
   if (vaccinesQ.error)
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {(vaccinesQ.error as Error).message}
-      </p>
+      <LoadError
+        what="your grooming setup"
+        onRetry={() => void vaccinesQ.refetch()}
+        retrying={vaccinesQ.isFetching}
+      />
     );
   const v = vaccinesQ.data!;
   return (
