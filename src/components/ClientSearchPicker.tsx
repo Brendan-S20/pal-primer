@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { searchClients } from "@/lib/clients.functions";
 import { clientPickerLabels } from "@/lib/client-picker-labels";
+import { LoadError } from "@/components/LoadError";
 
 export type PickedClient = {
   id: string;
@@ -109,8 +110,12 @@ export function ClientSearchPicker({
         {results.isLoading ? (
           <li className="px-3 py-2 text-sm text-muted-foreground">Loading clients…</li>
         ) : results.isError ? (
-          <li className="px-3 py-2 text-sm text-destructive">
-            Could not load clients. {(results.error as Error).message}
+          <li className="p-2">
+            <LoadError
+              what="clients"
+              onRetry={() => void results.refetch()}
+              retrying={results.isFetching}
+            />
           </li>
         ) : hits.length === 0 ? (
           <li className="px-3 py-2 text-sm text-muted-foreground">

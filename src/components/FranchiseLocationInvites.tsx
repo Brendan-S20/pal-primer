@@ -11,6 +11,7 @@ import {
   type FranchiseLocationInvite,
 } from "@/lib/franchise-invites.functions";
 import { ROLE_LABEL } from "@/lib/provision-location";
+import { LoadError } from "@/components/LoadError";
 
 // #1105 — the pending invitations at this franchise's locations.
 //
@@ -88,9 +89,7 @@ export function FranchiseLocationInvites() {
         {q.isLoading ? (
           <p className="text-muted-foreground">Loading invitations…</p>
         ) : q.isError ? (
-          <p className="text-destructive" role="alert">
-            {(q.error as Error).message || "Couldn't load invitations."}
-          </p>
+          <LoadError what="invitations" onRetry={() => void q.refetch()} retrying={q.isFetching} />
         ) : invites.length === 0 ? (
           <p className="text-muted-foreground">No invitations waiting.</p>
         ) : (

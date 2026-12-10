@@ -19,6 +19,7 @@ import { titleHead } from "@/lib/page-title";
 import { useMyRole } from "@/hooks/useMyRole";
 import { useDismissed } from "@/lib/dismissible";
 import { DismissButton } from "@/components/DismissButton";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/pricing-drift")({
   head: () => titleHead("Rate card drift"),
@@ -104,7 +105,7 @@ function ratioText(r: number | null): string {
 
 function PricingDriftPage() {
   const [filter, setFilter] = useState<Filter>("all");
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["pricing-drift"],
     queryFn: () => getPricingDrift(),
   });
@@ -142,9 +143,7 @@ function PricingDriftPage() {
       {isLoading ? <Card className="p-6 text-sm text-muted-foreground">Working it out.</Card> : null}
 
       {error ? (
-        <Card className="border-destructive/40 p-6 text-sm">
-          The report could not be built: {(error as Error).message}
-        </Card>
+        <LoadError what="this report" onRetry={() => void refetch()} retrying={isFetching} />
       ) : null}
 
       {s ? (

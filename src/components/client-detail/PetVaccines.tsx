@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addVaccination, deleteVaccination, getDogVaccineStatus, listDogVaccinations, rejectVaccination, verifyVaccination } from "@/lib/vaccines.functions";
 import { VACCINE_LABELS, VACCINE_STATUS_LABELS, type Vaccine } from "@/lib/vaccines";
+import { LoadError } from "@/components/LoadError";
 
 export function PetVaccines({ dogId, name }: { dogId: string; name: string }) {
   const { lines } = useServiceLines();
@@ -53,7 +54,7 @@ function OfficePetVaccines({ dogId, name }: { dogId: string; name: string }) {
           <DialogHeader><DialogTitle>Vaccines: {name}</DialogTitle><DialogDescription>Records and private documents for this pet.</DialogDescription></DialogHeader>
           {status.data && <ul className="space-y-1 text-sm">{status.data.vaccines.map((v) => <li key={v.vaccine}>{VACCINE_LABELS[v.vaccine as Vaccine]}: {VACCINE_STATUS_LABELS[v.state]}{v.expiresOn ? ` (${v.expiresOn})` : ""}{v.unverified ? ", Unverified" : ""}</li>)}</ul>}
           {records.isLoading && <p className="text-sm">Loading records…</p>}
-          {records.error && <p role="alert" className="text-sm text-destructive">{records.error.message}</p>}
+          {records.error && <LoadError what="vaccine records" onRetry={() => void records.refetch()} retrying={records.isFetching} />}
           <ul className="space-y-2">
             {(records.data ?? []).map((r) => <li key={r.id} className="space-y-2 rounded-md border p-3 text-sm">
               <p className="break-words font-medium">{VACCINE_LABELS[r.vaccine as Vaccine]}{r.vaccine_note ? `: ${r.vaccine_note}` : ""}</p>

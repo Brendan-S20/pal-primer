@@ -9,6 +9,7 @@ import {
   getAdvisorInsights,
   type AdvisorInsightsResult,
 } from "@/lib/advisor.functions";
+import { LoadError } from "@/components/LoadError";
 
 // Business Advisor (BUILD-8). The analysis engine already existed but was
 // only reachable as a weekly email: advice on our schedule, over our window,
@@ -88,11 +89,11 @@ export function BusinessAdvisor() {
           </CardContent>
         </Card>
       ) : metricsQ.isError ? (
-        <Card>
-          <CardContent className="p-(--card-pad) text-sm text-destructive">
-            {(metricsQ.error as Error).message}
-          </CardContent>
-        </Card>
+        <LoadError
+          what="your numbers for these days"
+          onRetry={() => void metricsQ.refetch()}
+          retrying={metricsQ.isFetching}
+        />
       ) : !metricsQ.data ? (
         <Card>
           <CardContent className="p-(--card-pad) text-sm text-muted-foreground">

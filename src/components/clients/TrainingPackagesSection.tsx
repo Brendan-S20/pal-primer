@@ -33,6 +33,7 @@ import {
   cancelClientPackage,
   extendClientPackage,
 } from "@/lib/training-packages.functions";
+import { LoadError } from "@/components/LoadError";
 
 const selectClass = "min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -171,9 +172,14 @@ function Packages({ clientId }: { clientId: string }) {
       </div>
       {q.isLoading && <p>Loading packages…</p>}
       {(q.error || options.error) && (
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error || options.error)?.message}
-        </p>
+        <LoadError
+          what="training packages"
+          onRetry={() => {
+            if (q.error) void q.refetch();
+            if (options.error) void options.refetch();
+          }}
+          retrying={q.isFetching || options.isFetching}
+        />
       )}
       {q.data?.packages.length === 0 && (
         <p className="text-sm text-muted-foreground">No training packages sold yet.</p>

@@ -26,6 +26,7 @@ import {
 } from "@/lib/calendar-feed.functions";
 import { googleSubscribeUrl, webcalUrl, type FeedScope } from "@/lib/calendar-feed";
 import { formatDateTime } from "@/lib/format";
+import { LoadError } from "@/components/LoadError";
 
 const SCOPE_TITLE: Record<FeedScope, string> = {
   mine: "My visits",
@@ -215,7 +216,11 @@ export function CalendarFeedCard({ showOrgSetting = false }: { showOrgSetting?: 
         {q.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : q.error ? (
-          <p className="text-sm text-destructive">{(q.error as Error).message}</p>
+          <LoadError
+            what="your calendar feed"
+            onRetry={() => void q.refetch()}
+            retrying={q.isFetching}
+          />
         ) : !d ? null : (
           <>
             {scopes.length === 0 ? (

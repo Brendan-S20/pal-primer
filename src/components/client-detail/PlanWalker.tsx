@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { walkerOptions } from "@/lib/walk-groups";
 import { getPlanWalker, setPlanWalker } from "@/lib/plan-walker.functions";
+import { LoadError } from "@/components/LoadError";
 
 export function PlanWalker({ subscriptionId }: { subscriptionId: string }) {
   const qc = useQueryClient();
@@ -57,9 +58,11 @@ export function PlanWalker({ subscriptionId }: { subscriptionId: string }) {
         schedule keep whoever has them.
       </p>
       {q.error && (
-        <p role="alert" className="text-xs text-destructive">
-          {(q.error as Error).message}
-        </p>
+        <LoadError
+          what="this plan's walker"
+          onRetry={() => void q.refetch()}
+          retrying={q.isFetching}
+        />
       )}
     </div>
   );

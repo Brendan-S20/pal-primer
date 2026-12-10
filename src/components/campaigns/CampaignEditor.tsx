@@ -39,6 +39,7 @@ import {
   type CampaignContent,
 } from "@/lib/campaigns";
 import { cn } from "@/lib/utils";
+import { LoadError } from "@/components/LoadError";
 
 type Props = {
   campaign: CampaignRow | null;
@@ -387,6 +388,8 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
             <AudienceCount
               loading={audienceQ.isLoading}
               error={audienceQ.error as Error | null}
+              onRetry={() => void audienceQ.refetch()}
+              retrying={audienceQ.isFetching}
               needsTag={!audience}
               data={counted}
             />
@@ -525,11 +528,15 @@ function Field({
 function AudienceCount({
   loading,
   error,
+  onRetry,
+  retrying,
   needsTag,
   data,
 }: {
   loading: boolean;
   error: Error | null;
+  onRetry: () => void;
+  retrying: boolean;
   needsTag: boolean;
   data:
     | {
@@ -543,12 +550,7 @@ function AudienceCount({
   if (needsTag)
     return <p className="text-sm text-muted-foreground">Choose a tag to see who that reaches.</p>;
   if (loading) return <p className="text-sm text-muted-foreground">Counting…</p>;
-  if (error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {error.message}
-      </p>
-    );
+  if (error) return <LoadError what="who this reaches" onRetry={onRetry} retrying={retrying} />;
   if (!data) return null;
   const left: string[] = [];
   if (data.excluded.optedOut) left.push(`${data.excluded.optedOut} unsubscribed`);

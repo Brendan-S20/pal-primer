@@ -31,7 +31,7 @@ export function LoadError({
       )}
     >
       <p className="min-w-0 text-destructive">Couldn't load {what}.</p>
-      <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
         {retrying ? "Retrying…" : "Retry"}
       </Button>
     </div>

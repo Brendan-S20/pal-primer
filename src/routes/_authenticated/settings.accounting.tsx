@@ -22,6 +22,7 @@ import { pageTitle } from "@/lib/page-title";
 import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { LoadError } from "@/components/LoadError";
 
 // QuickBooks Online sync (Xero was dropped on 2026-10-09).
 //
@@ -314,7 +315,11 @@ function AccountingSettings() {
         <form onSubmit={save} className="space-y-3 rounded border bg-card p-4">
           <h2 className="font-medium">Where invoices post</h2>
           {choices.isError ? (
-            <p className="text-sm text-red-600">{(choices.error as Error)?.message ?? "Couldn't read your QuickBooks lists."}</p>
+            <LoadError
+              what="your QuickBooks lists"
+              onRetry={() => void choices.refetch()}
+              retrying={choices.isFetching}
+            />
           ) : null}
           <div className="grid gap-3 md:grid-cols-3">
             <ChoiceSelect
