@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import {
   AlertTriangle,
   BedDouble,
@@ -662,7 +663,7 @@ export function SitCareLog({
       return true;
     } catch (e) {
       haptic("error");
-      toast.error((e as Error).message);
+      toast.error(readableError(e, t("common.notSaved")));
       return false;
     } finally {
       setBusy(false);
@@ -674,7 +675,7 @@ export function SitCareLog({
       await care.undo(e);
       toast.success(t("sit.undone"));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(readableError(err, t("common.notSaved")));
     }
   };
 

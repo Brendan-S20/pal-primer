@@ -47,6 +47,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { CloudOff, Timer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useIntlLocale } from "@/lib/i18n";
@@ -179,7 +180,7 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
       return true;
     } catch (e) {
       haptic("error");
-      toast.error(e instanceof Error ? e.message : t("clock.unreachable"));
+      toast.error(readableError(e, t("clock.unreachable")));
       return false;
     } finally {
       setBusy(false);

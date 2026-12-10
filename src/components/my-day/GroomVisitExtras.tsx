@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { Droplet, Plug, Sparkles } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getGroomVisitExtras, setGroomAddonDone } from "@/lib/groom-visit-extras.functions";
@@ -90,7 +91,7 @@ function AddonList({ extras, canMark }: { extras: Extras; canMark: boolean }) {
     },
     onError: (e: Error, _v, ctx) => {
       if (ctx?.before) qc.setQueryData(key, ctx.before);
-      toast.error(e.message);
+      toast.error(readableError(e, t("common.notSaved")));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { Trans, useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
 import { useIntlLocale } from "@/lib/i18n";
@@ -107,7 +108,7 @@ export function CloseOutOpenVisits() {
       qc.invalidateQueries({ queryKey: ["visits-awaiting-close-out"] });
       qc.invalidateQueries({ queryKey: ["my-day"] });
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError(readableError(e, t("common.notSaved"))),
   });
 
   if (!visit) return null;

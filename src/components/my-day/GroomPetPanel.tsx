@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,7 +189,7 @@ function NoteForm({
       toast.success(t("groom.notesSaved"));
       qc.invalidateQueries({ queryKey: ["my-day"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))),
   });
   const id = `${visitId}-${dogId}`;
   const empty = !blade.trim() && !style.trim() && !problems.trim();

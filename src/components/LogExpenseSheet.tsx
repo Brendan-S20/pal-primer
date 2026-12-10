@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,7 +132,7 @@ export function LogExpenseSheet({
       }
       onOpenChange(false);
     } catch (e) {
-      toast.error((e as Error).message || t("expense.couldNotLog"));
+      toast.error(readableError(e, t("expense.couldNotLog")));
     } finally {
       setSaving(false);
     }

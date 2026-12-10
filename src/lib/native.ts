@@ -98,19 +98,23 @@ export type NativePosition =
 
 export async function getPositionNative(): Promise<NativePosition | null> {
   if (!isNative()) return null;
-  const { Geolocation } = await import("@capacitor/geolocation");
 
-  let status = await Geolocation.checkPermissions();
-  if (status.location === "prompt" || status.location === "prompt-with-rationale") {
-    // Only ask when the OS says asking is still possible. Calling
-    // requestPermissions() after a denial is a no-op that returns 'denied'
-    // again, and on iOS the system prompt never reappears — the way back is
-    // Settings, which is what the caller's message says.
-    status = await Geolocation.requestPermissions({ permissions: ["location"] });
-  }
-  if (status.location !== "granted") return { ok: false, reason: "denied" };
-
+  // Every step can reject, not only the fix: Android's plugin rejects
+  // checkPermissions() when Location is switched off in quick settings. A
+  // rejection here used to escape to the map's "Show my location" button,
+  // which only clears its spinner on a resolved answer, so it spun forever
+  // with nothing on screen. Every failure resolves to an answer instead.
   try {
+    const { Geolocation } = await import("@capacitor/geolocation");
+    let status = await Geolocation.checkPermissions();
+    if (status.location === "prompt" || status.location === "prompt-with-rationale") {
+      // Only ask when the OS says asking is still possible. Calling
+      // requestPermissions() after a denial is a no-op that returns 'denied'
+      // again, and on iOS the system prompt never reappears — the way back is
+      // Settings, which is what the caller's message says.
+      status = await Geolocation.requestPermissions({ permissions: ["location"] });
+    }
+    if (status.location !== "granted") return { ok: false, reason: "denied" };
     const p = await Geolocation.getCurrentPosition({
       enableHighAccuracy: true,
       timeout: 10_000,
