@@ -38,15 +38,17 @@ on:
   # branch that merges several approved PRs together.
   workflow_dispatch:
 
-# ── CANCEL SUPERSEDED PULL-REQUEST RUNS, NEVER main ─────────────────────
+# ── CANCEL SUPERSEDED PULL-REQUEST RUNS; ONE main RUN AT A TIME ─────────
 #
 # A pull request's runs share one group per ref and a newer push cancels the
 # older run: nobody needs the result for a commit that is no longer the head.
-# Every other event (push to main, manual dispatch) gets a group of its own
-# run id, so it is never cancelled -- not even while pending, which a shared
-# group with cancel-in-progress: false would still do to a queued run.
+#
+# A push to main shares one group per workflow and ref with
+# cancel-in-progress: false: the run already running is never cancelled, but a
+# newer push replaces the run still waiting behind it. A manual dispatch keeps
+# a group of its own run id and is never cancelled.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && format('main-{0}', github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # ── GIT ON A RUNNER THAT RUNS AS A SERVICE ─────────────────────────────
