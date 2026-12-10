@@ -56,6 +56,7 @@ describe("/unsubscribe when the request itself fails", () => {
       "fetch",
       vi.fn().mockResolvedValue({
         ok: false,
+        status: 404,
         json: async () => ({ error: "Invalid or expired token" }),
       }),
     );

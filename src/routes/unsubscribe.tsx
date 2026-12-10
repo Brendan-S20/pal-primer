@@ -20,7 +20,9 @@ type State =
   | { kind: "loading" }
   | { kind: "invalid" }
   | { kind: "already" }
-  | { kind: "ready" }
+  // error: the confirm request failed. The button stays so the person can
+  // press it again instead of reloading (#1286).
+  | { kind: "ready"; error?: string }
   | { kind: "success" }
   | { kind: "error"; message: string };
 
@@ -33,8 +35,11 @@ function UnsubscribePage() {
     (async () => {
       try {
         const r = await fetch(`/email/unsubscribe?token=${encodeURIComponent(token)}`);
+        // Only a 400/404 says the link is bad. A 500 says nothing about the
+        // link, so it must not read "invalid or has expired" (#1286).
+        if (r.status === 400 || r.status === 404) return setState({ kind: "invalid" });
+        if (!r.ok) return setState({ kind: "error", message: COULD_NOT_REACH });
         const body = await r.json();
-        if (!r.ok) return setState({ kind: "invalid" });
         if (body.valid === false && body.reason === "already_unsubscribed") {
           return setState({ kind: "already" });
         }
@@ -55,12 +60,14 @@ function UnsubscribePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
       });
-      const body = await r.json();
-      if (body.success) setState({ kind: "success" });
-      else if (body.reason === "already_unsubscribed") setState({ kind: "already" });
-      else setState({ kind: "error", message: body.error || "Failed" });
-    } catch (e) {
-      setState({ kind: "error", message: COULD_NOT_REACH });
+      if (r.status === 400 || r.status === 404) return setState({ kind: "invalid" });
+      const body = r.ok ? await r.json() : null;
+      if (body?.success) setState({ kind: "success" });
+      else if (body?.reason === "already_unsubscribed") setState({ kind: "already" });
+      // Never the server's own words ("Failed to process unsubscribe") (#1286).
+      else setState({ kind: "ready", error: COULD_NOT_REACH });
+    } catch {
+      setState({ kind: "ready", error: COULD_NOT_REACH });
     }
   };
 
@@ -84,6 +91,11 @@ function UnsubscribePage() {
             <p className="mt-4 text-muted-foreground">
               Confirm you want to stop receiving emails at this address.
             </p>
+            {state.error && (
+              <p role="alert" className="mt-4 text-destructive">
+                {state.error}
+              </p>
+            )}
             <button
               onClick={confirm}
               className="mt-6 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
