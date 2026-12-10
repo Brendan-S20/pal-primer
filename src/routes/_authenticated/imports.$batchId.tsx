@@ -47,7 +47,7 @@ function BatchDetail() {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [filter, setFilter] = useState<"all" | "create" | "update" | "skip" | "error">("all");
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["import-batch", batchId],
     // A batch that is gone stays gone: no point polling it.
     refetchInterval: (q) => (q.state.data && !q.state.data.batch ? false : 30_000),
@@ -64,11 +64,6 @@ function BatchDetail() {
         <p className="font-medium">
           {isError ? "This import could not be loaded." : IMPORT_NOT_FOUND}
         </p>
-        {isError && (
-          <p className="break-words text-muted-foreground">
-            {(error as Error)?.message ?? "Something went wrong."}
-          </p>
-        )}
         <div className="flex flex-wrap gap-2">
           <Button asChild>
             <Link to="/imports">Back to Imports</Link>

@@ -8,6 +8,7 @@ import i18n from "@/lib/i18n";
 import { Plus, Trash2, Users, X } from "lucide-react";
 import { useServiceLines } from "@/components/CommercialOnly";
 import { useOrgServices } from "@/components/client-detail/ServicePicker";
+import { LoadError } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -220,9 +221,11 @@ function GroupWalksDay({ day, staff, services, onChanged }: Props & { services: 
 
       {query.isLoading && <p className="text-sm text-muted-foreground">Loading group walks...</p>}
       {query.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {query.error.message}
-        </p>
+        <LoadError
+          what="group walks"
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
       )}
       {query.data?.groups.length === 0 && (
         <p className="text-sm text-muted-foreground">No group walks for this day.</p>

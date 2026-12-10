@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { listClientActivity } from "@/lib/activity.functions";
 import { activityChanges } from "@/lib/activity-diff";
+import { LoadError } from "@/components/LoadError";
 
 function iconFor(kind: string) {
   if (kind.startsWith("client.")) return User;
@@ -33,13 +34,17 @@ function iconFor(kind: string) {
 export function ActivityTab({ clientId }: { clientId: string }) {
   const listFn = useServerFn(listClientActivity);
   const [limit, setLimit] = useState(50);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["client-activity", clientId, limit],
     queryFn: () => listFn({ data: { clientId, limit } }),
   });
   const entries = data?.entries ?? [];
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (error && !data)
+    return (
+      <LoadError what="this client's activity" onRetry={() => void refetch()} retrying={isFetching} />
+    );
 
   if (entries.length === 0)
     return (

@@ -321,9 +321,7 @@ export function WeatherPopover() {
           ) : query.isError ? (
             <div className="space-y-2 py-2 text-center">
               <p className="text-sm text-muted-foreground">
-                {query.error instanceof Error
-                  ? query.error.message
-                  : "Couldn't load the forecast."}
+                Couldn't load the forecast.
               </p>
               <Button size="sm" variant="outline" onClick={() => query.refetch()}>
                 Retry

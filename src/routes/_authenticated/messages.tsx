@@ -12,6 +12,7 @@ import { titleHead } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
 import { useTextingState } from "@/hooks/useTextingState";
 import { textingNotLiveSentence } from "@/lib/managed-texting";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => titleHead("Messages"),
@@ -51,7 +52,7 @@ function MessagesLayout() {
   // that says so, not a New message button that ends in an error.
   const texting = useClientTexting();
   const textingState = useTextingState();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["message-threads"],
     queryFn: () => fn({}),
   });
@@ -109,7 +110,15 @@ function MessagesLayout() {
         {composing && texting && <NewMessagePicker onClose={() => setComposing(false)} />}
         <div className="max-h-[70vh] overflow-y-auto">
           {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
-          {!isLoading && (data?.threads?.length ?? 0) === 0 && (
+          {error && (
+            <LoadError
+              className="m-4"
+              what="your conversations"
+              onRetry={() => void refetch()}
+              retrying={isFetching}
+            />
+          )}
+          {!isLoading && !error && (data?.threads?.length ?? 0) === 0 && (
             <p className="p-4 text-sm text-muted-foreground">
               {texting
                 ? "No conversations yet. Press New message to text a client; their replies show up here."

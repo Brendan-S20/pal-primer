@@ -188,6 +188,7 @@ function ClientDetail() {
     isLoading,
     error,
     refetch: refetchClient,
+    isFetching,
   } = useQuery({
     queryKey: ["client", clientId],
     queryFn: () => getClientFn({ data: { clientId } }),
@@ -381,7 +382,13 @@ function ClientDetail() {
         <ClientDetailSkeleton />
       </>
     );
-  if (error) return <LoadError what="this client" onRetry={() => void refetchClient()} />;
+  if (error)
+    return (
+      <>
+        {backLink}
+        <LoadError what="this client" onRetry={() => void refetchClient()} retrying={isFetching} />
+      </>
+    );
 
   const client = clientData!.client as any;
   const properties = propsData?.properties ?? [];

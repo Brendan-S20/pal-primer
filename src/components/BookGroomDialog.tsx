@@ -47,6 +47,7 @@ import {
   type VaccineState,
 } from "@/lib/vaccines";
 import { notBeforeToday } from "@/lib/booking-dates";
+import { LoadError } from "@/components/LoadError";
 
 function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -133,7 +134,7 @@ export function BookGroomDialog({
     petsFilled.current = false;
   }, [open, clientId, prefill, startFrom, today]);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     enabled: open,
     queryKey: ["groom-booking-options", clientId],
     queryFn: () => optionsFn({ data: { clientId } }),
@@ -312,7 +313,13 @@ export function BookGroomDialog({
         </DialogHeader>
 
         {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-        {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
+        {error && (
+          <LoadError
+            what="the booking options"
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
+        )}
 
         {options && (
           <div className="space-y-3">
