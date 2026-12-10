@@ -20,9 +20,10 @@ export function SetupRequiredMarker() {
 }
 
 /**
- * Setup step 2's first-cleanup choice: Off, or a flat price. Required, and
- * nothing is picked until the owner picks it, because either answer decides
- * what new clients pay (#881, #946). A business whose first cleanup is tiered
+ * Setup step 2's first-cleanup choice: Off, or a flat price. Required,
+ * because either answer decides what new clients pay (#881, #946). It starts
+ * on the business's current mode, Off for a new one (#1152), so the owner
+ * only acts to charge one. A business whose first cleanup is tiered
  * by when the yard was last cleaned sets that on Zones and is not asked.
  */
 export function SetupFirstCleanupChoice({
@@ -90,7 +91,7 @@ export function SetupFirstCleanupChoice({
               className="text-xs text-muted-foreground"
               data-setup-first-cleanup-unchosen
             >
-              Choose one. Nothing is picked for you, because it decides what new clients pay.
+              Choose one. It decides what new clients pay.
             </p>
           )}
           {value === "flat" && (

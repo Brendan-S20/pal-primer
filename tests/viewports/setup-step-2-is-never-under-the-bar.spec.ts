@@ -8,10 +8,14 @@
  *    counted as in view while it sat behind the bar. SetupStepFooter now sets
  *    what it covers as the page's scroll-padding-bottom, so every field
  *    focused, and the refusal brought into view, lands above the bar.
- * 2. After a refused save, picking Off left "Choose whether new clients pay
- *    for a first cleanup." on screen. The refusal is now read live, as step
- *    1's is (#942): it goes as the choice is made, and says what is still
- *    missing if something is.
+ * 2. After a refused save, picking Off left the refusal on screen. The
+ *    refusal is now read live, as step 1's is (#942): it goes as the choice
+ *    is made, and says what is still missing if something is.
+ *
+ * Since #1152 the first-cleanup choice starts on the business's own mode,
+ * Off for a new one, so "Choose whether…" is no longer reachable once the
+ * pricing has loaded. The refusal these cases provoke is the one that still
+ * is: Flat picked with no price.
  *
  * Touch on, on the stub backend: no database, nothing written anywhere.
  */
@@ -22,7 +26,6 @@ import { FIRST_CLEANUP_PRICING } from "./fixtures/dataset";
 import { FIRST_PAINT_MS } from "./fixtures/first-paint";
 import { measurePageOverflow } from "./rules";
 
-const CHOOSE = "Choose whether new clients pay for a first cleanup.";
 const FLAT_PRICE = "Enter what a first cleanup costs, or choose Off.";
 
 /** A business on step 2: step 1 done, no area yet, first cleanup not tiered. */
@@ -37,7 +40,7 @@ async function openStep2(page: Page) {
         completed: 1,
         steps: onboarding.steps.map((s, i) => ({ ...s, done: i === 0 })),
       },
-      // Off, not tiered: the step asks the owner to choose, with nothing picked.
+      // Off, not tiered: the step starts on Off (#1152).
       getFirstCleanupPricing: {
         pricing: { ...FIRST_CLEANUP_PRICING.pricing, mode: "off" },
       },
@@ -50,6 +53,14 @@ async function openStep2(page: Page) {
   await expect(page.locator('[data-setup-action="save"]')).toHaveText("Save and continue", {
     timeout: FIRST_PAINT_MS,
   });
+  await expect(page.locator("#setup-first-cleanup-off")).toHaveAttribute("aria-pressed", "true");
+}
+
+/** Flat with no price, then Save: refused, and nothing is written. */
+async function refuseFlatWithNoPrice(page: Page) {
+  await page.fill("#setup-zone-price", "20");
+  await page.locator("#setup-first-cleanup-flat").click();
+  await page.locator('[data-setup-action="save"]').click();
 }
 
 /** The top of the bar, where it is stuck, in viewport coordinates. */
@@ -115,10 +126,9 @@ test.describe("setup step 2 at 390x844, touch (#946 follow-ups)", () => {
     // Refused from the top of the page: the sentence is brought clear of the
     // bar, and nothing is drawn over it.
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.fill("#setup-zone-price", "20");
-    await page.locator('[data-setup-action="save"]').click();
+    await refuseFlatWithNoPrice(page);
     const alert = page.locator("[data-setup-error]");
-    await expect(alert).toHaveText(CHOOSE);
+    await expect(alert).toHaveText(FLAT_PRICE);
     await page.waitForTimeout(400);
     const a = (await alert.boundingBox())!;
     expect(a.y + a.height, "the refusal is under the bar at 390").toBeLessThanOrEqual(
@@ -158,40 +168,34 @@ for (const size of [
       page,
     }) => {
       await openStep2(page);
-      await page.fill("#setup-zone-price", "20");
-      await page.locator('[data-setup-action="save"]').click();
+      await refuseFlatWithNoPrice(page);
       const alert = page.locator("[data-setup-error]");
-      const refusalToast = page.locator("[data-sonner-toast]", { hasText: CHOOSE });
-      await expect(alert).toHaveText(CHOOSE);
+      const refusalToast = page.locator("[data-sonner-toast]", { hasText: FLAT_PRICE });
+      await expect(alert).toHaveText(FLAT_PRICE);
       await expect(refusalToast).toHaveCount(1);
 
       await page.locator("#setup-first-cleanup-off").click();
       await expect(alert).toHaveCount(0);
       // Not left to time out: well inside sonner's four seconds.
       await expect(refusalToast).toHaveCount(0, { timeout: 1500 });
-      await expect(page.locator("[data-sonner-toast]", { hasText: CHOOSE })).toHaveCount(0);
+      await expect(page.locator("[data-sonner-toast]", { hasText: FLAT_PRICE })).toHaveCount(0);
     });
 
-    test("picking Off clears the first-cleanup refusal; picking Flat names what is left", async ({
+    test("starts on Off; Flat with no price is refused by name; Off clears it", async ({
       page,
     }) => {
       await openStep2(page);
-      await page.fill("#setup-zone-price", "20");
-      await page.locator('[data-setup-action="save"]').click();
+      // Starts on Off (#1152): nothing to choose, so no "Choose one" nudge.
+      await expect(page.locator("[data-setup-first-cleanup-unchosen]")).toHaveCount(0);
+      await refuseFlatWithNoPrice(page);
       const alert = page.locator("[data-setup-error]");
-      await expect(alert).toHaveText(CHOOSE);
+      await expect(alert).toHaveText(FLAT_PRICE);
       await expect(alert).toHaveAttribute("role", "alert");
       await expect(page).toHaveURL(/step=zones/);
       // Said twice: beside Save, and in a toast. Proved present first, so its
       // absence below means something.
-      const refusalToast = page.locator("[data-sonner-toast]", { hasText: CHOOSE });
+      const refusalToast = page.locator("[data-sonner-toast]", { hasText: FLAT_PRICE });
       await expect(refusalToast).toHaveCount(1);
-
-      // Flat with no price: still refused, and the sentence says so, live.
-      // The toast named the first-cleanup choice, which is now made: it goes.
-      await page.locator("#setup-first-cleanup-flat").click();
-      await expect(alert).toHaveText(FLAT_PRICE);
-      await expect(refusalToast).toHaveCount(0);
 
       // Off: nothing left to refuse, so the sentence goes. No second press.
       await page.locator("#setup-first-cleanup-off").click();

@@ -34,6 +34,22 @@ import { parseMoneyToCents } from "@/lib/quotes";
 export type SetupFirstCleanup = "off" | "flat";
 
 /**
+ * Where step 2's first-cleanup choice starts (#1152): the mode the business
+ * already has, which for a new business is Off (FIRST_CLEANUP_OFF, the
+ * column default). That is also how the app already books a first visit:
+ * the new-client wizard adds no first-cleanup line unless one is configured,
+ * so Off changes nothing the owner has not set. The owner can still pick
+ * "Charge a flat price". Null while the pricing is loading, and for a
+ * business tiered on Zones, which step 2 does not ask.
+ */
+export function setupFirstCleanupStart(
+  current: FirstCleanupPricing | null | undefined,
+): SetupFirstCleanup | null {
+  if (!current || current.mode === "by_last_cleaned") return null;
+  return current.mode === "flat" ? "flat" : "off";
+}
+
+/**
  * The zone's initial_cleanup_cents for the answer, or null when the answer
  * cannot be saved (flat with no price). Off is an explicit $0, not a blank.
  */

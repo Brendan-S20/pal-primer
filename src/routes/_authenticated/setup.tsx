@@ -92,6 +92,7 @@ import { formatMultiplier, type MultiplierFrequency } from "@/lib/frequency-mult
 import {
   SETUP_MULTIPLIER_FREQUENCIES,
   firstCleanupPricingFromSetup,
+  setupFirstCleanupStart,
   setupFirstCleanupCents,
   setupMultipliers,
   storedMultiplier,
@@ -1194,11 +1195,12 @@ function ServiceAreaPanel({
   // Tiers by "when was your yard last cleaned" are a Zones decision; setup
   // says so and leaves them alone.
   const tiered = fcPricing?.mode === "by_last_cleaned";
-  // No answer until the owner gives one: "Off" is a choice, not a default
-  // nobody read. A business already charging a flat first cleanup starts there.
+  // Starts on what the business already has (#1152): Off for a new one, the
+  // same as a first visit booked from the new-client wizard. A business
+  // already charging a flat first cleanup starts there. The owner can change it.
   const [firstCleanup, setFirstCleanup] = useState<SetupFirstCleanup | null>(null);
   const firstCleanupVal: SetupFirstCleanup | null =
-    firstCleanup ?? (fcPricing?.mode === "flat" ? "flat" : null);
+    firstCleanup ?? setupFirstCleanupStart(fcPricing);
   const [firstCleanupPrice, setFirstCleanupPrice] = useState("");
   const [multDraft, setMultDraft] = useState<Partial<Record<MultiplierFrequency, string>>>({});
   const storedMults = stdQ.data?.frequencyMultipliers;
@@ -1678,8 +1680,9 @@ function ClientsPanel({ step }: { step: OnboardingStep }) {
       <p className="text-sm">
         The new-client form takes their address, dogs and plan, and quotes the price from your
         service area. When you save, come back here with the setup bar at the top of the page.
-        Nothing is emailed to the client unless you tick "Email them a welcome" on the form's last
-        step before you save.
+        Saving the client emails them nothing. When they have an email address, the form's last step
+        shows "Email them a welcome", and nothing is sent unless you tick it. You can send it later
+        from the client's page.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild data-setup-action="add-client">
