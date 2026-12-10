@@ -84,7 +84,7 @@ function DisputesPage() {
 
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.error ? (
+      ) : q.error && !q.data ? (
         <LoadError what="your disputes" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : !data ? null : (
         <>

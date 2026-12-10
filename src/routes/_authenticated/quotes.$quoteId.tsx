@@ -151,7 +151,7 @@ function QuoteDetailPage() {
   useDocumentTitle(q.data?.quote.label ? pageTitle(q.data.quote.label, "Quotes") : null);
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (q.isError || !q.data) {
+  if (!q.data) {
     return (
       <div className="space-y-3">
         {back}

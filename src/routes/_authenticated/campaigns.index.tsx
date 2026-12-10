@@ -53,7 +53,7 @@ function CampaignsPage() {
 
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <LoadError what="your campaigns" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : campaigns.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">

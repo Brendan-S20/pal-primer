@@ -59,17 +59,17 @@ function BatchDetail() {
   // Every way out of "Loading…" is a sentence and a way back (#434). A
   // removed preview used to spin here for good.
   if (isLoading) return <p className="text-muted-foreground">Loading…</p>;
-  if (isError || !data?.batch) {
+  if ((isError && !data) || !data?.batch) {
     return (
       <div role="alert" className="space-y-3 rounded border bg-muted/40 p-4 text-sm">
         <p className="font-medium">
-          {isError ? "This import could not be loaded." : IMPORT_NOT_FOUND}
+          {isError && !data ? "This import could not be loaded." : IMPORT_NOT_FOUND}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild>
             <Link to="/imports">Back to Imports</Link>
           </Button>
-          {isError && (
+          {isError && !data && (
             <Button variant="outline" onClick={() => refetch()}>
               Try again
             </Button>

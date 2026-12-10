@@ -71,7 +71,7 @@ function NewQuotePage() {
   let body;
   if (fromLead && leadQ.isPending) {
     body = <Card className="p-6 text-sm text-muted-foreground">Loading the lead…</Card>;
-  } else if (fromLead && leadQ.isError) {
+  } else if (fromLead && leadQ.isError && !leadQ.data) {
     body = (
       <LoadError what="that lead" onRetry={() => leadQ.refetch()} retrying={leadQ.isFetching} />
     );
