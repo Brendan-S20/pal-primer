@@ -69,7 +69,9 @@ describe("the premise: the server always supported this", () => {
       platformFns.indexOf("export const updatePlatformPlan ="),
       platformFns.indexOf("// ---------- Impersonation ----------"),
     );
-    expect(handler).toMatch(/if \(data\.isActive !== undefined\) patch\.is_active = data\.isActive/);
+    expect(handler).toMatch(
+      /if \(data\.isActive !== undefined\) patch\.is_active = data\.isActive/,
+    );
   });
 });
 
@@ -78,9 +80,7 @@ describe("the guard that made it unreachable is still there", () => {
     // If this ever goes away the fault below stops being a fault — and this
     // test's reason for existing changes. It has not gone away: the 12x MRR
     // bug it prevents is real.
-    expect(codeOnly(plansRoute)).toMatch(
-      /form\.interval === "year" && annualPrice === undefined/,
-    );
+    expect(codeOnly(plansRoute)).toMatch(/form\.interval === "year" && annualPrice === undefined/);
   });
 });
 
@@ -148,7 +148,9 @@ describe("is_active has an action of its own", () => {
   });
 
   it("surfaces a failure instead of swallowing it", () => {
-    expect(block).toMatch(/onError: \(e: Error\) => toast\.error\(e\.message\)/);
+    expect(block).toMatch(
+      /onError: \(e: Error\) => toast\.error\(readableError\(e, i18n\.t\("common\.notSaved"\)\)\)/,
+    );
   });
 
   it("refreshes the catalog afterwards", () => {

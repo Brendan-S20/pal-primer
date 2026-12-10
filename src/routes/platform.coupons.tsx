@@ -28,6 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TicketPercent } from "lucide-react";
 import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/coupons")({
   head: () => titleHead("Coupons", "Platform admin"),
@@ -54,7 +56,7 @@ function CouponsPage() {
       qc.invalidateQueries({ queryKey: ["platform", "coupons"] });
       setOpen(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const [open, setOpen] = useState(false);

@@ -25,6 +25,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/announcements")({
   head: () => titleHead("Announcements", "Platform admin"),
@@ -57,7 +59,7 @@ function AnnouncementsPage() {
       setForm({ title: "", body: "", severity: "info", audience: "all", starts_at: "", ends_at: "", send_email: false });
       qc.invalidateQueries({ queryKey: ["platform", "announcements"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const { confirm, dialog } = useConfirmDialog();
@@ -65,7 +67,7 @@ function AnnouncementsPage() {
   const del = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["platform", "announcements"] }),
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Sending is a human decision, not a schedule — see

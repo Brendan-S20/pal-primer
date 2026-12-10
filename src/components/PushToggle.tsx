@@ -14,6 +14,7 @@ import {
   subscribeClientPush,
   unsubscribeClientPush,
 } from "@/lib/push.functions";
+import { readableError } from "@/lib/readable-error";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -176,7 +177,7 @@ export function PushToggle({ portalToken, className, compact }: Props) {
       setSubscribed(true);
       toast.success(t("push.on"));
     } catch (e: any) {
-      toast.error(e?.message ?? t("push.enableFailed"));
+      toast.error(readableError(e, t("push.enableFailed")));
     } finally {
       setBusy(false);
     }
@@ -199,7 +200,7 @@ export function PushToggle({ portalToken, className, compact }: Props) {
       setSubscribed(false);
       toast.success(t("push.off"));
     } catch (e: any) {
-      toast.error(e?.message ?? t("push.disableFailed"));
+      toast.error(readableError(e, t("push.disableFailed")));
     } finally {
       setBusy(false);
     }

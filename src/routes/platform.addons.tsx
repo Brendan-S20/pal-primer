@@ -34,6 +34,8 @@ import { activateTextingForOrg, listTextingReviews } from "@/lib/texting-ops.fun
 import { TextingReadinessCard } from "@/components/TextingReadinessCard";
 import { opsQueueNote, UNDER_REVIEW_LINE } from "@/lib/managed-texting";
 import { needsOwnerFix, rejectionAdvice } from "@/lib/texting-rejection";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/addons")({
   head: () => titleHead("Add-ons", "Platform admin"),
@@ -73,7 +75,7 @@ function AddonsAdminPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform", "addons"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = q.data?.rows ?? [];
@@ -206,7 +208,7 @@ function TextingReviewQueue() {
       );
       qc.invalidateQueries({ queryKey: ["platform", "texting-reviews"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const rows = q.data?.rows ?? [];
   return (

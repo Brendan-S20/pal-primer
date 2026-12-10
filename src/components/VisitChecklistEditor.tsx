@@ -34,6 +34,8 @@ import {
   type ServiceLine,
 } from "@/lib/service-lines";
 import { useServiceLines } from "@/components/CommercialOnly";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 const same = (a: readonly ChecklistItem[], b: readonly ChecklistItem[]) =>
   a.length === b.length &&
@@ -141,7 +143,7 @@ export function VisitChecklistEditor({
             : `Checklist saved. Techs see ${items.length} item${items.length === 1 ? "" : "s"} on every visit.`,
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const email = useMutation({
     mutationFn: (enabled: boolean) => emailFn({ data: { enabled } }),
@@ -153,7 +155,7 @@ export function VisitChecklistEditor({
           : "The completion email no longer lists the checklist.",
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const busy = !canEdit || loading || save.isPending;

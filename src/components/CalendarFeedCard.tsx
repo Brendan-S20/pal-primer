@@ -27,6 +27,8 @@ import {
 import { googleSubscribeUrl, webcalUrl, type FeedScope } from "@/lib/calendar-feed";
 import { formatDateTime } from "@/lib/format";
 import { LoadError } from "@/components/LoadError";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 const SCOPE_TITLE: Record<FeedScope, string> = {
   mine: "My visits",
@@ -102,7 +104,7 @@ function FeedRow({
       setUrl(r.url);
       onChanged();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const revoke = useMutation({
     mutationFn: () => revokeFn({ data: { scope } }),
@@ -111,7 +113,7 @@ function FeedRow({
       toast.success("Calendar link turned off");
       onChanged();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -197,7 +199,7 @@ export function CalendarFeedCard({ showOrgSetting = false }: { showOrgSetting?: 
       );
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const d = q.data;

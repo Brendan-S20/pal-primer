@@ -13,6 +13,8 @@ import {
   type FranchiseLinkCode,
 } from "@/lib/franchise.functions";
 import { formatDay } from "@/lib/format";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 // BUILD-6 — the parent's side of recruiting a location.
 //
@@ -45,7 +47,7 @@ export function FranchiseLinkCodes() {
       toast.success("Invitation code created");
       qc.invalidateQueries({ queryKey: ["franchise", "link-codes"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const revoke = useMutation({
@@ -55,7 +57,7 @@ export function FranchiseLinkCodes() {
       else toast.success("Code revoked");
       qc.invalidateQueries({ queryKey: ["franchise", "link-codes"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const copy = async (code: string) => {

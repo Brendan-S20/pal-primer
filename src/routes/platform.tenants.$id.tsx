@@ -43,6 +43,8 @@ import { TenantStripeCard } from "@/components/platform/TenantStripeCard";
 import { TenantTextingCard } from "@/components/platform/TenantTextingCard";
 import { auditActorLabel } from "@/lib/platform-audit";
 import { pageTitle, useDocumentTitle } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/tenants/$id")({
   head: () => ({ meta: [{ title: pageTitle("Tenant", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -130,7 +132,7 @@ function TenantHeader({ t, onChange }: { t: TenantDetail; onChange: () => void }
   const suspendM = useMutation({
     mutationFn: () => suspendFn({ data: { organization_id: t.id, reason } }),
     onSuccess: () => { toast.success("Tenant suspended"); setReason(""); onChange(); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const reactivateM = useMutation({
     mutationFn: () => reactivateFn({ data: { organization_id: t.id } }),
@@ -142,12 +144,12 @@ function TenantHeader({ t, onChange }: { t: TenantDetail; onChange: () => void }
       );
       onChange();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const graceM = useMutation({
     mutationFn: () => graceFn({ data: { organization_id: t.id, days: parseInt(graceDays, 10) } }),
     onSuccess: () => { toast.success(`Grace period granted (${graceDays} days)`); onChange(); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // Revoking the concession. The two outcomes are deliberately worded apart:
   // ending a live window changes what the tenant can do right now, clearing a
@@ -163,12 +165,12 @@ function TenantHeader({ t, onChange }: { t: TenantDetail; onChange: () => void }
       );
       onChange();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const deleteM = useMutation({
     mutationFn: () => deleteFn({ data: { organization_id: t.id, confirm_name: confirmName } }),
     onSuccess: () => { toast.success(`${t.name} deleted`); setConfirmName(""); setDeleteOpen(false); onChange(); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // The way back out of the one-way door. Soft-delete hid this tenant from the
   // tenants list and disabled every other action on this page, so until now the
@@ -176,7 +178,7 @@ function TenantHeader({ t, onChange }: { t: TenantDetail; onChange: () => void }
   const restoreM = useMutation({
     mutationFn: () => restoreFn({ data: { organization_id: t.id } }),
     onSuccess: () => { toast.success(`${t.name} restored — it is back on the tenants list`); onChange(); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const [impersonateUser, setImpersonateUser] = useState<string>("");
   const impersonateM = useMutation({
@@ -686,7 +688,7 @@ function FlagsTab({ orgId, tenantName }: { orgId: string; tenantName: string }) 
       setPending(null);
       qc.invalidateQueries({ queryKey: ["platform", "tenant", orgId, "flags"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The flag an admin has asked to override, and the value they asked for.
@@ -847,7 +849,7 @@ function NotesTab({ orgId }: { orgId: string }) {
       setBody("");
       qc.invalidateQueries({ queryKey: ["platform", "tenant", orgId, "notes"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // Deleting a note is irreversible and used to happen on a single unguarded
   // click of a bare trash icon, saying nothing either way.
@@ -857,7 +859,7 @@ function NotesTab({ orgId }: { orgId: string }) {
       toast.success("Note deleted");
       qc.invalidateQueries({ queryKey: ["platform", "tenant", orgId, "notes"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows: TenantNote[] = q.data?.rows ?? [];

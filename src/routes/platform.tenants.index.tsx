@@ -30,6 +30,8 @@ import { useRowSelection } from "@/hooks/useRowSelection";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { titleHead } from "@/lib/page-title";
 import { TENANT_CHIPS, chipCounts, matchesChip, trialEndsLabel, type TenantChip } from "@/lib/platform-tenant-list";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/tenants/")({
   head: () => titleHead("Tenants", "Platform admin"),
@@ -122,7 +124,7 @@ function TenantsPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["platform", "tenants"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const bulkUnsuspendM = useMutation({
@@ -140,7 +142,7 @@ function TenantsPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["platform", "tenants"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

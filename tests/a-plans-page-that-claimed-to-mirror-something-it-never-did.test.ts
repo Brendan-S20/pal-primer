@@ -78,7 +78,9 @@ describe("the page no longer claims a thing it cannot do", () => {
     // The distinction is the whole correction. "Mirroring happens here" would
     // be just as wrong in the other direction: editing a plan's price still
     // changes nothing in Stripe.
-    expect(plansRouteCode).toMatch(/Creating a plan here also creates its Stripe product and prices/);
+    expect(plansRouteCode).toMatch(
+      /Creating a plan here also creates its Stripe product and prices/,
+    );
     expect(plansRouteCode).toMatch(/Editing an existing plan changes this catalog only/);
   });
 
@@ -93,22 +95,30 @@ describe("the page no longer claims a thing it cannot do", () => {
 
 describe("creating a plan exists, and is gated like its siblings", () => {
   it("is a POST server function with a validator", () => {
-    expect(platformFnsCode).toMatch(/export const createPlatformPlan = createServerFn\(\{ method: "POST" \}\)/);
-    expect(createHandler).toMatch(/\.inputValidator\(\(d\) => createPlatformPlanSchema\.parse\(d\)\)/);
+    expect(platformFnsCode).toMatch(
+      /export const createPlatformPlan = createServerFn\(\{ method: "POST" \}\)/,
+    );
+    expect(createHandler).toMatch(
+      /\.inputValidator\(\(d\) => createPlatformPlanSchema\.parse\(d\)\)/,
+    );
     expect(createHandler).toMatch(/\.middleware\(\[requireSupabaseAuth\]\)/);
   });
 
   it("asserts platform admin before it reads or writes anything", () => {
     // Same gate as updatePlatformPlan, and FIRST — a check after the first
     // query is a check that has already leaked the catalog.
-    const gate = createHandler.indexOf("await assertPlatformAdmin(context.supabase, context.userId)");
+    const gate = createHandler.indexOf(
+      "await assertPlatformAdmin(context.supabase, context.userId)",
+    );
     const firstQuery = createHandler.indexOf('.from("platform_plans")');
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(firstQuery);
   });
 
   it("gates the mirroring retry the same way", () => {
-    const retry = platformFnsCode.slice(platformFnsCode.indexOf("export const mirrorPlatformPlan ="));
+    const retry = platformFnsCode.slice(
+      platformFnsCode.indexOf("export const mirrorPlatformPlan ="),
+    );
     expect(retry).toMatch(/await assertPlatformAdmin\(context\.supabase, context\.userId\)/);
     expect(retry).toMatch(/\.middleware\(\[requireSupabaseAuth\]\)/);
   });
@@ -131,7 +141,7 @@ describe("the row is written first, and written off sale", () => {
     // the row itself goes in on sale — which is the mutation this caught.
     const insert = createHandler.slice(
       createHandler.indexOf(".insert({"),
-      createHandler.indexOf(".select(\"id, slug, name\")"),
+      createHandler.indexOf('.select("id, slug, name")'),
     );
     expect(insert.length).toBeGreaterThan(200);
     expect(insert).toMatch(/is_active: false/);
@@ -191,7 +201,9 @@ describe("a failed mirror is reported as what it is", () => {
     // The add-on path learned this out loud: a write-back that overwrites is
     // how a live price id is replaced with a test one.
     expect(mirrorRecorder).toMatch(/if \(outcome\.productId && !plan\.stripe_product_id\)/);
-    expect(mirrorRecorder).toMatch(/if \(!\(plan as Record<string, unknown>\)\[column\]\) patch\[column\] = priceId/);
+    expect(mirrorRecorder).toMatch(
+      /if \(!\(plan as Record<string, unknown>\)\[column\]\) patch\[column\] = priceId/,
+    );
   });
 
   it("surfaces both outcomes in the console, in different words", () => {
@@ -202,7 +214,9 @@ describe("a failed mirror is reported as what it is", () => {
     expect(success).toMatch(/if \(r\.mirror\.problem\)/);
     expect(success).toMatch(/toast\.warning\(/);
     expect(success).toMatch(/toast\.success\(/);
-    expect(success).toMatch(/onError: \(e: Error\) => toast\.error\(e\.message\)/);
+    expect(success).toMatch(
+      /onError: \(e: Error\) => toast\.error\(readableError\(e, i18n\.t\("common\.notSaved"\)\)\)/,
+    );
   });
 });
 

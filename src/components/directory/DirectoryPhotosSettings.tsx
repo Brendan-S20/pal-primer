@@ -29,6 +29,8 @@ import {
   updateMyDirectoryPhoto,
   type MyDirectoryPhoto,
 } from "@/lib/directory-photos.functions";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 // Settings → Directory listing → Photos (#630; directory v2 step 5b).
 //
@@ -80,7 +82,7 @@ export function DirectoryPhotosSettings({ disabled }: { disabled: boolean }) {
       }
     },
     onSuccess: refresh,
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const remove = useMutation({
@@ -89,7 +91,7 @@ export function DirectoryPhotosSettings({ disabled }: { disabled: boolean }) {
       toast.success("Photo removed");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (q.isLoading) return null;
@@ -196,7 +198,7 @@ function PhotoCard({
           ? "Description saved"
           : "Description saved. HoundStack will check it again.",
       ),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <li className="space-y-3 rounded-lg border p-3" data-directory-photo={p.status}>
@@ -332,7 +334,7 @@ function AddPhoto({
       setInputKey((k) => k + 1);
       onAdded();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

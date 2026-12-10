@@ -26,6 +26,8 @@ import {
   applyZonePricing,
 } from "@/lib/ai-tools.functions";
 import { formatDay } from "@/lib/format";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 /** Collapsed-by-default wrapper for embedding a tool in a workflow page.
  *  The panel (and its queries) only mounts when opened.
@@ -366,7 +368,7 @@ export function PricingPanel() {
       return applyFn({ data: { changes } });
     },
     onSuccess: (r) => toast.success(`Updated ${r.applied} zone price notes`),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const suggestions = m.data?.suggestions ?? [];

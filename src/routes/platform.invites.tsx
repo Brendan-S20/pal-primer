@@ -38,6 +38,8 @@ import { Copy, Send, X, Plus, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDay } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/invites")({
   head: () => ({
@@ -82,7 +84,7 @@ function InvitesPage() {
       toast.success("Invite revoked");
       qc.invalidateQueries({ queryKey: ["platform", "invites"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const resendM = useMutation({
     mutationFn: (id: string) => resendFn({ data: { id, extra_days: 7 } }),
@@ -91,7 +93,7 @@ function InvitesPage() {
       toast.success("New link copied to clipboard");
       qc.invalidateQueries({ queryKey: ["platform", "invites"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows: PlatformInviteRow[] = q.data?.rows ?? [];
@@ -227,7 +229,7 @@ function NewInviteDialog() {
       toast.success("Invite created. Link copied to clipboard");
       qc.invalidateQueries({ queryKey: ["platform", "invites"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   function reset() {

@@ -21,6 +21,8 @@ import {
   rejectVaccination,
   verifyVaccination,
 } from "@/lib/vaccines.functions";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export function VaccineReviewQueue({ canReview }: { canReview: boolean }) {
   const { lines } = useServiceLines();
@@ -47,7 +49,7 @@ function Queue({ canReview }: { canReview: boolean }) {
       toast.success(t("vaccineReview.approved"));
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const reject = useMutation({
     mutationFn: (v: { id: string; reason: string }) => rejectFn({ data: v }),
@@ -57,7 +59,7 @@ function Queue({ canReview }: { canReview: boolean }) {
       setReason("");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = q.data ?? [];
