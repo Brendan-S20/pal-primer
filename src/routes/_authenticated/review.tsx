@@ -15,6 +15,7 @@ import {
 } from "@/lib/review-queue.functions";
 import { REVIEW_KIND_COPY } from "@/lib/review-queue";
 import { pageTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 // BUILD-10 — guardrail 10.5's review queue, made real.
 //
@@ -84,11 +85,11 @@ function ReviewPage() {
           <CardContent className="p-(--card-pad) text-sm text-muted-foreground">Loading…</CardContent>
         </Card>
       ) : q.isError ? (
-        <Card>
-          <CardContent className="p-(--card-pad) text-sm text-destructive">
-            {(q.error as Error).message}
-          </CardContent>
-        </Card>
+        <LoadError
+          what="the review list"
+          onRetry={() => void q.refetch()}
+          retrying={q.isFetching}
+        />
       ) : (q.data?.items ?? []).length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-2 p-10 text-center">

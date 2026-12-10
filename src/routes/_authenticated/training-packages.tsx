@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/training-packages")({
   head: () => titleHead("Training packages"),
@@ -24,7 +25,7 @@ type Filter = "low" | "all";
  *  each row opens. */
 function TrainingPackagesPage() {
   const load = useServerFn(listTrainingPackagesOverview);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["training-packages-overview"],
     queryFn: () => load(),
   });
@@ -64,7 +65,7 @@ function TrainingPackagesPage() {
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : error ? (
-        <p className="text-sm text-destructive">{(error as Error).message}</p>
+        <LoadError what="training packages" onRetry={() => void refetch()} retrying={isFetching} />
       ) : rows.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground">
           {shownFilter === "low"

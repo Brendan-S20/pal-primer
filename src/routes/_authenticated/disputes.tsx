@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { DISPUTE_COPY } from "@/lib/disputes";
 import { getDisputeQueue, setDisputesInAnalytics } from "@/lib/disputes.functions";
 import { pageTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 // BUILD-12 — the dispute queue.
 //
@@ -82,7 +83,7 @@ function DisputesPage() {
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : q.error ? (
-        <p className="text-sm text-destructive">{(q.error as Error).message}</p>
+        <LoadError what="your disputes" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : !data ? null : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

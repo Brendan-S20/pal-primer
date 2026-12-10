@@ -84,6 +84,7 @@ import { formatDay } from "@/lib/format";
 import { useOrgToday } from "@/hooks/useOrgToday";
 import { downloadCsv } from "@/lib/csv";
 import { pageTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 type Search = { month?: string; category?: ExpenseCategory; staff?: string };
 
@@ -126,7 +127,7 @@ function ExpensesPage() {
   const month = search.month ?? thisMonth;
 
   const fetchList = useServerFn(listExpenses);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: [EXPENSES_KEY, month, search.category ?? "", search.staff ?? ""],
     queryFn: () =>
       fetchList({
@@ -284,9 +285,7 @@ function ExpensesPage() {
 
       {isLoading && <Card className="p-6 text-sm text-muted-foreground">Loading expenses…</Card>}
       {error && (
-        <Card className="border-destructive/40 p-6 text-sm">
-          Expenses could not be loaded: {(error as Error).message}
-        </Card>
+        <LoadError what="your expenses" onRetry={() => void refetch()} retrying={isFetching} />
       )}
 
       {data && (

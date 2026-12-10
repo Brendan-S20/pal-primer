@@ -10,6 +10,7 @@ import { getCampaign, previewCampaignEmail } from "@/lib/campaigns.functions";
 import { SKIP_REASON_TEXT } from "@/lib/campaigns";
 import { formatDateTime } from "@/lib/format";
 import { pageTitle, useDocumentTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/campaigns/$campaignId")({
   head: () => ({ meta: [{ title: pageTitle("Campaign") }] }),
@@ -47,9 +48,7 @@ function CampaignPage() {
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : q.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
+        <LoadError what="this campaign" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : !c ? null : c.status === "draft" ? (
         <CampaignEditor key={c.id} campaign={c} contactAddress={q.data?.contactAddress ?? null} />
       ) : (
@@ -144,9 +143,11 @@ function SentCampaign({ data }: { data: NonNullable<Awaited<ReturnType<typeof ge
             className="h-[560px] w-full rounded-md border bg-white"
           />
         ) : preview.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {(preview.error as Error).message}
-          </p>
+          <LoadError
+            what="the email that was sent"
+            onRetry={() => void preview.refetch()}
+            retrying={preview.isFetching}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">Loading…</p>
         )}

@@ -23,6 +23,7 @@ import {
   setLocationCollection,
   type LocationRouting,
 } from "@/lib/franchise-routing.functions";
+import { LoadError } from "@/components/LoadError";
 
 // BUILD-6 — where a franchise owner decides how each location's money moves.
 //
@@ -146,7 +147,9 @@ export function PaymentRouting() {
     return <p className="text-sm text-muted-foreground">Loading payment routing…</p>;
   }
   if (q.error) {
-    return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
+    return (
+      <LoadError what="payment routing" onRetry={() => void q.refetch()} retrying={q.isFetching} />
+    );
   }
   if (!data) return null;
 

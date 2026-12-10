@@ -14,6 +14,7 @@ import {
 import { listCampaigns } from "@/lib/campaigns.functions";
 import { formatDateTime } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/campaigns/")({
   head: () => ({ meta: [{ title: pageTitle("Campaigns") }] }),
@@ -53,9 +54,7 @@ function CampaignsPage() {
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : q.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
+        <LoadError what="your campaigns" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : campaigns.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
           <Megaphone className="mx-auto mb-2 h-6 w-6 shrink-0" />

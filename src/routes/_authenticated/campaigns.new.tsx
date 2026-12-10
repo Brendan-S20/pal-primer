@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { CampaignEditor } from "@/components/campaigns/CampaignEditor";
 import { listCampaigns } from "@/lib/campaigns.functions";
 import { pageTitle } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
 
 export const Route = createFileRoute("/_authenticated/campaigns/new")({
   head: () => ({ meta: [{ title: pageTitle("New campaign") }] }),
@@ -30,9 +31,11 @@ function NewCampaignPage() {
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : q.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
+        <LoadError
+          what="your sending address"
+          onRetry={() => void q.refetch()}
+          retrying={q.isFetching}
+        />
       ) : (
         <CampaignEditor campaign={null} contactAddress={q.data?.contactAddress ?? null} />
       )}
