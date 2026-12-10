@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { pauseAllFailedMessage } from "@/lib/pause-all-message";
 import { readableError } from "@/lib/readable-error";
 import i18n from "@/lib/i18n";
 import {
@@ -233,10 +234,7 @@ export function ClientHeader({
       }
     },
     onSuccess: () => toast.success("Services paused"),
-    onError: (e) =>
-      toast.error(
-        `Some services may not have paused: ${readableError(e, i18n.t("common.notSaved"))}. Check the Services tab.`,
-      ),
+    onError: (e) => toast.error(pauseAllFailedMessage(e)),
     onSettled: () => {
       // Partial failures still changed state; always refresh.
       invalidate();
