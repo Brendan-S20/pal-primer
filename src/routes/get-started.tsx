@@ -406,6 +406,7 @@ function NewBusinessPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
+                maxLength={255}
               />
             </div>
             {error && (
@@ -447,6 +448,7 @@ function NewBusinessPage() {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Riverside Pet Care"
+                maxLength={120}
               />
               {orgName.trim().length > 0 && !isValidOrgName(orgName) && (
                 <p className="text-xs text-destructive">
@@ -462,6 +464,7 @@ function NewBusinessPage() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Jane Doe"
+                maxLength={120}
               />
             </div>
             <div className="space-y-2">
@@ -478,6 +481,7 @@ function NewBusinessPage() {
                 }}
                 onBlur={() => checkPromo(promoCode)}
                 placeholder="e.g. LAUNCH20"
+                maxLength={40}
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}

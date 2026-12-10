@@ -69,6 +69,7 @@ export function SmsOptInFields({
           value={phone}
           onChange={(e) => onPhoneChange(e.target.value)}
           placeholder="(555) 123-4567"
+          maxLength={40}
         />
       </div>
       {/* TCPA/carrier express consent: unticked by default, full
