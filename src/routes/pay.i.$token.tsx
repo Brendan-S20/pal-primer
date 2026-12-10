@@ -139,6 +139,12 @@ function PublicPayPage() {
     refetchOnReconnect: false,
   });
 
+  // The server's sentence is developer text ("Payments not configured"): it
+  // goes to the console, never the page (#1285).
+  useEffect(() => {
+    if (intentQ.error) console.error("pay: could not start payment", intentQ.error);
+  }, [intentQ.error]);
+
   // The tip, kept in step with the intent: see useTipSync. The initial answer
   // is the intent above, which the server priced with no tip.
   const initialTip = useMemo(
@@ -416,7 +422,17 @@ function PublicPayPage() {
           )}
           {intentQ.isError && (
             <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              {(intentQ.error as Error).message ?? "Could not start payment."}
+              <p>Could not start payment.</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                disabled={intentQ.isFetching}
+                onClick={() => void intentQ.refetch()}
+              >
+                {intentQ.isFetching ? "Trying again…" : "Try again"}
+              </Button>
             </div>
           )}
           {intentQ.data && live && stripePromise && (
