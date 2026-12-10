@@ -34,6 +34,14 @@ export default defineConfig({
   testMatch: /.*\.spec\.ts$/,
   // A layout assertion that needs retrying is a layout assertion that is wrong.
   retries: 0,
+  // Workers: Playwright's default (half the cores, 2 on a 4-core runner)
+  // unless SWEEP_WORKERS names a count. Only the "one-off cases" step of the
+  // Sandboxes workflow sets it (4); nothing else changes. Anything that is not
+  // a positive integer is ignored rather than trusted, so a typo cannot turn
+  // into 0 or NaN workers.
+  workers: /^[1-9][0-9]?$/.test(process.env.SWEEP_WORKERS ?? "")
+    ? Number(process.env.SWEEP_WORKERS)
+    : undefined,
   // ── WHY 90s AND NOT THE 30s DEFAULT ───────────────────────────────────
   //
   // The first run of this on the self-hosted Mac failed exactly two of 54

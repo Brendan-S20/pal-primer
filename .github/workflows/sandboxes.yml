@@ -1414,6 +1414,12 @@ jobs:
       # a short exempt list with a reason, so the next one cannot go quiet.
       - name: Measure the one-off cases
         if: ${{ needs.changes.outputs.spec_only != 'true' }}
+        # 4 workers instead of the default 2 on the 4-core hosted runner: the
+        # step is one 1561-test run of about 100 worker-minutes (run
+        # 48547902214) at a load of about 1.5. Pinned by
+        # tests/the-one-off-cases-run-on-four-workers.test.ts.
+        env:
+          SWEEP_WORKERS: "4"
         run: npm run test:viewports:cases
 
       # The filing's words shown above Submit on Settings > Texting (#971).
