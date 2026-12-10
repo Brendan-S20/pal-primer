@@ -332,8 +332,9 @@ async function loadPortalUpcomingVisits(token: string, session: PortalSession) {
   const ids = list.map((r) => r.visit_id).filter(Boolean);
   if (ids.length === 0) return list;
   // Each visit's line cutoff, late fee and any request waiting for the owner
-  // (#730). Best effort: without them the row shows the business cutoff, and
-  // the server still refuses a late change whose fee was not shown.
+  // (#730). Not best effort (#1349): without them a row would offer a change
+  // as open and free, so a failed read fails the whole visits load, which the
+  // portal already shows as a failed load rather than as an empty list.
   const withTerms = await loadChangeTerms(sb, token, list);
   // The planner's ETA is shown only when it was measured from a real start
   // point (#1011-2). Asked only when some row has one to show.
@@ -371,15 +372,10 @@ const withoutEta = <R extends { eta_start: string | null; eta_end: string | null
 async function loadChangeTerms<
   R extends { visit_id: string; changes_allowed_until?: string | null },
 >(sb: any, token: string, rows: R[]) {
-  try {
-    const { data, error } = await sb.rpc("portal_visit_change_terms", { _token: token });
-    if (error) throw new Error(error.message);
-    const { withChangeTerms } = await import("@/lib/portal-change");
-    return withChangeTerms(rows, (data ?? []) as any);
-  } catch (e) {
-    console.warn("portal could not read change terms", (e as Error).message);
-    return rows;
-  }
+  const { data, error } = await sb.rpc("portal_visit_change_terms", { _token: token });
+  if (error) throw new Error(error.message);
+  const { withChangeTerms } = await import("@/lib/portal-change");
+  return withChangeTerms(rows, (data ?? []) as any);
 }
 
 /** Exported for the test. Replaces eta_start / eta_end with the booked window
