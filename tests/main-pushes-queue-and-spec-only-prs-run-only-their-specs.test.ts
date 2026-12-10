@@ -82,10 +82,16 @@ describe("the changes gate on a spec-only pull request", () => {
       case_specs: "tests/viewports/a-new-thing.spec.ts",
     });
   });
-  it("(a2) a sweep spec goes to the sweeps job", () => {
-    const r = decide([{ path: "tests/viewports/every-public-page-at-every-width.spec.ts", status: "M" }]);
+  it("(a2) an Apple-size sweep spec forces the full run, public or signed-in", () => {
+    for (const f of ["every-public-page-at-every-width", "every-signed-in-page-at-every-width"]) {
+      const r = decide([{ path: `tests/viewports/${f}.spec.ts`, status: "M" }]);
+      expect(r).toMatchObject({ viewports: "true", spec_only: "false", sweep_specs: "", case_specs: "" });
+    }
+  });
+  it("(a3) axe and no-EIN specs stay light, in the sweeps job", () => {
+    const r = decide([{ path: "tests/viewports/axe-finds-nothing-serious-on-the-main-pages.spec.ts", status: "M" }]);
     expect(r).toMatchObject({ spec_only: "true", case_specs: "" });
-    expect(r.sweep_specs).toBe("tests/viewports/every-public-page-at-every-width.spec.ts");
+    expect(r.sweep_specs).toBe("tests/viewports/axe-finds-nothing-serious-on-the-main-pages.spec.ts");
   });
   it("(b) a spec plus fixtures/stub-backend.ts: full run", () => {
     const r = decide([
