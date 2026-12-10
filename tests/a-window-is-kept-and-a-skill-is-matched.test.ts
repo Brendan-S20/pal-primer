@@ -205,6 +205,9 @@ describe("a window is kept", () => {
   });
 });
 
+// Set from a measured healthy run (see the test below); ~5x headroom over the ~6s measured under load.
+const CPU_BUDGET_MS = 30_000;
+
 describe("a skill is matched", () => {
   it("gives a stop only to a technician who can do its service, on every seed", () => {
     for (let seed = 1; seed <= 4; seed++) {
@@ -269,14 +272,28 @@ describe("a skill is matched", () => {
       stops.push({ eligibleTechs: eligible, latest: i % 15 === 0 ? 300 : null });
     }
     const p = day(n, 4, 2026, { stops });
+    // The budget is on this process's CPU time, not the clock. `now` is frozen,
+    // so the solve always runs its 300 rounds; what "inside the budget" can
+    // honestly mean is that those rounds stay cheap. Wall-clock moved with the
+    // machine (this failed at the 60s vitest limit at load average ~600 with
+    // nothing changed); CPU burned does not, while a solver that got ~10x
+    // slower still blows the CPU budget on an idle box. Vitest runs each file
+    // in its own process, and this test is the only one running in it.
+    const cpu0 = process.cpuUsage();
     const s = solveRoutes(p, { rounds: 300, timeLimitMs: 20_000, seed: 3, now: () => 0 });
+    const cpu = process.cpuUsage(cpu0);
+    const cpuMs = (cpu.user + cpu.system) / 1000;
+    expect(cpuMs, "the 90-stop day with skills and windows burned too much CPU").toBeLessThan(
+      CPU_BUDGET_MS,
+    );
     expect(s.unassigned).toEqual([]);
     expect(s.routes.flat()).toHaveLength(n);
     s.routes.forEach((route, t) => {
       for (const st of route) expect(p.stops[st].eligibleTechs, `stop ${st}`).toContain(t);
       expect(evaluateRoute(p, t, route).late).toBe(0);
     });
-  }, 60_000);
+    // Wall-clock cap is a hang guard only; CPU is asserted above.
+  }, 600_000);
 });
 
 describe("nothing changes for a business with no skills and no windows", () => {
@@ -298,7 +315,7 @@ describe("nothing changes for a business with no skills and no windows", () => {
       expect(b.objective).toBe(a.objective);
       expect(a.unassigned).toEqual([]);
     }
-  }, 120_000);
+  }, 600_000); // hang guard only; the assertions are on the routes, not the clock
 
   it("routes a day with no windows identically whether windows are honoured or set aside", () => {
     // Without a window on any stop the clock does not enter the search at
