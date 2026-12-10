@@ -172,12 +172,32 @@ test.describe("the two doors a customer arrives at", () => {
   });
 
   test("an expired link is still a page, and still has to fit", async ({ page }) => {
-    // Deliberately WITHOUT the portal fixture, so portalContext answers null
-    // and the layout renders its dead end. This is the state a customer hits
-    // with an old text message, and the copy in it is long.
-    await installStubBackend(page);
+    // portalContext answers an expired or invalid token the way the server
+    // does: {verified:false, valid:false}, not an error. This is the state a
+    // customer hits with an old text message, and the copy in it is long.
+    await installStubBackend(page, {
+      overrides: {
+        portalContext: { verified: false, valid: false, channels: [], branding: null },
+      },
+    });
     await page.goto(BASE, { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/link has expired/i).first()).toBeVisible({ timeout: 30_000 });
+
+    const { scrollW, innerW } = await measurePageOverflow(page);
+    expect(scrollW).toBeLessThanOrEqual(innerW + 1);
+    expect(await findControlsOffTheSide(page)).toEqual([]);
+    expect(await findControlsUnder44px(page)).toEqual([]);
+  });
+
+  test("a portal that cannot answer says so, and still fits", async ({ page }) => {
+    // Unstubbed, portalContext answers null: the failure branch, not the
+    // expired one. It must say "can't load", never "link has expired".
+    await installStubBackend(page);
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/can't load your account/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/link has expired/i)).toHaveCount(0);
 
     const { scrollW, innerW } = await measurePageOverflow(page);
     expect(scrollW).toBeLessThanOrEqual(innerW + 1);
