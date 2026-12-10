@@ -1,4 +1,10 @@
 import type { Page } from "@playwright/test";
+import {
+  captureFreezeEvidence,
+  runnerLoad,
+  topProcesses,
+  type EvidenceSources,
+} from "./freeze-evidence";
 
 /**
  * A page whose main thread has stopped answering, named as such.
@@ -88,12 +94,60 @@ const settleWithin = <T>(p: Promise<T>, ms: number) =>
  * `after` what, and the JavaScript stack it was frozen in (or that V8 could
  * not be paused either, which narrows it to the browser outside JavaScript).
  */
+/**
+ * What a freeze leaves behind for "Keep what failed" (#813). The renderer's
+ * main thread is the thing that is stuck, so only sources the browser or the
+ * runner can answer are asked: the browser process's per-process CPU, the
+ * page's metrics (may not answer; then it says so), and the runner's load.
+ */
+function defaultEvidence(
+  page: Page,
+  cdp: { send: (m: string) => Promise<unknown> },
+): EvidenceSources {
+  return {
+    runner: runnerLoad,
+    topProcesses,
+    pageMetrics: () => cdp.send("Performance.getMetrics"),
+    browserProcesses: async () => {
+      const browser = page.context().browser();
+      if (!browser) return null;
+      const b = await browser.newBrowserCDPSession();
+      try {
+        return await b.send("SystemInfo.getProcessInfo" as never);
+      } finally {
+        await b.detach().catch(() => {});
+      }
+    },
+  };
+}
+
+async function attachEvidence(sources: EvidenceSources) {
+  try {
+    const evidence = await captureFreezeEvidence(sources);
+    const { test } = await import("@playwright/test");
+    await test.info().attach("frozen-renderer-evidence.json", {
+      body: JSON.stringify(evidence, null, 2),
+      contentType: "application/json",
+    });
+  } catch {
+    /* diagnostics only: the freeze error below is what the run reports */
+  }
+}
+
 export async function watchForFreeze(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Debugger.enable");
+  // Performance.getMetrics answers with an empty list until this is sent, and
+  // a frozen page will not serve it later, so it goes on while the page is idle.
+  await cdp.send("Performance.enable");
 
   return {
-    async expectAnswers(where: string, after: string, ms = RENDERER_ANSWER_MS): Promise<void> {
+    async expectAnswers(
+      where: string,
+      after: string,
+      ms = RENDERER_ANSWER_MS,
+      evidence: EvidenceSources = defaultEvidence(page, cdp),
+    ): Promise<void> {
       const ping = page.evaluate(() => true);
       // A frozen page is closed at teardown with this still pending.
       ping.catch(() => {});
@@ -112,6 +166,10 @@ export async function watchForFreeze(page: Page) {
       if (ev) stack = describeFrames(ev.value.callFrames);
       // Not resumed and not detached: both are requests the frozen thread
       // would have to serve. Teardown closes the page either way.
+
+      // Evidence for the next occurrence (#813): capped, swallowed, and
+      // finished before the throw so it cannot change what is thrown.
+      await attachEvidence(evidence);
 
       throw new Error(
         `${where}: the page stopped answering ${after}. Its main thread did not respond for ` +
