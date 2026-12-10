@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   listPromoCodes,
   upsertPromoCode,
@@ -173,7 +175,7 @@ function PromoSection() {
       setForm(empty);
       qc.invalidateQueries({ queryKey: ["promo-codes"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const del = useMutation({
@@ -182,7 +184,7 @@ function PromoSection() {
       toast.success("Deleted");
       qc.invalidateQueries({ queryKey: ["promo-codes"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -520,7 +522,7 @@ function GiftSection() {
       setForm(emptyC);
       qc.invalidateQueries({ queryKey: ["gift-cards"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const voidM = useMutation({
@@ -529,7 +531,7 @@ function GiftSection() {
       toast.success("Gift card voided");
       qc.invalidateQueries({ queryKey: ["gift-cards"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const redeemM = useMutation({
@@ -551,7 +553,7 @@ function GiftSection() {
       qc.invalidateQueries({ queryKey: ["gift-cards"] });
       qc.invalidateQueries({ queryKey: ["clients"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

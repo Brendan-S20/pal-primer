@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { getSignupSettings, setSignupSettings } from "@/lib/signup.functions";
 import { getLeadFormConfig, setLeadFormConfig } from "@/lib/leads.functions";
 import { Button } from "@/components/ui/button";
@@ -111,7 +113,7 @@ function SignupAndQuoteFormSettings() {
         qc.invalidateQueries({ queryKey: ["signup-settings"] }),
         qc.invalidateQueries({ queryKey: ["lead-form-config"] }),
       ]),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The address the RPC will actually answer on, computed the same way the
@@ -516,7 +518,7 @@ function FormCustomizer({ config: raw, instantOn }: { config: unknown; instantOn
       await qc.invalidateQueries({ queryKey: ["lead-form-config"] });
       markSaved();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // A <div>, not a <form>: inside a form, Radix's Checkbox also renders a

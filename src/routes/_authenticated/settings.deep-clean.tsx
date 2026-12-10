@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { titleHead } from "@/lib/page-title";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
@@ -67,7 +68,7 @@ function DeepCleanSettings() {
       setDollars(null);
       markSaved();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Save failed"),
+    onError: (e: any) => toast.error(readableError(e, "Save failed")),
   });
 
   const toggleMonth = (m: number) =>

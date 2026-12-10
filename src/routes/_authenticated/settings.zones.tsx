@@ -58,6 +58,8 @@ import {
   type ZoneStatusFilter,
 } from "@/lib/zone-list";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useDismissed } from "@/lib/dismissible";
 import { DismissButton } from "@/components/DismissButton";
@@ -241,7 +243,7 @@ function ZonesPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["zones"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -683,7 +685,7 @@ function ZoneCard({
       toast.success(reassignedToastMsg("Zone deleted", res?.propertiesUpdated));
       qc.invalidateQueries({ queryKey: ["zones"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const handleDelete = async () => {

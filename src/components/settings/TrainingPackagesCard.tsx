@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,7 +80,7 @@ export function TrainingPackagesCard({
   const toggle = useMutation({
     mutationFn: (p: ServicePackage) => toggleFn({ data: { id: p.id, active: !p.active } }),
     onSuccess: refresh,
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const open = (p?: ServicePackage) => {
     setError("");

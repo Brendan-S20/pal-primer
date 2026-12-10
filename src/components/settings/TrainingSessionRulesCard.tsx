@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +51,7 @@ export function TrainingSessionRulesCard({ canEdit }: { canEdit: boolean }) {
       setShare(null);
       setSkipClosed(null);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const valid = /^\d+$/.test(hours) && Number(hours) <= 168;
 

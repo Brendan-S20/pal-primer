@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { ServiceLinesChoices } from "@/components/ServiceLinesChoices";
 import { useServiceLines } from "@/components/CommercialOnly";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { FrequencyPricingCard } from "@/components/FrequencyPricingCard";
 import { reseedDemoData } from "@/lib/demo.functions";
@@ -126,7 +128,7 @@ function TimeZoneCard() {
       toast.success("Time zone saved");
       qc.invalidateQueries({ queryKey: ["dispatch-settings"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -216,7 +218,7 @@ function DemoDataCard() {
       );
       setTimeout(() => window.location.reload(), 1500);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Every business used to see a red "wipes your organization" card here, and
@@ -275,7 +277,7 @@ function CompletionPhotoCard() {
           : "A completion photo is now optional.",
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   if (role === "tech") return null;
   const on = q.data?.requireCompletionPhoto ?? true;
@@ -372,7 +374,7 @@ function RecleanGuaranteeCard() {
           : `Clients can ask for a free re-clean within ${h} hours of a visit.`,
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -456,7 +458,7 @@ function CommercialAccountsCard() {
           : "Commercial accounts are off. Your screens now only mention homes.",
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // A business-shape switch the tech can neither use nor act on: it rendered
@@ -542,7 +544,7 @@ function ServiceLinesCard() {
       qc.invalidateQueries({ queryKey: ["onboarding-status"] });
       toast.success("Saved. Your screens now show the tools for what you run.");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (role === "tech") return null;

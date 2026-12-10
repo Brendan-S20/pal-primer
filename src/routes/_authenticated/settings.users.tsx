@@ -34,6 +34,8 @@ import {
 } from "@/components/settings/RouteEndLabel";
 import { WalkerDogCap } from "@/components/settings/WalkerDogCap";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useMyRole, usePermissions } from "@/hooks/useMyRole";
 import { useRoleLabel } from "@/components/CommercialOnly";
 import { MapPin, ChevronDown, ChevronRight } from "lucide-react";
@@ -172,7 +174,7 @@ function UsersPage() {
       qc.invalidateQueries({ queryKey: ["org-users"] });
     },
     onError: (e: any) => {
-      if (!signedOut(e)) toast.error(e.message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
 
@@ -206,7 +208,7 @@ function UsersPage() {
       qc.invalidateQueries({ queryKey: ["org-users"] });
     },
     onError: (e: any) => {
-      if (!signedOut(e)) toast.error(e.message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
 
@@ -602,7 +604,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
       qc.invalidateQueries({ queryKey: ["org-invites"] });
     },
     onError: (e) => {
-      if (!signedOut(e)) toast.error((e as Error).message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
   const resendMut = useMutation({
@@ -612,7 +614,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
       qc.invalidateQueries({ queryKey: ["org-invites"] });
     },
     onError: (e) => {
-      if (!signedOut(e)) toast.error((e as Error).message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
 
@@ -761,7 +763,7 @@ function StaffAddressEditor({ staff, canEdit }: { staff: any; canEdit: boolean }
       qc.invalidateQueries({ queryKey: ["staff"] });
     },
     onError: (e) => {
-      if (!signedOut(e)) toast.error((e as Error).message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
 
@@ -789,7 +791,7 @@ function StaffAddressEditor({ staff, canEdit }: { staff: any; canEdit: boolean }
       qc.invalidateQueries({ queryKey: ["staff-addresses"] });
     } catch (e: any) {
       if (isSignedOutError(e)) keepDraft(addressDraftKey(staff.id), { start, end });
-      if (!signedOut(e)) toast.error(e.message);
+      if (!signedOut(e)) toast.error(readableError(e, i18n.t("common.notSaved")));
     } finally {
       setSaving(false);
     }

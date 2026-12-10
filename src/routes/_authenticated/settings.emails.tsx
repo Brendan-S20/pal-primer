@@ -6,6 +6,8 @@ import { getEmailSettings, updateEmailSettings } from "@/lib/email-settings.func
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { pageTitle } from "@/lib/page-title";
 import { WeeklyDigestCard } from "@/components/settings/WeeklyDigestCard";
 import { usePermissions } from "@/hooks/useMyRole";
@@ -112,7 +114,7 @@ function EmailSettingsPage() {
       await refetch();
       markSaved();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

@@ -19,6 +19,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   Camera,
   ChevronLeft,
@@ -549,7 +551,7 @@ function RowActions({
             toast.success("Expense deleted");
             qc.invalidateQueries({ queryKey: [EXPENSES_KEY] });
           } catch (e) {
-            toast.error((e as Error).message);
+            toast.error(readableError(e, i18n.t("common.notSaved")));
           } finally {
             setBusy(false);
           }
@@ -598,7 +600,7 @@ function MileageRateCard({ rateCents }: { rateCents: number }) {
               qc.invalidateQueries({ queryKey: ["expense-settings"] });
               setEditing(false);
             } catch (err) {
-              toast.error((err as Error).message);
+              toast.error(readableError(err, i18n.t("common.notSaved")));
             } finally {
               setBusy(false);
             }
@@ -710,7 +712,7 @@ function ExpenseDialog({
       qc.invalidateQueries({ queryKey: [EXPENSES_KEY] });
       onClose();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(readableError(e, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
     }

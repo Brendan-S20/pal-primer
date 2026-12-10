@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, Plus, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -254,7 +256,7 @@ function DirectorySettings() {
     onSuccess: (_r, publish) => {
       toast.success(publish ? "Your profile is live in the directory" : "Saved. Not listed.");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
     // Refetch on an error too (#939). The profile (published flag included)
     // is written before Book online is; when that second write failed, the
     // page used to keep the old answer, so the header still said "Not

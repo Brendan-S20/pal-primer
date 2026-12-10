@@ -14,6 +14,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { Label } from "@/components/ui/label";
 import { listServices } from "@/lib/services.functions";
@@ -44,7 +46,7 @@ export function StaffSkills({ staffId, canEdit }: { staffId: string; canEdit: bo
       toast.success("Services updated");
       qc.invalidateQueries({ queryKey: STAFF_SERVICES_KEY });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (services.length < 2) return null;
