@@ -4,6 +4,7 @@
 // is completed (set_groom_addon_done, 20261109130000). An add-on done on the
 // day that was not booked is the field add-on further down the card.
 
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +13,14 @@ import { Droplet, Plug, Sparkles } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getGroomVisitExtras, setGroomAddonDone } from "@/lib/groom-visit-extras.functions";
 import type { GroomVisitAddon, GroomVisitExtras as Extras } from "@/lib/groom-visit-extras";
+import { runOrQueue } from "@/lib/offline/run-or-queue";
+import { isDefinitelyOffline } from "@/lib/offline/connectivity";
+import { resolveOfflineUserId } from "@/lib/offline/action-owner";
+import {
+  forgetQueuedGroomAddon,
+  queueGroomAddon,
+  queuedGroomAddons,
+} from "@/lib/offline/groom-queue";
 
 export function GroomVisitExtras({ visitId, canWrite }: { visitId: string; canWrite: boolean }) {
   const { t } = useTranslation();
@@ -64,11 +73,51 @@ function AddonList({ extras, canMark }: { extras: Extras; canMark: boolean }) {
     const name = a.name || t("groom.addonFallback");
     return a.quantity > 1 ? t("groom.addonQuantity", { name, count: a.quantity }) : name;
   };
+  // Ticks made with no signal wait on this device (#1313). Laid over what the
+  // server says, so a queued tick stays ticked through a refetch, a reload or
+  // leaving the card, until the replay lands it.
+  const [waiting, setWaiting] = useState<ReadonlyMap<string, boolean>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      resolveOfflineUserId()
+        .then((uid) => queuedGroomAddons(uid, extras.visitId))
+        .then((m) => {
+          if (!cancelled) setWaiting(m);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener("offline-queue-change", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("offline-queue-change", refresh);
+    };
+  }, [extras.visitId]);
+  const addons = useMemo(
+    () =>
+      extras.addons.map((a) =>
+        waiting.has(a.addonServiceId)
+          ? { ...a, done: waiting.get(a.addonServiceId) === true, queued: true }
+          : { ...a, queued: false },
+      ),
+    [extras.addons, waiting],
+  );
   const mark = useMutation({
-    mutationFn: (v: { addon: GroomVisitAddon; done: boolean }) =>
-      setFn({
-        data: { visitId: extras.visitId, addonServiceId: v.addon.addonServiceId, done: v.done },
-      }),
+    mutationFn: async (v: { addon: GroomVisitAddon; done: boolean }) => {
+      const { visitId } = extras;
+      const addonServiceId = v.addon.addonServiceId;
+      const r = await runOrQueue({
+        online: !isDefinitelyOffline(),
+        label: "Groom add-on",
+        send: () => setFn({ data: { visitId, addonServiceId, done: v.done } }),
+        queue: async () =>
+          queueGroomAddon(await resolveOfflineUserId(), visitId, addonServiceId, v.done),
+      });
+      // Set live: an older tick still waiting must not replay over it.
+      if (!r.queued) await forgetQueuedGroomAddon(visitId, addonServiceId);
+      return r;
+    },
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<Extras | null>(key);
@@ -82,7 +131,11 @@ function AddonList({ extras, canMark }: { extras: Extras; canMark: boolean }) {
       }
       return { before };
     },
-    onSuccess: (_r, v) => {
+    onSuccess: (r, v) => {
+      if (r.queued) {
+        toast.success(t("sit.loggedQueued"));
+        return;
+      }
       const name = label(v.addon);
       toast.success(
         v.done ? t("groom.addonMarkedDone", { name }) : t("groom.addonMarkedNotDone", { name }),
@@ -102,7 +155,7 @@ function AddonList({ extras, canMark }: { extras: Extras; canMark: boolean }) {
         <span className="min-w-0">{t("groom.addonsTitle")}</span>
       </p>
       <ul className="mt-1 space-y-1">
-        {extras.addons.map((a) => {
+        {addons.map((a) => {
           const id = `addon-${extras.visitId}-${a.addonServiceId}`;
           return (
             <li key={a.addonServiceId}>
@@ -127,6 +180,7 @@ function AddonList({ extras, canMark }: { extras: Extras; canMark: boolean }) {
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {a.done ? t("groom.addonDone") : t("groom.addonNotDone")}
+                  {a.queued ? ` · ${t("sit.queued")}` : ""}
                 </span>
               </label>
             </li>

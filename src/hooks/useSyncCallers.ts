@@ -16,12 +16,16 @@ import { recordFieldCollection } from "@/lib/field-collections.functions";
 import { createExpense } from "@/lib/expenses.functions";
 import { recordWalkReport } from "@/lib/walk-report.functions";
 import { deleteCareEntry, recordCareEntry } from "@/lib/care-log.functions";
+import { savePetGroomNote } from "@/lib/pet-groom-notes.functions";
+import { setGroomAddonDone } from "@/lib/groom-visit-extras.functions";
 import type { SyncCallers } from "@/lib/offline/sync";
 
 export function useSyncCallers(): SyncCallers {
   const walkReportFn = useServerFn(recordWalkReport);
   const careEntryFn = useServerFn(recordCareEntry);
   const careUndoFn = useServerFn(deleteCareEntry);
+  const groomNoteFn = useServerFn(savePetGroomNote);
+  const groomAddonFn = useServerFn(setGroomAddonDone);
   const startFn = useServerFn(startVisit);
   const completeFn = useServerFn(completeVisit);
   const skipFn = useServerFn(skipVisit);
@@ -45,11 +49,15 @@ export function useSyncCallers(): SyncCallers {
       recordWalkReport: walkReportFn,
       recordCareEntry: careEntryFn,
       deleteCareEntry: careUndoFn,
+      savePetGroomNote: groomNoteFn,
+      setGroomAddonDone: groomAddonFn,
     }),
     [
       walkReportFn,
       careEntryFn,
       careUndoFn,
+      groomNoteFn,
+      groomAddonFn,
       startFn,
       completeFn,
       skipFn,

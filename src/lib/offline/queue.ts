@@ -96,6 +96,22 @@ export type PendingAction =
   // Undo of an entry that had already reached the server. An entry still in
   // the queue is undone by dropping it from the queue instead.
   | ({ kind: "care_entry_undo"; visitId: string; entryId: string } & ActionBase)
+  // A groomer's notes for one pet at one groom (#1313): blade, style and
+  // problems, as typed. One row per visit and pet on the server (an upsert),
+  // so the replay of a request that landed changes nothing, and a newer save
+  // replaces the one still waiting (see groom-queue.ts).
+  | ({
+      kind: "groom_note";
+      visitId: string;
+      dogId: string;
+      blade: string;
+      style: string;
+      problems: string;
+    } & ActionBase)
+  // A booked add-on ticked done or not done on a groom (#1313). Sets the
+  // flag, so a replay is the same answer twice. Queued as it is tapped, so the
+  // replay, oldest first, records it before the groom's completion bills it.
+  | ({ kind: "groom_addon"; visitId: string; addonServiceId: string; done: boolean } & ActionBase)
   | ({
       kind: "station";
       visitId: string;
