@@ -41,7 +41,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { AccountMenu } from "@/components/AccountMenu";
 import { TrialBanner } from "@/components/TrialBanner";
 import { MobileTabBar } from "@/components/MobileTabBar";
-import { TimeClockSheetHost } from "@/components/TimeClock";
+import { StillWorkingPrompt, TimeClockSheetHost } from "@/components/TimeClock";
 import { RouteLockScreenHost } from "@/components/my-day/RouteLockScreen";
 import { sidebarDocksFrom, useTabletTier } from "@/hooks/useTabletTier";
 import { useMyRole, deniedRouteDestination } from "@/hooks/useMyRole";
@@ -786,6 +786,11 @@ function WorkspaceShell() {
             }`}
           >
             <PageShell width={pageWidth}>
+              {/* A shift open 12 hours or more is asked about on every page,
+                  not only My Day, which draws it in its own list (#1011 C2:
+                  an owner's clock sat at 107 hours because the office pages
+                  never asked). Nothing at all otherwise. */}
+              {!isMyDay && <StillWorkingPrompt className="mb-4" />}
               <Outlet />
             </PageShell>
           </main>

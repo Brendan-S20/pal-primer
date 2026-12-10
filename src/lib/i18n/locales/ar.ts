@@ -902,6 +902,13 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
     stillWorking_few: "أنت في الدوام منذ {{count}} ساعات. هل ما زلت تعمل؟",
     stillWorking_many: "أنت في الدوام منذ {{count}} ساعة. هل ما زلت تعمل؟",
     stillWorking_other: "أنت في الدوام منذ {{count}} ساعة. هل ما زلت تعمل؟",
+    stillWorkingYes: "ما زلت أعمل",
+    stillWorkingSnoozed_zero: "حسنًا. سنسألك مرة أخرى قريبًا.",
+    stillWorkingSnoozed_one: "حسنًا. سنسألك مرة أخرى بعد ساعة.",
+    stillWorkingSnoozed_two: "حسنًا. سنسألك مرة أخرى بعد ساعتين.",
+    stillWorkingSnoozed_few: "حسنًا. سنسألك مرة أخرى بعد {{count}} ساعات.",
+    stillWorkingSnoozed_many: "حسنًا. سنسألك مرة أخرى بعد {{count}} ساعة.",
+    stillWorkingSnoozed_other: "حسنًا. سنسألك مرة أخرى بعد {{count}} ساعة.",
   },
   duration: {
     minutes: "{{m}} د",

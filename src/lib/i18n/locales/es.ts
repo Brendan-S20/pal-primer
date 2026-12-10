@@ -853,6 +853,9 @@ const es: Translations = {
     offTheClockShort: "Sin marcar",
     stillWorking_one: "Llevas {{count}} hora en turno. ¿Sigues trabajando?",
     stillWorking_other: "Llevas {{count}} horas en turno. ¿Sigues trabajando?",
+    stillWorkingYes: "Sigo trabajando",
+    stillWorkingSnoozed_one: "Entendido. Volveremos a preguntar en {{count}} hora.",
+    stillWorkingSnoozed_other: "Entendido. Volveremos a preguntar en {{count}} horas.",
   },
   duration: {
     minutes: "{{m}}m",
