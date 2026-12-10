@@ -467,7 +467,7 @@ describe("the stop card draws all of it", () => {
   it("records through the offline queue, with a key minted before the first attempt", () => {
     const block = myDay.slice(myDay.indexOf("const collect = useMutation"));
     const body = block.slice(0, block.indexOf("onSuccess"));
-    expect(body).toMatch(/const clientKey = newClientKey\(\)/);
+    expect(body).toMatch(/const clientKey = \(collectKey\.current \?\?= newClientKey\(\)\)/);
     expect(body).toMatch(/runOrQueue\(/);
     expect(body).toMatch(/kind: "collection"/);
     expect(body.indexOf("newClientKey()")).toBeLessThan(body.indexOf("runOrQueue("));

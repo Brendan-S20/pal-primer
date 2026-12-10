@@ -2033,11 +2033,15 @@ function VisitCard({
   const mayCollect = canPerformVisit && inCollectWindow;
   const [showCollect, setShowCollect] = useState(false);
   const collectFn = useServerFn(recordFieldCollection);
+  // One key for one open collect sheet: every submit from it carries the same
+  // key, so a double fire that slips past the button finds the first row.
+  // Cleared on success and when the sheet opens or closes.
+  const collectKey = useRef<string | null>(null);
   const collect = useMutation({
     mutationFn: async (a: CollectAnswer) => {
       // Minted once, before the first attempt: the replay of a request that
       // landed after its deadline carries the same key and finds its row.
-      const clientKey = newClientKey();
+      const clientKey = (collectKey.current ??= newClientKey());
       return runOrQueue({
         online: !isDefinitelyOffline(),
         label: "Record collection",
@@ -2056,6 +2060,7 @@ function VisitCard({
     onSuccess: (r) => {
       haptic("success");
       toast.success(r.queued ? t("pay.queuedToast") : t("pay.savedToast"));
+      collectKey.current = null;
       setShowCollect(false);
       if (!r.queued) invalidate();
     },
@@ -2827,7 +2832,10 @@ function VisitCard({
                   // is under way or done, it is here beside what is owed.
                   onCollect={
                     mayCollect && !showCollect && !scheduled
-                      ? () => setShowCollect(true)
+                      ? () => {
+                          collectKey.current = null;
+                          setShowCollect(true);
+                        }
                       : undefined
                   }
                 />
@@ -2840,7 +2848,10 @@ function VisitCard({
                     locale={locale}
                     pending={collect.isPending}
                     onSubmit={(a) => fireCollect(a)}
-                    onCancel={() => setShowCollect(false)}
+                    onCancel={() => {
+                      collectKey.current = null;
+                      setShowCollect(false);
+                    }}
                   />
                 </div>
               )}
@@ -3217,7 +3228,10 @@ function VisitCard({
                       variant="outline"
                       // 44px at every width: a crew iPad is a finger too.
                       className="h-11 px-4"
-                      onClick={() => setShowCollect(true)}
+                      onClick={() => {
+                        collectKey.current = null;
+                        setShowCollect(true);
+                      }}
                     >
                       {t("pay.collect")}
                     </Button>
