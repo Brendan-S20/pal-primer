@@ -106,7 +106,9 @@ function PortalShell() {
   }
   // A failed first request is not an expired link (#1283): the link was never
   // judged. Same card as the failed client read below.
-  if (contextQ.isError) {
+  // A failed refetch (a return to the tab, offline) keeps the portal on
+  // screen: only a first request that failed is this card.
+  if (contextQ.isError && !contextQ.data) {
     return (
       <PortalDeadEnd
         title="We can't load your account right now"
@@ -150,7 +152,7 @@ function PortalShell() {
       </div>
     );
   }
-  if (clientQ.error || !clientQ.data) {
+  if (!clientQ.data) {
     return (
       <PortalDeadEnd
         branding={ctx?.branding ?? null}
