@@ -379,6 +379,7 @@ function PromoSection() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  disabled={del.isPending}
                   onClick={async () => {
                     if (
                       await confirm({
@@ -721,6 +722,7 @@ function GiftSection() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      disabled={voidM.isPending}
                       onClick={async () => {
                         if (
                           await confirm({

@@ -257,11 +257,21 @@ function NeighborsPage() {
                 <Navigation2 className="h-4 w-4 shrink-0" /> Navigate
               </a>
               <div className="grid grid-cols-2 gap-2 pt-2">
-                <Button variant="secondary" onClick={() => answer("contacted")}>
+                <Button
+                  variant="secondary"
+                  disabled={update.isPending}
+                  onClick={() => answer("contacted")}
+                >
                   Left flyer
                 </Button>
-                <Button onClick={() => answer("interested")}>Interested</Button>
-                <Button variant="destructive" onClick={() => answer("not_interested")}>
+                <Button disabled={update.isPending} onClick={() => answer("interested")}>
+                  Interested
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={update.isPending}
+                  onClick={() => answer("not_interested")}
+                >
                   Passed
                 </Button>
                 <Button

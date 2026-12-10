@@ -111,7 +111,12 @@ function BlackoutsPage() {
                     <td className="px-4 py-2 font-medium">{b.blackout_on}</td>
                     <td className="px-4 py-2 text-muted-foreground">{b.reason ?? "-"}</td>
                     <td className="px-4 py-2 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => delMut.mutate(b.id)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={delMut.isPending}
+                        onClick={() => delMut.mutate(b.id)}
+                      >
                         Remove
                       </Button>
                     </td>
