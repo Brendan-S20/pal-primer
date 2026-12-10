@@ -23,6 +23,8 @@ import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { usePermissions } from "@/hooks/useMyRole";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -79,7 +81,7 @@ export function PortalBookingCard() {
       setPrice(null);
       setAutoAccept(null);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The server says who may edit (`canEdit`); until it answers, the role this

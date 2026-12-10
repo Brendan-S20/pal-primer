@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { getSalesTaxSettings, updateSalesTaxSettings } from "@/lib/sales-tax.functions";
 import {
   DEFAULT_SALES_TAX_LABEL,
@@ -108,7 +110,7 @@ function InvoicingPage() {
       await refetch();
       markSaved();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -345,7 +347,7 @@ function SalesTaxCard({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => vo
       await refetch();
       markSaved();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

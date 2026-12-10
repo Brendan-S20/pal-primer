@@ -13,6 +13,8 @@ import {
 } from "@/lib/ai-receptionist.functions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { formatDateTime, formatPhone } from "@/lib/format";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { titleHead } from "@/lib/page-title";
@@ -78,7 +80,7 @@ function Page() {
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["ai-recep"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

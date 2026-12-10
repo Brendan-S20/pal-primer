@@ -26,6 +26,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   createService,
   listServices,
@@ -354,7 +356,7 @@ function ServicesPage() {
       toast.success(r.active ? "Service reactivated" : "Service deactivated");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const open = (s: Service | null) => {

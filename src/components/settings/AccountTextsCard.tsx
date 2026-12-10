@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
@@ -24,7 +26,7 @@ export function AccountTextsCard() {
   const m = useMutation({
     mutationFn: () => withdrawFn(),
     onSuccess: () => toast.success("Texting consent withdrawn"),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
     onSettled: () => qc.invalidateQueries({ queryKey: ["account-text-consent"] }),
   });
 

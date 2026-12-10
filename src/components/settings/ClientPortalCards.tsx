@@ -18,6 +18,8 @@ import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -63,7 +65,7 @@ export function PortalAddressCard() {
       toast.success("Portal address saved");
       qc.invalidateQueries({ queryKey: ["my-org"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const suggestMut = useMutation({
     mutationFn: () => suggestFn(),
@@ -181,7 +183,7 @@ export function PortalSelfServeCard() {
       toast.success("Portal settings saved");
       qc.invalidateQueries({ queryKey: ["org-branding"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (!canEdit) return null;

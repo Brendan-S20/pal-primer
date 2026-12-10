@@ -20,6 +20,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { getDispatchSettings, updateDispatchSettings } from "@/lib/visits.functions";
 import { US_TIMEZONES, DEFAULT_TIMEZONE } from "@/lib/route-window";
 import { mphFromStoredKmh } from "@/lib/measures";
@@ -97,7 +99,7 @@ function SchedulingSettings() {
       qc.invalidateQueries({ queryKey: ["dispatch-settings"] });
       qc.invalidateQueries({ queryKey: ["visits"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   /** One save, as a promise of whether it landed, for AutosaveInput. */

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { usePermissions } from "@/hooks/useMyRole";
 import { getVaccineSettings, setVaccineSettings } from "@/lib/vaccines.functions";
 import { REQUIRED_VACCINES, VACCINE_LABELS, type VaccineRule } from "@/lib/vaccines";
@@ -64,7 +66,7 @@ function VaccineSettingsForm({
       toast.success("Grooming settings saved");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <form

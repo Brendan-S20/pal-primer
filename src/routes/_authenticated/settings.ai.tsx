@@ -12,6 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AI_FEATURES } from "@/lib/ai-usage";
@@ -201,7 +203,7 @@ function AiUsageMeter() {
       setDraft("");
       qc.invalidateQueries({ queryKey: ["ai-usage"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (u.isLoading) return <p className="text-xs text-muted-foreground">Loading usage…</p>;

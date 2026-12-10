@@ -6,6 +6,8 @@ import { listSkipRules, upsertSkipRule, SKIP_REASON_CODES } from "@/lib/skip-rul
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { HelpTip } from "@/components/HelpTip";
 import { titleHead } from "@/lib/page-title";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
@@ -31,7 +33,7 @@ function SkipRulesPage() {
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["skip-rules"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

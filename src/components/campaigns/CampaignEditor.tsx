@@ -11,6 +11,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Eye, Send, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,7 +167,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
       toast.success("Draft deleted");
       navigate({ to: "/campaigns" });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   async function onSend() {
@@ -176,7 +178,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
         const saved = await saveM.mutateAsync();
         id = saved.id;
       } catch (e) {
-        toast.error((e as Error).message);
+        toast.error(readableError(e, i18n.t("common.notSaved")));
         return;
       }
     }

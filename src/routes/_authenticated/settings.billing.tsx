@@ -47,6 +47,8 @@ import { platform } from "@/lib/native";
 import { saasPurchaseAllowed, BILLING_MANAGED_OUTSIDE_APP } from "@/lib/app-store-billing";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { appUrl } from "@/lib/app-origin";
 import { titleHead } from "@/lib/page-title";
 import { ExportDataCard } from "@/components/billing/ExportDataCard";
@@ -174,7 +176,7 @@ function BillingPage() {
       );
       invalidateBilling();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const resumeSub = useMutation({
     mutationFn: () => resumeFn(),
@@ -182,7 +184,7 @@ function BillingPage() {
       toast.success("Subscription resumed");
       invalidateBilling();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const refresh = useMutation({
     mutationFn: () => refreshFn(),
@@ -215,7 +217,7 @@ function BillingPage() {
         setCheckout({ planId: vars.planId, interval: vars.interval });
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const currentInterval: BillingInterval | null = (subInfo as any)?.planInterval ?? null;
@@ -507,7 +509,7 @@ function PaymentMethodsCard() {
       toast.success("Default card updated");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const remove = useMutation({
     mutationFn: (paymentMethodId: string) => removeFn({ data: { paymentMethodId } }),
@@ -515,7 +517,7 @@ function PaymentMethodsCard() {
       toast.success("Card removed");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const methods = data?.methods ?? [];
@@ -673,7 +675,7 @@ function OrgCardSetupInner({ onDone, onCancel }: { onDone: () => void; onCancel:
       toast.success(`Added ${r.brand ?? "card"} ****${r.last4 ?? ""}. It's now your default card`);
       onDone();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(readableError(err, "Card wasn't saved. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -727,7 +729,7 @@ function PlatformAddonsSection({ planInterval }: { planInterval: BillingInterval
       );
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const cancel = useMutation({
     mutationFn: (addonId: string) => cancelFn({ data: { addonId } }),
@@ -735,7 +737,7 @@ function PlatformAddonsSection({ planInterval }: { planInterval: BillingInterval
       toast.success("Add-on removed");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const addingId = subscribe.isPending ? (subscribe.variables as string) : null;
   const removingId = cancel.isPending ? (cancel.variables as string) : null;

@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/useMyRole";
 import { setLessonSessionUse } from "@/lib/training-packages.functions";
@@ -29,7 +31,7 @@ export function LessonSessionUse({
       for (const key of [["visit-detail", visit.id], ["client-packages"], ["training-session"]])
         void qc.invalidateQueries({ queryKey: key });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   if (!visit.client_package_id || !["skipped", "missed"].includes(visit.status)) return null;
   return (
