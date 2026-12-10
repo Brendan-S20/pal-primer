@@ -544,7 +544,9 @@ function AdjustmentTrail() {
       rows={q.data?.rows ?? []}
       audience="franchise"
       isLoading={q.isLoading}
-      error={q.error ? (q.error as Error).message : null}
+      failed={q.isError}
+      onRetry={() => void q.refetch()}
+      retrying={q.isFetching}
     />
   );
 }
