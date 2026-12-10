@@ -151,8 +151,25 @@ export default defineConfig({
         // as it always has. The server-side SUPABASE_URL below is different:
         // client.server.ts requires it to boot, and no server function's
         // answer is measured by these sweeps.
+        //
+        // ── AND IT POINTS WHERE NOTHING CAN ANSWER ──────────────────────
+        //
+        // It said 127.0.0.1:54421 until 2026-12-10, which is the port the
+        // local Supabase stack listens on (CLAUDE.md, supabase/config.toml).
+        // On a GitHub-hosted runner nothing is there, so a server-side read
+        // in a loader is refused, the loader falls back to the browser, and
+        // the stub answers. On a machine where that stack IS up — a
+        // developer's, or a self-hosted runner, which PORTABLE_RUNNER_JSON
+        // can switch to without a commit — the same read reaches a real,
+        // empty database and gets a real "no such business". signup.$slug's
+        // loader turns that into notFound(), so every /signup/<stub-slug>
+        // case drew "This page isn't available" and 25 cases in
+        // the-half-of-the-product-the-customer-uses and
+        // five-surfaces-564-asked-to-see failed on main for reasons that
+        // were never in the code. Port 1 refuses on every machine, so the
+        // sweep measures the stub everywhere it runs.
         env: {
-          SUPABASE_URL: "http://127.0.0.1:54421",
+          SUPABASE_URL: "http://127.0.0.1:1",
           SUPABASE_PUBLISHABLE_KEY: "sb_publishable_placeholder",
           SUPABASE_PROJECT_ID: "localdev",
           SERVICE_ROLE_KEY: "sb_secret_placeholder",
