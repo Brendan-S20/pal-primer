@@ -20,6 +20,8 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe as StripeJs } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { CreditCard, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/client-detail/primitives";
@@ -166,7 +168,7 @@ export function StaffInvoicePayForm({
       toast.success(parts.length ? `Payment collected: ${parts.join(", ")}.` : "Invoice settled.");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // 2. Account credit only.
@@ -180,7 +182,7 @@ export function StaffInvoicePayForm({
       );
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // 3. New card entry via the Payment Element.
@@ -224,7 +226,7 @@ export function StaffInvoicePayForm({
       }
     },
     onSuccess: (r) => setIntent(r),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // No saved card and no credit → card entry is the only path; open it

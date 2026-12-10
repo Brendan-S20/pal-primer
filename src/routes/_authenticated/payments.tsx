@@ -38,6 +38,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
 import { connectAppearanceFor } from "@/lib/connect-appearance";
@@ -88,7 +90,7 @@ function PaymentsSettings() {
   const ensure = useMutation({
     mutationFn: () => ensureFn(),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["stripe-connect"] }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const refresh = useMutation({
     mutationFn: () => refreshFn(),
@@ -96,7 +98,7 @@ function PaymentsSettings() {
       toast.success("Status refreshed");
       qc.invalidateQueries({ queryKey: ["stripe-connect"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const { confirm, dialog } = useConfirmDialog();
   const disconnect = useMutation({
@@ -105,14 +107,14 @@ function PaymentsSettings() {
       toast.success("Stripe disconnected");
       qc.invalidateQueries({ queryKey: ["stripe-connect"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const hostedFallback = useMutation({
     mutationFn: () => startFn({ data: { origin: window.location.origin } }),
     onSuccess: (r: any) => {
       if (r?.url) window.location.href = r.url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const auditFn = useServerFn(auditClientCardRefs);
   const auditCards = useMutation({
@@ -130,7 +132,7 @@ function PaymentsSettings() {
         );
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // FETCHED, NOT IMPORTED, and that is the whole point of the round trip.
@@ -387,7 +389,7 @@ function TipsCard() {
       qc.invalidateQueries({ queryKey: ["tip-settings"] });
       toast.success(r.tipsEnabled ? "Clients can now add a tip" : "Tips turned off");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading tip settings…</p>;
@@ -447,7 +449,7 @@ function ProcessingFeeCard() {
       invalidate();
       toast.success("Saved");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const attest = useMutation({
     mutationFn: (attested: boolean) => attestFn({ data: { attested } }),
@@ -455,7 +457,7 @@ function ProcessingFeeCard() {
       invalidate();
       toast.success(attested ? "Card surcharging enabled" : "Card surcharging turned off");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading fee settings…</p>;

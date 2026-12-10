@@ -32,7 +32,7 @@ vi.mock("@/lib/dismissible", () => ({ useDismissed: () => ({ dismissed: false, d
 vi.mock("@/lib/motion/use-motion-list", () => ({ useMotionList: () => null }));
 vi.mock("@/components/motion/CountUp", () => ({ CountUp: ({ value, format }: any) => createElement("span", null, format ? format(value) : value) }));
 vi.mock("@/lib/native", () => ({ platform: () => "web" }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key === "common.loading" ? "Loading" : key, i18n: { language: "en" } }) }));
+vi.mock("react-i18next", () => ({ initReactI18next: { type: "3rdParty", init: () => {} }, useTranslation: () => ({ t: (key: string) => key === "common.loading" ? "Loading" : key, i18n: { language: "en" } }) }));
 
 import { Route as DashboardRoute } from "@/routes/_authenticated/dashboard";
 import { Route as ClientsRoute } from "@/routes/_authenticated/clients.index";

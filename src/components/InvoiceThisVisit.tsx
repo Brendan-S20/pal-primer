@@ -19,6 +19,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { usePermissions } from "@/hooks/useMyRole";
@@ -64,7 +66,7 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
                   poll: statusFn,
                   onSent: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
                 }),
-              (e: Error) => toast.error(e.message),
+              (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
             );
           },
         },

@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { isStaleWriteError, STALE_WRITE_MESSAGE, STALE_WRITE_TITLE } from "@/lib/stale-write";
 
 /**
@@ -15,5 +16,5 @@ export function toastSaveError(e: unknown, reload: () => void, fallback = "Could
     });
     return;
   }
-  toast.error(e instanceof Error && e.message ? e.message : fallback);
+  toast.error(readableError(e, fallback));
 }

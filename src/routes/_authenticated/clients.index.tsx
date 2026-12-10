@@ -9,6 +9,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   bulkTagClients,
   getClientsFirstLoad,
@@ -238,7 +240,7 @@ function ClientsList() {
       const all = await fn({ data: { ...filters, all: true } });
       exportClientsCsv(all.rows);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message); // #1331 needs-wording: a failed load, not a save
     } finally {
       setExporting(false);
     }
@@ -271,7 +273,7 @@ function ClientsList() {
       const all = await fn({ data: { ...filters, all: true } });
       setAllMatching(all.rows);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message); // #1331 needs-wording: a failed load, not a save
     } finally {
       setSelectingAll(false);
     }
@@ -294,7 +296,7 @@ function ClientsList() {
       clearSelection();
       qc.invalidateQueries({ queryKey: ["clients"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Lift the imported-clients communications hold in bulk — same per-client
@@ -316,7 +318,7 @@ function ClientsList() {
       clearSelection();
       qc.invalidateQueries({ queryKey: ["clients"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Bulk tags: one tag added to, or taken off, every selected client.
@@ -357,7 +359,7 @@ function ClientsList() {
       setTagAction(null);
       qc.invalidateQueries({ queryKey: ["clients"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
