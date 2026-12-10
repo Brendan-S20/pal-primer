@@ -58,6 +58,22 @@ describe("what may be written to a device", () => {
     expect(isPersistableQueryKey(["my-day-exports"])).toBe(false);
   });
 
+  it("stores a groom's extras only under the one key the card reads", () => {
+    // GroomVisitExtras keys it ["groom-visit-extras", visitId], read and
+    // write alike. Anything else under the root is not that answer, and a
+    // root match alone would put it on the device too.
+    expect(isPersistableQueryKey(["groom-visit-extras", "visit-1"])).toBe(true);
+    for (const key of [
+      ["groom-visit-extras"],
+      ["groom-visit-extras", ""],
+      ["groom-visit-extras", 42],
+      ["groom-visit-extras", { visitId: "visit-1" }],
+      ["groom-visit-extras", "visit-1", "prices"],
+    ]) {
+      expect(isPersistableQueryKey(key), JSON.stringify(key)).toBe(false);
+    }
+  });
+
   it("rejects malformed keys instead of throwing during a cache write", () => {
     expect(isPersistableQueryKey([])).toBe(false);
     expect(isPersistableQueryKey("my-day")).toBe(false);
