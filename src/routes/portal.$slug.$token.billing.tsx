@@ -12,6 +12,7 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { toast } from "sonner";
+import { LoadError } from "@/components/LoadError";
 import {
   portalCreateSetupIntent,
   portalFinalizeCardSetup,
@@ -21,7 +22,9 @@ import {
   usePortalCtx,
   EmptyBox,
   InvoiceStatusBadge,
+  PortalLoadFailed,
   PromoRedeemCard,
+  portalError,
   TopupRow,
   fmtDayShort,
   money,
@@ -113,7 +116,7 @@ function PortalBilling() {
         to: "/portal/$slug/$token/pay/$invoiceId",
         params: { slug, token, invoiceId: r.invoiceId },
       }),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   return (
@@ -229,7 +232,10 @@ function PortalBilling() {
         </p>
       </div>
 
-      <PromoRedeemCard onSubmit={(code) => promoMut.mutate(code)} pending={promoMut.isPending} />
+      <PromoRedeemCard
+        onSubmit={(code) => promoMut.mutateAsync(code)}
+        pending={promoMut.isPending}
+      />
 
       <div>
         <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Invoices</p>
@@ -248,7 +254,13 @@ function PortalBilling() {
             )}
           </p>
         )}
-        {(invoicesQ.data?.invoices ?? []).length === 0 ? (
+        {invoicesQ.isError ? (
+          <LoadError
+            what="your invoices"
+            onRetry={() => invoicesQ.refetch()}
+            retrying={invoicesQ.isFetching}
+          />
+        ) : (invoicesQ.data?.invoices ?? []).length === 0 ? (
           <EmptyBox
             title="No invoices yet"
             body="Your first invoice will appear here after service."
@@ -356,6 +368,9 @@ function PortalBilling() {
         )}
       </div>
 
+      {subsQ.isError && (
+        <PortalLoadFailed onRetry={() => subsQ.refetch()} retrying={subsQ.isFetching} />
+      )}
       {(subsQ.data ?? []).length > 0 && (
         <div>
           <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
@@ -397,7 +412,7 @@ function CardSetup({ token, onDone }: { token: string; onDone: () => void }) {
 
   if (q.isLoading)
     return <p className="text-xs text-muted-foreground">Loading secure card form…</p>;
-  if (q.error) return <p className="text-xs text-destructive">{(q.error as Error).message}</p>;
+  if (q.error) return <p className="text-xs text-destructive">{portalError(q.error)}</p>;
   if (!q.data || !stripePromise) return null;
 
   return (
@@ -436,7 +451,7 @@ function CardSetupInner({ token, onDone }: { token: string; onDone: () => void }
       toast.success("Card saved");
       onDone();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(portalError(err));
     } finally {
       setBusy(false);
     }

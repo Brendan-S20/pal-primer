@@ -5,7 +5,7 @@ import { Building2, Dog, Sparkles, CheckCircle2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   usePortalCtx, StationsPanel, DogsGrid, AddonCard, EmptyBox,
-  money, fmtDayShort, friendlyFrequency,
+  money, fmtDayShort, friendlyFrequency, PortalLoadFailed,
 } from "@/lib/portal-ui";
 import { portalListProperties } from "@/lib/portal.functions";
 import { WalkAccessCard } from "@/components/portal/WalkAccessCard";
@@ -72,14 +72,20 @@ function PortalProperty() {
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
             <Building2 className="h-4 w-4 shrink-0" /> Property & stations
           </h2>
-          <StationsPanel rows={stationsQ.data ?? []} />
+          {stationsQ.isError ? (
+            <PortalLoadFailed onRetry={() => stationsQ.refetch()} retrying={stationsQ.isFetching} />
+          ) : (
+            <StationsPanel rows={stationsQ.data ?? []} />
+          )}
         </section>
       ) : (
         <section>
           <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
             <Dog className="h-4 w-4 shrink-0" /> Your dogs on file
           </h2>
-          {(dogsQ.data ?? []).length === 0 ? (
+          {dogsQ.isError ? (
+            <PortalLoadFailed onRetry={() => dogsQ.refetch()} retrying={dogsQ.isFetching} />
+          ) : (dogsQ.data ?? []).length === 0 ? (
             <EmptyBox icon={<Dog className="h-6 w-6 shrink-0" />}
               title="No dogs on file yet"
               body="Text the office and we'll add them to your account." />

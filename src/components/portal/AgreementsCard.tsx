@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { portalGetAgreements, portalSignAgreement } from "@/lib/portal-agreements.functions";
 import { SIGNER_NAME_MAX, type Agreement } from "@/lib/agreements";
-import { usePortalCtx, usePortalTimezone, fmtDayShort } from "@/lib/portal-ui";
+import { usePortalCtx, usePortalTimezone, fmtDayShort, portalError } from "@/lib/portal-ui";
 import { orgLocalDay } from "@/lib/org-day";
 
 /** The business's terms on the portal's Home: what is waiting for a
@@ -82,7 +82,7 @@ function SignForm({ agreement, preview }: { agreement: Agreement; preview: boole
         },
       }),
     onSuccess: () => toast.success("Signed. Thank you."),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
     // Both ways: a refusal usually means the wording moved under the reader.
     onSettled: () => qc.invalidateQueries({ queryKey: ["portal", token, "agreements"] }),
   });

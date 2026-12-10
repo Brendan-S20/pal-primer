@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import {
   Camera,
   CheckCircle2,
@@ -355,7 +356,7 @@ export function usePortal(token: string, slug?: string) {
     // successful email-code request, reading as "still broken" (P0.5) —
     // clear stale error toasts the moment a code goes out successfully.
     onSuccess: () => toast.dismiss(),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const verifyOtpMut = useMutation({
     mutationFn: (code: string) => verifyOtpFn({ data: { token, code } }),
@@ -372,7 +373,7 @@ export function usePortal(token: string, slug?: string) {
         window.location.assign(slug ? `/portal/${slug}/${token}` : `/portal/${token}`);
       }
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   const concernMut = useMutation({
@@ -382,14 +383,14 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Thanks, we'll follow up shortly.");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   // No success toast: the dialog that asked says thank you itself, in the
   // business's name, and a toast on top of it would say it twice.
   const recleanMut = useMutation({
     mutationFn: (v: { visitId: string; message: string }) => recleanFn({ data: { token, ...v } }),
     onSuccess: () => invalidatePortal(),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   // With the business's policy on approval (#730) the change waits for the
   // owner, and the toast says so rather than claiming it happened.
@@ -406,7 +407,7 @@ export function usePortal(token: string, slug?: string) {
       );
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const rescheduleMut = useMutation({
     mutationFn: (v: {
@@ -421,7 +422,7 @@ export function usePortal(token: string, slug?: string) {
       );
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const withdrawChangeMut = useMutation({
     mutationFn: (requestId: string) => withdrawChangeFn({ data: { token, requestId } }),
@@ -429,7 +430,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Request withdrawn");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const freqMut = useMutation({
     mutationFn: (v: {
@@ -444,7 +445,7 @@ export function usePortal(token: string, slug?: string) {
       );
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const subscribeAddonMut = useMutation({
     mutationFn: (v: {
@@ -458,7 +459,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Request sent. We'll confirm it shortly.");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const cancelAddonMut = useMutation({
     mutationFn: (addonSubscriptionId: string) =>
@@ -467,7 +468,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Add-on canceled");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const setAutopayMut = useMutation({
     mutationFn: (enabled: boolean) => setAutopayFn({ data: { token, enabled } }),
@@ -475,7 +476,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success(r.enabled ? "Autopay on" : "Autopay off");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const removeCardMut = useMutation({
     mutationFn: () => removeCardFn({ data: { token } }),
@@ -483,7 +484,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Card removed");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const paySavedMut = useMutation({
     mutationFn: (invoiceId: string) => payWithSavedFn({ data: { token, invoiceId } }),
@@ -491,7 +492,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success("Payment submitted");
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const vacationMut = useMutation({
     mutationFn: (v: { startDate: string; endDate: string; reason: string }) =>
@@ -504,7 +505,7 @@ export function usePortal(token: string, slug?: string) {
       );
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const promoMut = useMutation({
     mutationFn: (code: string) => promoFn({ data: { token, code } }),
@@ -512,7 +513,7 @@ export function usePortal(token: string, slug?: string) {
       toast.success(`${money(r.creditCents)} credit added to your account`);
       invalidatePortal();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   return {
@@ -849,7 +850,7 @@ export function PortalGenericEntry({ slug }: { slug: string }) {
       toast.dismiss();
       setStep("code");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const verifyMut = useMutation({
     mutationFn: (code: string) => verifyFn({ data: { slug, contact, code } }),
@@ -861,22 +862,29 @@ export function PortalGenericEntry({ slug }: { slug: string }) {
         setStep("pick");
       }
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const chooseMut = useMutation({
     mutationFn: (clientId: string) => chooseFn({ data: { clientId } }),
     onSuccess: (r: any) => goToPortal(r.slug, r.token),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   const redeemMut = useMutation({
     mutationFn: (code: string) => redeemFn({ data: { slug, code } }),
     onSuccess: (r: any) => goToPortal(r.slug, r.token),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   if (orgQ.isLoading) {
     return (
       <div className="mx-auto max-w-md p-8 text-center text-sm text-muted-foreground">Loading…</div>
+    );
+  }
+  if (orgQ.isError) {
+    return (
+      <PortalBrandedShell branding={null}>
+        <PortalLoadFailed onRetry={() => orgQ.refetch()} retrying={orgQ.isFetching} />
+      </PortalBrandedShell>
     );
   }
   if (!org?.found) {
@@ -1039,6 +1047,43 @@ export function usePortalTimezone(): string {
 
 /* ────────────────────────── reusable UI ───────────────────────── */
 
+/** The sentence the portal already ends its "can't load your account" screen
+ *  with. Also the fallback for a failed save whose server text is a developer's
+ *  (a validation list), via readableError. */
+export const PORTAL_TRY_AGAIN = "Try again in a minute, or reply to any of our texts or emails.";
+
+/** What a toast shows for a failed portal call. */
+export function portalError(e: unknown): string {
+  return readableError(e, PORTAL_TRY_AGAIN);
+}
+
+/** A failed read, drawn as a failure and not as an empty list. Without it a
+ *  query that errored falls through `data ?? []` and prints "No visits",
+ *  "No invoices yet" or "No dogs on file yet". Both sentences are the ones the
+ *  portal's own "We can't load your account right now" screen already says. */
+export function PortalLoadFailed({
+  onRetry,
+  retrying = false,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
+    >
+      <div className="min-w-0 text-destructive">
+        <p>This is on our side. Nothing about your service has changed.</p>
+        <p className="mt-1">{PORTAL_TRY_AGAIN}</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
+        {retrying ? "Retrying…" : "Retry"}
+      </Button>
+    </div>
+  );
+}
+
 export function EmptyBox({
   icon,
   title,
@@ -1107,7 +1152,12 @@ export function UpcomingVisitsList({
   skipBillablePct?: number;
   /** acceptedFeeCents: the late fee the row SHOWED, or null when none.
    *  requestKey: one per press of the confirm button (#730 review, 1). */
-  onSkip: (id: string, reason: string, acceptedFeeCents: number | null, requestKey: string) => void;
+  onSkip: (
+    id: string,
+    reason: string,
+    acceptedFeeCents: number | null,
+    requestKey: string,
+  ) => void | Promise<unknown>;
   onReschedule: (
     id: string,
     newDate: string,
@@ -1162,8 +1212,16 @@ function VisitRow({
    *  default org, and zero is the honest majority case — see the note by the
    *  copy below. */
   skipBillablePct?: number;
-  onSkip: (reason: string, acceptedFeeCents: number | null, requestKey: string) => void;
-  onReschedule: (newDate: string, acceptedFeeCents: number | null, requestKey: string) => void;
+  onSkip: (
+    reason: string,
+    acceptedFeeCents: number | null,
+    requestKey: string,
+  ) => void | Promise<unknown>;
+  onReschedule: (
+    newDate: string,
+    acceptedFeeCents: number | null,
+    requestKey: string,
+  ) => void | Promise<unknown>;
   onWithdraw?: (requestId: string) => void;
 }) {
   const tz = usePortalTimezone();
@@ -1405,8 +1463,16 @@ function VisitRow({
           <Button
             size="sm"
             disabled={blockedOnFee}
-            onClick={() => {
-              onReschedule(newDate, feeNow > 0 ? feeNow : null, requestKey);
+            onClick={async () => {
+              // The panel closes and the retry key rotates only once the
+              // server has answered yes. On a failure the toast says so and
+              // the form is still here, with the same key, so a second tap
+              // cannot book a second late-change fee.
+              try {
+                await onReschedule(newDate, feeNow > 0 ? feeNow : null, requestKey);
+              } catch {
+                return;
+              }
               setReschedOpen(false);
               setAcceptedFee(null);
               setRequestKey(newRequestKey());
@@ -1431,8 +1497,12 @@ function VisitRow({
           <Button
             size="sm"
             disabled={blockedOnFee}
-            onClick={() => {
-              onSkip(reason, feeNow > 0 ? feeNow : null, requestKey);
+            onClick={async () => {
+              try {
+                await onSkip(reason, feeNow > 0 ? feeNow : null, requestKey);
+              } catch {
+                return;
+              }
               setSkipOpen(false);
               setReason("");
               setAcceptedFee(null);
@@ -1796,7 +1866,7 @@ export function PromoRedeemCard({
   onSubmit,
   pending,
 }: {
-  onSubmit: (code: string) => void;
+  onSubmit: (code: string) => void | Promise<unknown>;
   pending: boolean;
 }) {
   const [code, setCode] = useState("");
@@ -1813,8 +1883,12 @@ export function PromoRedeemCard({
         <Button
           size="sm"
           disabled={pending || !code.trim()}
-          onClick={() => {
-            onSubmit(code.trim());
+          onClick={async () => {
+            try {
+              await onSubmit(code.trim());
+            } catch {
+              return; // the toast has said why; keep the code for another try
+            }
             setCode("");
           }}
         >
@@ -1842,7 +1916,7 @@ export function ServiceHistorySection({
     data: { token: string; paths: string[] };
   }) => Promise<{ urls: Record<string, string> }>;
   token: string;
-  onReport: (visitId: string, category: string, message: string) => void;
+  onReport: (visitId: string, category: string, message: string) => void | Promise<unknown>;
   reporting: boolean;
   /** The re-clean guarantee. Omitted or a window of 0: no offer is drawn. */
   reclean?: {
@@ -2141,7 +2215,7 @@ function ConcernButton({
 }: {
   options: Array<{ value: string; label: string }>;
   placeholder: string;
-  onSubmit: (cat: string, msg: string) => void;
+  onSubmit: (cat: string, msg: string) => void | Promise<unknown>;
   pending: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -2192,8 +2266,15 @@ function ConcernButton({
             </Button>
             <Button
               disabled={pending}
-              onClick={() => {
-                onSubmit(cat, msg);
+              onClick={async () => {
+                // Close and clear only once the office has the report. On a
+                // failure the mutation's toast says so, and the dialog still
+                // holds what was typed.
+                try {
+                  await onSubmit(cat, msg);
+                } catch {
+                  return;
+                }
                 setOpen(false);
                 setMsg("");
               }}
@@ -2381,8 +2462,12 @@ export function ReportGeneralConcern({
         <Button
           size="sm"
           disabled={pending || !msg.trim()}
-          onClick={() => {
-            onSubmit(cat, msg);
+          onClick={async () => {
+            try {
+              await onSubmit(cat, msg);
+            } catch {
+              return; // the toast has said why; keep what was typed
+            }
             setMsg("");
           }}
         >
@@ -2402,6 +2487,7 @@ export function PortalChangeRequestsList({ token }: { token: string }) {
     queryKey: ["portal", token, "change-requests"],
     queryFn: () => listFn({ data: { token } }),
   });
+  if (q.isError) return <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />;
   const rows = q.data ?? [];
   if (rows.length === 0) return null;
   return (

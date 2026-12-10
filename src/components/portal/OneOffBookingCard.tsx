@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { portalOneOffBookingOptions, portalRequestOneOff } from "@/lib/portal.functions";
 import { oneOffPriceFor } from "@/lib/one-off-booking";
-import { fmtDay, fmtDayShort, money, usePortalCtx } from "@/lib/portal-ui";
+import { fmtDay, fmtDayShort, money, portalError, usePortalCtx } from "@/lib/portal-ui";
 import { windowLabel, type WalkWindow } from "@/lib/walk-windows";
 
 const selectClass =
@@ -101,7 +101,7 @@ export function OneOffBookingCard() {
       setWindowKey("");
       invalidatePortal();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   if (q.isLoading || !opts) return null;

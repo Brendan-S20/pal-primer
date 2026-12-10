@@ -9,6 +9,7 @@ import {
   PlanRow,
   VacationHoldCard,
   EmptyBox,
+  PortalLoadFailed,
   ServiceHistorySection,
 } from "@/lib/portal-ui";
 import { usePortalWalks, WalkReportsSection } from "@/components/portal/WalkReports";
@@ -62,7 +63,9 @@ function PortalVisits() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <CalendarDays className="h-4 w-4 shrink-0" /> Upcoming visits
         </h2>
-        {(visitsQ.data ?? []).length === 0 ? (
+        {visitsQ.isError ? (
+          <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
+        ) : (visitsQ.data ?? []).length === 0 ? (
           <EmptyBox
             icon={<CalendarDays className="h-6 w-6 shrink-0" />}
             title="No visits scheduled yet"
@@ -83,16 +86,19 @@ function PortalVisits() {
             // a missing field must not invent a charge on screen.
             skipBillablePct={Number(c?.skip_billable_pct ?? 0)}
             onSkip={(id, reason, acceptedFeeCents, idempotencyKey) =>
-              skipMut.mutate({ visitId: id, reason, acceptedFeeCents, idempotencyKey })
+              skipMut.mutateAsync({ visitId: id, reason, acceptedFeeCents, idempotencyKey })
             }
             onReschedule={(id, newDate, acceptedFeeCents, idempotencyKey) =>
-              rescheduleMut.mutate({ visitId: id, newDate, acceptedFeeCents, idempotencyKey })
+              rescheduleMut.mutateAsync({ visitId: id, newDate, acceptedFeeCents, idempotencyKey })
             }
             onWithdraw={(requestId) => withdrawChangeMut.mutate(requestId)}
           />
         )}
       </section>
 
+      {subsQ.isError && (
+        <PortalLoadFailed onRetry={() => subsQ.refetch()} retrying={subsQ.isFetching} />
+      )}
       {(subsQ.data ?? []).length > 0 && (
         <section>
           <h2 className="mb-2 text-lg font-semibold">Your plan</h2>
@@ -133,29 +139,33 @@ function PortalVisits() {
       <WalkReportsSection reports={walks.reports} />
 
       {/* Past visits belong with visits, not under Requests (G4). */}
-      <ServiceHistorySection
-        rows={historyQ.data ?? []}
-        signPhotos={signPhotosFn}
-        token={token}
-        onReport={(visitId, category, message) =>
-          concernMut.mutate({ visitId, category: category as any, message })
-        }
-        reporting={concernMut.isPending}
-        petWaste={(c as { pet_waste?: boolean } | undefined)?.pet_waste !== false}
-        // The window comes from portalGetClient, read from the same column
-        // portal_request_reclean refuses against. 0 means the owner switched
-        // the guarantee off, and then nothing is offered.
-        reclean={
-          Number(c?.reclean_window_hours ?? 0) > 0
-            ? {
-                windowHours: Number(c.reclean_window_hours),
-                businessName: c?.org_name || "The team",
-                requestedVisitIds,
-                onRequest: (visitId, message) => recleanMut.mutateAsync({ visitId, message }),
-              }
-            : undefined
-        }
-      />
+      {historyQ.isError ? (
+        <PortalLoadFailed onRetry={() => historyQ.refetch()} retrying={historyQ.isFetching} />
+      ) : (
+        <ServiceHistorySection
+          rows={historyQ.data ?? []}
+          signPhotos={signPhotosFn}
+          token={token}
+          onReport={(visitId, category, message) =>
+            concernMut.mutateAsync({ visitId, category: category as any, message })
+          }
+          reporting={concernMut.isPending}
+          petWaste={(c as { pet_waste?: boolean } | undefined)?.pet_waste !== false}
+          // The window comes from portalGetClient, read from the same column
+          // portal_request_reclean refuses against. 0 means the owner switched
+          // the guarantee off, and then nothing is offered.
+          reclean={
+            Number(c?.reclean_window_hours ?? 0) > 0
+              ? {
+                  windowHours: Number(c.reclean_window_hours),
+                  businessName: c?.org_name || "The team",
+                  requestedVisitIds,
+                  onRequest: (visitId, message) => recleanMut.mutateAsync({ visitId, message }),
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

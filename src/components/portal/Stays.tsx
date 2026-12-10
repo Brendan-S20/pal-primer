@@ -16,7 +16,7 @@ import {
   portalListStays,
   portalRequestStay,
 } from "@/lib/portal-stays.functions";
-import { money, usePortalCtx, usePortalTimezone } from "@/lib/portal-ui";
+import { money, portalError, usePortalCtx, usePortalTimezone } from "@/lib/portal-ui";
 import { orgToday } from "@/lib/org-day";
 import {
   DEFAULT_DROP_IN_WINDOW,
@@ -112,7 +112,7 @@ export function PortalStayRequest() {
       invalidatePortal();
       qc.invalidateQueries({ queryKey: ["portal", token, "stays"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   if (!opts?.offered)
     return q.isError ? (
@@ -449,7 +449,7 @@ function PortalAddPet({
       setNote("");
       setOpen(false);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
   if (!open)
     return (

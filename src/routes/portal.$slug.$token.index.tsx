@@ -8,6 +8,7 @@ import {
   usePortalCtx,
   usePortalTimezone,
   EmptyBox,
+  PortalLoadFailed,
   fmtDay,
   fmtDayShort,
   relativeFromToday,
@@ -82,6 +83,8 @@ function PortalHome() {
               </Link>
             </div>
           </div>
+        ) : visitsQ.isError ? (
+          <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
         ) : (
           <EmptyBox
             icon={<CalendarDays className="h-6 w-6 shrink-0" />}
@@ -122,6 +125,8 @@ function PortalHome() {
             </div>
           </div>
         </section>
+      ) : invoicesQ.isError ? (
+        <PortalLoadFailed onRetry={() => invoicesQ.refetch()} retrying={invoicesQ.isFetching} />
       ) : null}
 
       {/* The way in to Grooming, for a client whose business runs it. */}
@@ -155,7 +160,9 @@ function PortalHome() {
         <h2 className="mb-2 text-lg font-semibold flex items-center gap-2">
           <Camera className="h-4 w-4 shrink-0" /> Recent service
         </h2>
-        {recent.length === 0 ? (
+        {historyQ.isError ? (
+          <PortalLoadFailed onRetry={() => historyQ.refetch()} retrying={historyQ.isFetching} />
+        ) : recent.length === 0 ? (
           <EmptyBox
             icon={<Camera className="h-6 w-6 shrink-0" />}
             title="No completed visits yet"

@@ -9,7 +9,14 @@ import { PushToggle } from "@/components/PushToggle";
 import { Switch } from "@/components/ui/switch";
 import { ClientSmsConsentWordingText } from "@/components/ClientSmsConsentWordingText";
 import type { ClientSmsConsentWording } from "@/lib/client-sms-consent";
-import { usePortalCtx, ReferralCard, EmptyBox, VacationHoldCard } from "@/lib/portal-ui";
+import {
+  usePortalCtx,
+  ReferralCard,
+  EmptyBox,
+  VacationHoldCard,
+  PortalLoadFailed,
+  portalError,
+} from "@/lib/portal-ui";
 import { PORTAL_FREQUENCY_VALUES, cadenceLabel, frequencyLabel } from "@/lib/frequency-request";
 import {
   portalSelfServeOptions,
@@ -60,7 +67,9 @@ function PortalAccount() {
           <Gift className="h-4 w-4 shrink-0" />{" "}
           {isCommercial ? "Refer another property" : "Refer a neighbor"}
         </h2>
-        {referralQ.data?.referral_code ? (
+        {referralQ.isError ? (
+          <PortalLoadFailed onRetry={() => referralQ.refetch()} retrying={referralQ.isFetching} />
+        ) : referralQ.data?.referral_code ? (
           <ReferralCard
             code={referralQ.data.referral_code}
             orgName={c?.org_name ?? ""}
@@ -137,7 +146,7 @@ function SelfServeSection({ token }: { token: string }) {
       );
       optsQ.refetch();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   if (!opts || (!opts.allowVacationHold && !opts.allowFrequencyChange)) return null;
@@ -232,7 +241,7 @@ function TextOptIn({ token, client }: { token: string; client: any }) {
       toast.success(optIn ? "You're opted in to texts." : "You won't receive texts.");
       qc.invalidateQueries({ queryKey: ["portal", token, "client"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   // Nothing to agree to without a number. Offering the toggle would let

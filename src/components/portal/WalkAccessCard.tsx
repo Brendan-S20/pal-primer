@@ -29,7 +29,7 @@ import {
   ACCESS_METHOD_LABEL,
   isAccessMethod,
 } from "@/lib/walk-access";
-import { usePortalCtx } from "@/lib/portal-ui";
+import { portalError, usePortalCtx } from "@/lib/portal-ui";
 
 const selectClass =
   "h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm touch:min-h-11";
@@ -89,7 +89,7 @@ function AccessForm({ access, showAddress }: { access: PortalAccess; showAddress
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["portal", token, "access"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(portalError(e)),
   });
 
   const methodChanged = method !== (access.accessMethod ?? "");
