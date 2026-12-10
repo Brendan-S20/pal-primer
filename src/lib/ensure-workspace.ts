@@ -194,6 +194,47 @@ export type BootstrapOverrides = {
  *  in the session supplies a real business name. */
 export const NEEDS_ORG_NAME = "needs-org-name" as const;
 
+/** How long after a business is created a missing signup phone is still
+ *  retried. Past it, an empty contact phone is the owner's own choice. */
+export const CONTACT_RETRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * #1305: when the phone/contact save failed during setup, the business and
+ * owner role already existed, so every later sign-in took the "existing role"
+ * branch and never tried again. The number typed at signup is still in the
+ * account's metadata, so a new business owner whose contact phone is still
+ * empty gets one quiet retry here. It reuses bootstrapOrganization, which
+ * fills only blanks and never overwrites. Nothing is shown: a failure is
+ * logged, and the next sign-in tries again within the window.
+ */
+async function retryMissingSignupContact(
+  user: BootstrapUser,
+  role: { role?: string | null; organization_id?: string | null },
+): Promise<void> {
+  try {
+    const md = user.user_metadata ?? {};
+    const phone = typeof md.phone === "string" ? md.phone.trim() : "";
+    if (!phone || role.role !== "owner" || !role.organization_id) return;
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("contact_phone, created_at")
+      .eq("id", role.organization_id)
+      .maybeSingle();
+    if (!org || (org.contact_phone ?? "").trim()) return;
+    const age = Date.now() - new Date(org.created_at as string).getTime();
+    if (!Number.isFinite(age) || age > CONTACT_RETRY_WINDOW_MS) return;
+    const name = (typeof md.org_name === "string" && md.org_name.trim()) || "Workspace";
+    const display =
+      (typeof md.display_name === "string" && md.display_name.trim()) ||
+      (typeof md.full_name === "string" && md.full_name.trim()) ||
+      (user.email ?? "").split("@")[0] ||
+      "Owner";
+    await bootstrapOrganization({ data: { orgName: name, displayName: display, phone } });
+  } catch (err) {
+    console.error("retrying the signup phone failed", err);
+  }
+}
+
 /**
  * If the user has no org membership yet (email-confirmation flow: bootstrap was
  * deferred from signup), create the org + owner role now using the metadata
@@ -226,10 +267,11 @@ export async function ensureBootstrapped(
 
   const { data: existing } = await supabase
     .from("user_roles")
-    .select("role")
+    .select("role, organization_id")
     .eq("user_id", user.id)
     .maybeSingle();
   if (existing) {
+    await retryMissingSignupContact(user, existing);
     // A member who still carries the signup marker (joined through an
     // invitation the database accepted) has it cleared now, so that being
     // taken off this business later cannot read as an unfinished signup
