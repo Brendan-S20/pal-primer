@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Plus, X } from "lucide-react";
 import {
   createZone,
@@ -728,7 +730,7 @@ export function ZoneDrawer({
       setDirty(false);
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const showResidential = zoneType !== "commercial";

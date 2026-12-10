@@ -4,6 +4,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -39,7 +41,7 @@ export function ZoneEnabledSwitch({
       qc.invalidateQueries({ queryKey: ["zone-coverage"] });
       onChanged?.(r.enabled);
     },
-    onError: (e: unknown) => toast.error((e as Error).message),
+    onError: (e: unknown) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const onCheckedChange = async (next: boolean) => {
