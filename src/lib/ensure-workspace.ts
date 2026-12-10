@@ -223,6 +223,20 @@ async function retryMissingSignupContact(
     if (!org || (org.contact_phone ?? "").trim()) return;
     const age = Date.now() - new Date(org.created_at as string).getTime();
     if (!Number.isFinite(age) || age > CONTACT_RETRY_WINDOW_MS) return;
+    // Only the owner who created the business. organizations records no
+    // creator, so the earliest owner role stands in: bootstrap writes it in
+    // the same call that creates the business. A second owner added later
+    // must not get their own signup phone written onto the business.
+    const { data: first } = await supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("organization_id", role.organization_id)
+      .eq("role", "owner")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (!first || first.user_id !== user.id) return;
     const name = (typeof md.org_name === "string" && md.org_name.trim()) || "Workspace";
     const display =
       (typeof md.display_name === "string" && md.display_name.trim()) ||
