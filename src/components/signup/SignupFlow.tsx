@@ -168,10 +168,10 @@ const EMAIL_RE = /.+@.+\..+/;
 
 /** How long the form lookup is fresh. The public route seeds it from its
  *  loader (#524), and a fresh entry is not fetched again on hydration. */
+export const SIGNUP_FORM_STALE_MS = 5 * 60_000;
+
 /** This form's own line for a failed send (the quote request below). */
 const SEND_FAILED = "Something went wrong. Please try again.";
-
-export const SIGNUP_FORM_STALE_MS = 5 * 60_000;
 
 /** The width the page variant lays out in two columns at (Tailwind's `lg`).
  *  Below it the quote panel is under the whole form, so the price has to be
