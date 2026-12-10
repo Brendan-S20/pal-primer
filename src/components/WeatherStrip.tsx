@@ -125,7 +125,7 @@ export function WeatherStrip({ day }: { day: string }) {
         toast.success("No weather risk detected");
       }
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: unknown) => toast.error(readableError(e, "Couldn't check the weather.")),
   });
 
   const reschedule = useMutation({
