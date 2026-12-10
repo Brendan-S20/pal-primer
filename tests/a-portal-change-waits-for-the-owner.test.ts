@@ -553,7 +553,8 @@ describe("what the customer is told, and when", () => {
   it("the portal shows the fee and asks for it to be accepted before the confirm button works", () => {
     const ui = read("src/lib/portal-ui.tsx");
     expect(ui).toMatch(/const blockedOnFee = feeNow > 0 && !feeAccepted;/);
-    expect(ui.match(/disabled=\{blockedOnFee\}/g)?.length).toBe(2);
+    // Both confirms stay shut until the fee is ticked, and while one is in flight.
+    expect(ui.match(/disabled=\{blockedOnFee \|\| sending\}/g)?.length).toBe(2);
     expect(ui).toMatch(/onReschedule\(newDate, feeNow > 0 \? feeNow : null, requestKey\)/);
     expect(ui).toMatch(/onSkip\(reason, feeNow > 0 \? feeNow : null, requestKey\)/);
     expect(ui).toMatch(/PORTAL_CHANGE_COPY\.needsApproval/);

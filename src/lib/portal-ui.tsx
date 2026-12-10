@@ -1178,8 +1178,8 @@ export function UpcomingVisitsList({
     newDate: string,
     acceptedFeeCents: number | null,
     requestKey: string,
-  ) => void;
-  onWithdraw?: (requestId: string) => void;
+  ) => void | Promise<unknown>;
+  onWithdraw?: (requestId: string) => void | Promise<unknown>;
 }) {
   const addresses = new Set(rows.map((r) => `${r.street}|${r.city}|${r.postal_code}`));
   const sharedAddress = addresses.size === 1 && rows[0]?.street ? rows[0] : null;
@@ -1237,7 +1237,7 @@ function VisitRow({
     acceptedFeeCents: number | null,
     requestKey: string,
   ) => void | Promise<unknown>;
-  onWithdraw?: (requestId: string) => void;
+  onWithdraw?: (requestId: string) => void | Promise<unknown>;
 }) {
   const tz = usePortalTimezone();
   // #730: the business's policy, this visit's late fee, and any request of
@@ -1251,6 +1251,9 @@ function VisitRow({
   // One key per press of a confirm button: a retry or a double tap sends the
   // same one, and the server answers it once (finding 1).
   const [requestKey, setRequestKey] = useState(newRequestKey);
+  // A confirm or withdraw in flight: its button stays disabled until the
+  // server answers, so a double tap sends one request, not two.
+  const [sending, setSending] = useState(false);
   const [skipOpen, setSkipOpen] = useState(false);
   const [reschedOpen, setReschedOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -1362,7 +1365,21 @@ function VisitRow({
                 : PORTAL_CHANGE_COPY.pendingCancel}
             </Badge>
             {onWithdraw && (
-              <Button size="sm" variant="outline" onClick={() => onWithdraw(pending.id)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={sending}
+                onClick={async () => {
+                  setSending(true);
+                  try {
+                    await onWithdraw(pending.id);
+                  } catch {
+                    // The toast says what went wrong; the button comes back.
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+              >
                 {PORTAL_CHANGE_COPY.withdraw}
               </Button>
             )}
@@ -1477,16 +1494,19 @@ function VisitRow({
           </div>
           <Button
             size="sm"
-            disabled={blockedOnFee}
+            disabled={blockedOnFee || sending}
             onClick={async () => {
               // The panel closes and the retry key rotates only once the
               // server has answered yes. On a failure the toast says so and
               // the form is still here, with the same key, so a second tap
               // cannot book a second late-change fee.
+              setSending(true);
               try {
                 await onReschedule(newDate, feeNow > 0 ? feeNow : null, requestKey);
               } catch {
                 return;
+              } finally {
+                setSending(false);
               }
               setReschedOpen(false);
               setAcceptedFee(null);
@@ -1511,12 +1531,15 @@ function VisitRow({
           />
           <Button
             size="sm"
-            disabled={blockedOnFee}
+            disabled={blockedOnFee || sending}
             onClick={async () => {
+              setSending(true);
               try {
                 await onSkip(reason, feeNow > 0 ? feeNow : null, requestKey);
               } catch {
                 return;
+              } finally {
+                setSending(false);
               }
               setSkipOpen(false);
               setReason("");

@@ -94,7 +94,7 @@ function PortalVisits() {
             onReschedule={(id, newDate, acceptedFeeCents, idempotencyKey) =>
               rescheduleMut.mutateAsync({ visitId: id, newDate, acceptedFeeCents, idempotencyKey })
             }
-            onWithdraw={(requestId) => withdrawChangeMut.mutate(requestId)}
+            onWithdraw={(requestId) => withdrawChangeMut.mutateAsync(requestId)}
           />
         )}
       </section>
