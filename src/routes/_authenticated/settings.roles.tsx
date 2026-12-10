@@ -159,7 +159,7 @@ function RolePermissionsSettings() {
 
       {error && data ? (
         <p className="text-sm text-destructive" role="alert">
-          {error instanceof Error ? error.message : "Could not load role permissions."}
+          Could not load role permissions.
         </p>
       ) : null}
 

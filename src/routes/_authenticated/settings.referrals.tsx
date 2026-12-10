@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { APP_NAME } from "@/lib/scoop";
 import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 
 export const Route = createFileRoute("/_authenticated/settings/referrals")({
   head: () => titleHead("Refer HoundStack", "Settings"),
@@ -28,14 +29,21 @@ function money(cents: number | null | undefined) {
 // HoundStack, earn a % of their first payment once they're a paying customer.
 function ReferBusinessPage() {
   const fn = useServerFn(getMyReferralProgram);
-  const { data, isLoading, error } = useQuery({
+  const q = useQuery({
     queryKey: ["my-referral-program"],
     queryFn: () => fn(),
   });
+  const { data, isLoading } = q;
   const [copied, setCopied] = useState(false);
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
+  // A failed load printed the server's own text, with no way to ask again
+  // but reloading the page.
+  if (q.isError && !data) {
+    return (
+      <SettingsLoadError what="referrals" onRetry={() => q.refetch()} retrying={q.isFetching} />
+    );
+  }
   if (!data) return null;
 
   const link = `${window.location.origin}/sign-up?ref=${data.code}`;
