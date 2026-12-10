@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptPendingInvite, ensureBootstrapped } from "@/lib/ensure-workspace";
+import { signupFailureText } from "@/lib/finish-signup";
 import { recoveryRedirectTarget } from "@/lib/password-recovery";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { Building2 } from "lucide-react";
@@ -159,7 +160,7 @@ function NoWorkspacePage() {
 
       navigate({ to: "/dashboard" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't finish setting up. Try again.");
+      setError(signupFailureText(err));
     } finally {
       // ALWAYS. This used to be cleared only on the error path, on the
       // reasoning that success navigates away -- which is true right up until

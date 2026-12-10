@@ -10,6 +10,7 @@ import {
   pendingInviteToken,
   rememberInviteToken,
 } from "@/lib/ensure-workspace";
+import { signupFailureText } from "@/lib/finish-signup";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
 import { handOffSignupEmail } from "@/lib/signup-email";
 import {
@@ -433,7 +434,7 @@ function AuthPage() {
         } catch (err) {
           setLoading(false);
           if (err instanceof InviteRefusedError) return refuseInvite(err);
-          return setError(err instanceof Error ? err.message : "Failed to create organization");
+          return setError(signupFailureText(err));
         }
       }
       setLoading(false);
