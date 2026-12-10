@@ -338,7 +338,9 @@ describe("the walk reports", () => {
 
   it("the visits tab draws the reports and each upcoming walk's window", () => {
     const route = read("src/routes/portal.$slug.$token.visits.tsx");
-    expect(route).toMatch(/<WalkReportsSection reports=\{walks\.reports\} \/>/);
+    expect(route).toMatch(
+      /<WalkReportsSection\s+reports=\{walks\.reports\}\s+failed=\{walks\.failed\}/,
+    );
     expect(route).toMatch(/walk_window: walks\.upcomingWindows\[v\.visit_id\]/);
     const ui = read("src/lib/portal-ui.tsx");
     expect(ui).toMatch(/!v\.eta_start && v\.walk_window/);

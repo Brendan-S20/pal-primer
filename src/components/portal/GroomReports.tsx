@@ -3,7 +3,8 @@
 // add-ons that were billed, the groomer's note, and the before and after
 // photos side by side.
 //
-// Draws nothing for a client with no grooms. English: the portal speaks the
+// Draws nothing for a client with no grooms, and says so when the read
+// failed (#1347) instead of vanishing. English: the portal speaks the
 // business's language, not the reader's device (see CLAUDE.md).
 
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { CalendarClock, Scissors } from "lucide-react";
 import { clockOf } from "@/lib/groom-request";
 import type { PortalGroomReport } from "@/lib/groom-report";
 import { portalListGroomReports } from "@/lib/portal-groom-reports.functions";
-import { fmtDay, usePortalCtx } from "@/lib/portal-ui";
+import { fmtDay, PortalLoadFailed, usePortalCtx } from "@/lib/portal-ui";
 
 export function GroomReportsSection() {
   const { token, verified } = usePortalCtx();
@@ -23,6 +24,16 @@ export function GroomReportsSection() {
     enabled: verified,
     staleTime: 30_000,
   });
+  if (q.isError) {
+    return (
+      <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">
+          <Scissors className="h-4 w-4 shrink-0" /> Groom reports
+        </h2>
+        <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />
+      </section>
+    );
+  }
   const reports = q.data?.reports ?? [];
   const next = q.data?.next ?? null;
   if (!next && reports.length === 0) return null;

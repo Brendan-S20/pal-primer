@@ -29,7 +29,7 @@ import {
   ACCESS_METHOD_LABEL,
   isAccessMethod,
 } from "@/lib/walk-access";
-import { portalError, usePortalCtx } from "@/lib/portal-ui";
+import { portalError, PortalLoadFailed, usePortalCtx } from "@/lib/portal-ui";
 
 const selectClass =
   "h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm touch:min-h-11";
@@ -43,6 +43,17 @@ export function WalkAccessCard() {
     enabled: verified,
     staleTime: 30_000,
   });
+  if (q.isError) {
+    // Not "no walk plan" (#1347): the read failed, so say that, with Retry.
+    return (
+      <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold">
+          <KeyRound className="h-4 w-4 shrink-0" /> How we get in
+        </h2>
+        <PortalLoadFailed onRetry={() => q.refetch()} retrying={q.isFetching} />
+      </section>
+    );
+  }
   const properties = q.data?.properties ?? [];
   if (properties.length === 0) return null;
   return (

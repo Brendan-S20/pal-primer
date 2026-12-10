@@ -139,7 +139,12 @@ function PortalVisits() {
         </section>
       )}
 
-      <WalkReportsSection reports={walks.reports} />
+      <WalkReportsSection
+        reports={walks.reports}
+        failed={walks.failed}
+        onRetry={walks.retry}
+        retrying={walks.retrying}
+      />
 
       {/* Past visits belong with visits, not under Requests (G4). */}
       {historyQ.isError ? (
