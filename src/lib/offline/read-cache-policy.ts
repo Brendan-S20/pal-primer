@@ -58,6 +58,12 @@ export const READ_CACHE_KEY_PREFIX = "hs:offline-reads:";
  *                     which is not persisted. Without it a dispatcher who
  *                     loaded the day and lost signal got "Couldn't load this
  *                     day." instead of it.
+ *  - "groom-visit-extras" the add-ons booked on a groom visit (name, quantity,
+ *                     done or not) and the van's power/water. No prices. It is
+ *                     read inside the groom card on My Day; without it a
+ *                     groomer who reopens the app with no signal loses the
+ *                     whole add-ons list, a tick they queued included, and
+ *                     cannot tick the rest (#1337).
  *
  * Deliberately NOT here: "addon-services" (a price list feeding a charge the
  * tech cannot create offline anyway), anything under clients/invoices/reports.
@@ -68,6 +74,7 @@ export const PERSISTABLE_QUERY_ROOTS = [
   "visit-stations",
   "my-upcoming-days",
   "visits",
+  "groom-visit-extras",
 ] as const;
 
 /** A calendar day as the app writes it in query keys. */
@@ -218,6 +225,7 @@ const BUDGET_RANK: Record<string, number> = {
   "my-org": 0,
   "my-day": 0,
   "visit-stations": 1,
+  "groom-visit-extras": 1,
   "my-upcoming-days": 2,
   // Last: a dispatcher's whole board for a week can be large, and it must
   // never cost a tech their own route on a shared device.

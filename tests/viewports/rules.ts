@@ -110,7 +110,9 @@ export const APPLE_SIZES = [
  * the browser zooms out) if there is no viewport to ask. The name stays
  * `innerW` because a dozen specs read it; what it means is "the screen".
  */
-export async function measurePageOverflow(page: Page): Promise<{ scrollW: number; innerW: number }> {
+export async function measurePageOverflow(
+  page: Page,
+): Promise<{ scrollW: number; innerW: number }> {
   const asked = page.viewportSize()?.width ?? null;
   return page.evaluate((asked) => {
     const de = document.documentElement;
@@ -286,6 +288,11 @@ export async function findSilentlyClippedText(page: Page): Promise<string[]> {
         const ecs = getComputedStyle(el);
         if (ecs.textOverflow === "ellipsis") continue;
         if (ecs.visibility === "hidden" || ecs.display === "none") continue;
+        // `text-overflow` does not inherit, but it is drawn by the block that
+        // clips: a <span> inside a `truncate` button IS shown with the "…",
+        // even though the span's own computed value says "clip". Found on My
+        // Day's offline banner at 390, whose full text is one tap away.
+        if (bcs.textOverflow === "ellipsis") continue;
 
         // Inside its own scroller, or inside something that gives the
         // reader a way to reach it — not this rule's business.
