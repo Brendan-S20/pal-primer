@@ -12,6 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Eye, Send, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { readableError } from "@/lib/readable-error";
+import { useSingleFlight } from "@/lib/single-flight";
 import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,6 +133,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
       }
     },
   });
+  const fireSave = useSingleFlight(saveM.mutate);
 
   const previewFn = useServerFn(previewCampaignEmail);
   const previewM = useMutation({
@@ -465,7 +467,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => saveM.mutate()}
+            onClick={() => fireSave()}
             disabled={busy || (!dirty && !!campaign)}
           >
             {saveM.isPending ? "Saving…" : dirty || !campaign ? "Save draft" : "Saved"}
