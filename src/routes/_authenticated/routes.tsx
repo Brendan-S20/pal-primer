@@ -36,6 +36,11 @@ import { StatusChip } from "@/components/client-detail/primitives";
 import { listTimeOff } from "@/lib/users.functions";
 import { MobileDayList } from "@/components/schedule/MobileDayList";
 import { LoadError } from "@/components/LoadError";
+import { lanesFromVisits } from "@/components/routes/lanes-from-visits";
+import { useTranslation } from "react-i18next";
+import { RefreshCw, WifiOff } from "lucide-react";
+import { useOnline } from "@/lib/offline/useOnline";
+import { cacheAgeText } from "@/lib/offline/cache-age-text";
 import { StaffRoutingDialog } from "@/components/routes/StaffRoutingDialog";
 import { LaneStrip } from "@/components/routes/LaneStrip";
 import { AutoRoutingPanel } from "@/components/routes/AutoRoutingPanel";
@@ -539,6 +544,14 @@ function RoutesPage() {
    *  AFTER a success keeps the last real answer on screen. */
   const visitsLoaded = visitsData !== undefined;
   const visitsFailed = !visitsLoaded && (visitsQ.isError || visitsQ.fetchStatus === "paused");
+  /** The visits on screen are an earlier copy, not this moment's answer: the
+   *  device is offline, or the refresh failed. Usually the device's saved copy
+   *  (["visits", from, to] is on the read-cache allowlist, read-cache-policy.ts),
+   *  restored on launch. Said with My schedule's own words, so a dispatcher
+   *  is never shown an old board as if it were live. */
+  const online = useOnline();
+  const { t } = useTranslation();
+  const visitsSavedCopy = visitsLoaded && (visitsQ.isError || !online);
   const { data: staffData } = useQuery({ queryKey: ["staff"], queryFn: () => listS() });
 
   /** Is the selected day forecast to rain or snow?
@@ -592,7 +605,13 @@ function RoutesPage() {
     setWeatherOpen(false);
   }, [day, range]);
 
-  const allStaff = staffData?.staff ?? [];
+  // With no staff list (offline on a launch that restored the saved visits but
+  // not the crew, which is deliberately not stored), the lanes come from the
+  // visits themselves: each carries its tech's id and name. Without this the
+  // board drew only "Unassigned" and every assigned stop vanished — an emptier
+  // day than the one that was loaded. Nothing here can be moved offline, so
+  // the lanes only need to show whose stops are whose.
+  const allStaff = staffData?.staff ?? lanesFromVisits(visitsData?.visits ?? []);
   const assignedIds = new Set(
     (visitsData?.visits ?? []).map((v: any) => v.assigned_staff_id).filter(Boolean),
   );
@@ -1544,6 +1563,29 @@ function RoutesPage() {
           onRetry={() => void visitsQ.refetch()}
           retrying={visitsQ.isFetching}
         />
+      )}
+
+      {visitsSavedCopy && (
+        <div className="flex min-h-9 items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 ps-2.5 text-xs text-amber-700 dark:text-amber-400">
+          {online ? (
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <p role="status" className="min-w-0 flex-1 truncate py-1 font-medium">
+            {t(online ? "schedule.cachedRefreshFailed" : "schedule.cachedOffline", {
+              age: cacheAgeText(t, Date.now() - visitsQ.dataUpdatedAt),
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => void visitsQ.refetch()}
+            disabled={visitsQ.isFetching}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-3 text-xs font-semibold hover:bg-current/10 touch:min-h-11"
+          >
+            <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("common.retryShort")}
+          </button>
+        </div>
       )}
 
       {range !== "today" && visitsLoaded && (

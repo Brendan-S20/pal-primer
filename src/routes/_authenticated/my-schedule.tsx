@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, MapPin, RefreshCw, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { getMyUpcomingDays, type UpcomingDay } from "@/lib/my-day.functions";
 import { orgLocalTime } from "@/lib/org-day";
 import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
@@ -14,7 +13,7 @@ import { PullToRefresh } from "@/components/motion/PullToRefresh";
 import { useMotionList } from "@/lib/motion/use-motion-list";
 import { useOnline } from "@/lib/offline/useOnline";
 import { isDefinitelyOffline } from "@/lib/offline/connectivity";
-import { cacheAgeParts } from "@/lib/offline/read-cache-policy";
+import { cacheAgeText } from "@/lib/offline/cache-age-text";
 
 /**
  * A technician's own next two weeks.
@@ -215,9 +214,3 @@ function MySchedulePage() {
 }
 
 /** The age of the saved copy, in the tech's language (as My Day's). */
-function cacheAgeText(t: TFunction, ageMs: number): string {
-  const age = cacheAgeParts(ageMs);
-  return "count" in age
-    ? t(`cacheAge.${age.unit}`, { count: age.count })
-    : t(`cacheAge.${age.unit}`);
-}

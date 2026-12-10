@@ -183,7 +183,10 @@ function stopPersistence(): void {
  * builds from the store too. The cost is memory for a few days' responses at
  * most, inside the same 512 KB budget the store is held to. Age is still
  * enforced where it always was: the writer drops a copy past the max age
- * (hasLastGoodCopy) and restore refuses an old store.
+ * (hasLastGoodCopy) and restore refuses an old store. *
+ * "visits" is held by prefix too, so the Schedule's walk-group and dog-cap
+ * queries stay in memory as long as its range does. Memory only: the writer
+ * still refuses them (isPersistableQueryKey checks the whole key's shape).
  */
 export function holdPersistedReadsInMemory(queryClient: QueryClient): void {
   for (const root of PERSISTABLE_QUERY_ROOTS) {
