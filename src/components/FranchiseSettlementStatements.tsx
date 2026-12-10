@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
+import { LoadError } from "@/components/LoadError";
 import {
   describeSettlement,
   settlementMoney,
@@ -45,7 +46,9 @@ export function FranchiseSettlementStatements({
   rows,
   audience,
   isLoading,
-  error,
+  failed,
+  onRetry,
+  retrying,
   onSetStatus,
   onReopenAsDraft,
   isUpdating,
@@ -53,7 +56,11 @@ export function FranchiseSettlementStatements({
   rows: SettlementStatementRow[];
   audience: SettlementAudience;
   isLoading?: boolean;
-  error?: string | null;
+  /** The read failed. Shows the shared "Couldn't load …" with Retry, never the
+   *  server's text: a franchisee should not be reading "PGRST301" on a bill. */
+  failed?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
   /** Parent only. Absent for the location, which reads statements and does not
    *  move them — issuing and marking paid are the franchise's acts. */
   onSetStatus?: (id: string, status: "issued" | "paid" | "void") => void;
@@ -131,10 +138,12 @@ export function FranchiseSettlementStatements({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {failed && onRetry && (
+          <LoadError what="settlement statements" onRetry={onRetry} retrying={retrying} />
+        )}
         {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
 
-        {!isLoading && !error && lines.length === 0 && (
+        {!isLoading && !failed && lines.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {forLocation
               ? "Your franchise has not issued a settlement statement yet."

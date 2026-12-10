@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeftRight, Receipt, AlertTriangle } from "lucide-react";
+import { LoadError } from "@/components/LoadError";
 import { summariseLedger, centsToUsd, type AdjustmentLedgerRow } from "@/lib/franchise-adjustments";
 
 // BUG-26 readback — the settlement's adjustment lines, and the link between a
@@ -18,12 +19,18 @@ export function FranchiseAdjustmentTrail({
   rows,
   audience,
   isLoading,
-  error,
+  failed,
+  onRetry,
+  retrying,
 }: {
   rows: AdjustmentLedgerRow[];
   audience: "franchise" | "location";
   isLoading?: boolean;
-  error?: string | null;
+  /** The read failed. Shows the shared "Couldn't load …" with Retry, never the
+   *  server's text, the same as the settlement statements beside it. */
+  failed?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
 }) {
   const summary = summariseLedger(rows);
   const forLocation = audience === "location";
@@ -41,10 +48,12 @@ export function FranchiseAdjustmentTrail({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {failed && onRetry && (
+          <LoadError what="deductions and repayments" onRetry={onRetry} retrying={retrying} />
+        )}
         {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
 
-        {!isLoading && !error && summary.lines.length === 0 && (
+        {!isLoading && !failed && summary.lines.length === 0 && (
           <p className="text-sm text-muted-foreground">
             No refunds or chargebacks have been settled
             {forLocation ? " against this location" : " for any location"} yet.

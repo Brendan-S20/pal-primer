@@ -544,7 +544,9 @@ function AdjustmentTrail() {
       rows={q.data?.rows ?? []}
       audience="franchise"
       isLoading={q.isLoading}
-      error={q.error ? (q.error as Error).message : null}
+      failed={q.isError}
+      onRetry={() => void q.refetch()}
+      retrying={q.isFetching}
     />
   );
 }
@@ -718,7 +720,9 @@ function RoyaltyBilling() {
         }))}
         audience="franchise"
         isLoading={invoices.isLoading}
-        error={invoices.error ? (invoices.error as Error).message : null}
+        failed={invoices.isError}
+        onRetry={() => void invoices.refetch()}
+        retrying={invoices.isFetching}
         isUpdating={setStatus.isPending}
         onSetStatus={(invoiceId, status) => setStatus.mutate({ invoiceId, status })}
         onReopenAsDraft={(invoiceId) => setStatus.mutate({ invoiceId, status: "draft" })}
