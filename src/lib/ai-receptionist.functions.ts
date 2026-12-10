@@ -2,6 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
+import {
+  RECEPTIONIST_CALLS_NOT_AVAILABLE,
+  RECEPTIONIST_VOICE_LAUNCHED,
+  receptionistNumberRefusal,
+} from "@/lib/receptionist-number";
 import { z } from "zod";
 
 // The AI receptionist config (persona, FAQ, voice, enable) is a customer-facing
@@ -57,6 +62,10 @@ export const updateAiReceptionistSettings = createServerFn({ method: "POST" })
     if ((data.enabled || data.voice_enabled) && !RECEPTIONIST_LAUNCHED) {
       throw new Error("The AI Receptionist is coming soon. You can write its FAQ and persona now.");
     }
+    // Calls are not on offer yet; texts are the whole product at launch (#1215).
+    if (data.voice_enabled && !RECEPTIONIST_VOICE_LAUNCHED) {
+      throw new Error(RECEPTIONIST_CALLS_NOT_AVAILABLE);
+    }
     if (data.enabled || data.voice_enabled) {
       const { data: sub } = await (supabaseAdmin as any)
         .from("org_platform_addons")
@@ -70,6 +79,14 @@ export const updateAiReceptionistSettings = createServerFn({ method: "POST" })
           "The AI Receptionist is a plan add-on. Add it in Settings → Plan & billing first, then enable it here.",
         );
       }
+    }
+
+    // It answers texts on the business's own approved number: without one
+    // there is nothing to answer, whatever was paid for (#1215).
+    if (data.enabled) {
+      const { managedTextingStateFor } = await import("@/lib/managed-texting.server");
+      const refusal = receptionistNumberRefusal(await managedTextingStateFor(orgId));
+      if (refusal) throw new Error(refusal);
     }
 
     const patch: {
@@ -101,7 +118,9 @@ export const listAiReceptionistLogs = createServerFn({ method: "GET" })
     const orgId = await orgIdFor(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("ai_receptionist_logs")
-      .select("id, created_at, from_number, user_text, reply_text, escalated, latency_ms, error, tool_calls, channel, call_sid, turn")
+      .select(
+        "id, created_at, from_number, user_text, reply_text, escalated, latency_ms, error, tool_calls, channel, call_sid, turn",
+      )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(50);

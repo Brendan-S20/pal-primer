@@ -226,6 +226,15 @@ export const subscribePlatformAddon = createServerFn({ method: "POST" })
     const addonStatus = addon.status ?? (addon.is_active ? "active" : "disabled");
     if (addonStatus === "coming_soon") throw new Error(ADDON_NOT_AVAILABLE);
     if (addonStatus !== "active") throw new Error("Add-on not found.");
+    // The receptionist answers texts on the business's own approved number;
+    // without one it would be paid for and could not run (#1215). Before any
+    // Stripe client is made or anything is written.
+    if (addon.slug === "ai-receptionist") {
+      const { managedTextingStateFor } = await import("@/lib/managed-texting.server");
+      const { receptionistNumberRefusal } = await import("@/lib/receptionist-number");
+      const refusal = receptionistNumberRefusal(await managedTextingStateFor(orgId));
+      if (refusal) throw new Error(refusal);
+    }
     if (!org?.stripe_subscription_id || org.plan_status !== "active") {
       throw new Error("Add-ons attach to an active subscription. Pick a plan first.");
     }

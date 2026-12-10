@@ -13,6 +13,7 @@
 // The two compose in ai-access.server.ts so all three doors into the model get
 // both, which is the property that module was built to guarantee.
 
+import { aiAllowanceWarningReason } from "@/lib/ai-usage-wording";
 import {
   decideAiCall,
   estimateCostMicros,
@@ -151,19 +152,14 @@ async function warnOnceIfNeeded(orgId: string, state: AiUsageState): Promise<voi
     .select("organization_id");
   if (!claimed || claimed.length === 0) return;
 
-  const used = state.actionsUsed.toLocaleString();
-  const included = (state.actionsIncluded ?? 0).toLocaleString();
-  const rate = state.overageCentsPerAction;
-  const after = rate ? ` Past that, actions are $${(rate / 100).toFixed(2)} each.` : "";
+  const reason = aiAllowanceWarningReason(state.actionsUsed, state.actionsIncluded ?? 0);
   await admin.from("review_items").insert({
     organization_id: orgId,
     kind: "ai_allowance_warning",
     subject_table: "organizations",
     subject_id: orgId,
-    // <= 500 chars: review_items_reason_check.
-    reason:
-      `AI usage is at ${used} of the ${included} actions included this month.${after} ` +
-      `Nothing is paused. AI only stops at the ceiling, which you set in Settings → AI usage.`,
+    // Names no price: this row is read in the iOS and Android apps too (#1215).
+    reason,
     detail: {
       actions_used: state.actionsUsed,
       actions_included: state.actionsIncluded,

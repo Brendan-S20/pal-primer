@@ -119,9 +119,9 @@ export const REVIEW_KIND_COPY: Record<
   ai_allowance_warning: {
     label: "AI usage is near this month's allowance",
     whatItMeans:
-      "You have used most of the AI actions included in your plan for this month. Nothing is paused. Usage past the allowance is added to your next invoice.",
+      "You have used most of the AI actions included in your plan for this month. Nothing is paused.",
     howToFix:
-      "Nothing, if the spend is expected. If it is not, the monthly ceiling and which tools may spend against it are in Settings → AI usage.",
+      "Nothing, if the usage is expected. If it is not, what used it is in Settings → AI usage.",
   },
 };
 

@@ -1,3 +1,4 @@
+import { RECEPTIONIST_VOICE_LAUNCHED } from "@/lib/receptionist-number";
 import { useLaunchCopy } from "@/lib/launch-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { saasPurchaseAllowed } from "@/lib/app-store-billing";
@@ -68,8 +69,9 @@ function Page() {
           enabled,
           faq: faq || null,
           persona: persona || null,
-          voice_enabled: voiceEnabled,
-          voice_greeting: voiceGreeting || null,
+          ...(RECEPTIONIST_VOICE_LAUNCHED
+            ? { voice_enabled: voiceEnabled, voice_greeting: voiceGreeting || null }
+            : {}),
         },
       }),
     onSuccess: () => {
@@ -160,34 +162,29 @@ function Page() {
             </span>
           </label>
 
-          <div className="border-t pt-4">
-            <label className="flex items-center gap-3 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={voiceEnabled}
-                disabled={!RECEPTIONIST_LAUNCHED}
-                onChange={(e) => setVoiceEnabled(e.target.checked)}
-                className="h-4 w-4"
-              />
-              Enable AI voice receptionist on inbound calls
-            </label>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {RECEPTIONIST_LAUNCHED
-                ? "Answers calls using your persona, FAQ and prices. If it can't help, it asks the caller to leave a voicemail."
-                : copy(
-                    "When it launches, it will use the same persona and FAQ as texts. The caller's words are transcribed and the reply is read back to them. If it can't help, the caller is asked to leave a voicemail.",
-                  )}
-            </p>
-            <label className="mt-3 block space-y-1 text-sm">
-              <span className="font-medium">Greeting (spoken first)</span>
-              <input
-                value={voiceGreeting}
-                onChange={(e) => setVoiceGreeting(e.target.value)}
-                placeholder="Hi, thanks for calling Acme. How can I help?"
-                className="block w-full rounded border bg-background px-3 py-2 text-sm"
-              />
-            </label>
-          </div>
+          {/* Calls are not on offer yet (#1215): no switch, no greeting. */}
+          {RECEPTIONIST_VOICE_LAUNCHED && (
+            <div className="border-t pt-4">
+              <label className="flex items-center gap-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={voiceEnabled}
+                  onChange={(e) => setVoiceEnabled(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Enable AI voice receptionist on inbound calls
+              </label>
+              <label className="mt-3 block space-y-1 text-sm">
+                <span className="font-medium">Greeting (spoken first)</span>
+                <input
+                  value={voiceGreeting}
+                  onChange={(e) => setVoiceGreeting(e.target.value)}
+                  placeholder="Hi, thanks for calling Acme. How can I help?"
+                  className="block w-full rounded border bg-background px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+          )}
 
           <Button onClick={() => save.mutate()} disabled={!seeded || save.isPending}>
             Save
