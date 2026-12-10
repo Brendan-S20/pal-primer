@@ -864,6 +864,10 @@ const en = {
     /** My Day, once a shift has been open 12 hours or more. */
     stillWorking_one: "You have been clocked in for {{count}} hour. Still working?",
     stillWorking_other: "You have been clocked in for {{count}} hours. Still working?",
+    /** The answer that puts the question away; the shift is not changed. */
+    stillWorkingYes: "Still working",
+    stillWorkingSnoozed_one: "Got it. We'll ask again in {{count}} hour.",
+    stillWorkingSnoozed_other: "Got it. We'll ask again in {{count}} hours.",
   },
   duration: {
     minutes: "{{m}}m",

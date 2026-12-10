@@ -69,6 +69,12 @@ import { resolveOfflineUserId } from "@/lib/offline/action-owner";
 import { useQueuedClock } from "@/lib/offline/useQueuedClock";
 import { withQueuedClock } from "@/lib/offline/queued-clock-state";
 import { haptic } from "@/lib/haptics";
+import {
+  isStillWorkingSnoozed,
+  snoozeStillWorking,
+  STILL_WORKING_SNOOZE_MINUTES,
+  STILL_WORKING_SNOOZED_EVENT,
+} from "@/lib/still-working-snooze";
 
 /** Under the "my-day" root so it is persisted with the day for offline use
  *  (read-cache-policy) and refetched with it after a sync. */
@@ -416,38 +422,79 @@ export function ClockInOfferProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * My Day's question for a shift open 12 hours or more: "You have been
- * clocked in for 13 hours. Still working?" and Clock out, one tap (QA row 22,
- * #438). Clocking out from My Day was three taps (More, Time clock, Clock
- * out), which is how shifts sat open for 19 to 24 hours. Nothing closes the
- * shift for them: the tech may really be working, and a guessed clock-out on
- * a payroll record is worse than an open one. The office sees the same shift
- * flagged on Timesheets.
+ * The question for a shift open 12 hours or more: "You have been clocked in
+ * for 13 hours. Still working?", with Clock out and Still working (QA row 22,
+ * #438; #1011 C2). Clocking out from My Day was three taps (More, Time clock,
+ * Clock out), which is how shifts sat open for 19 to 24 hours, and an owner
+ * who never opened My Day was never asked at all ("On the clock · 107h 47m").
+ *
+ * Nothing closes the shift for them: the person may really be working, and a
+ * guessed clock-out on a payroll record is worse than an open one. Still
+ * working only puts the question away for a few hours, on this device
+ * (lib/still-working-snooze.ts); the shift is not touched. The office sees
+ * the same shift flagged on Timesheets either way.
+ *
+ * Drawn on My Day and at the top of every other signed-in page (the
+ * layout), for anyone with a clock: owner included. Not in the time-clock
+ * sheet, which already says how long the shift is and has Clock out.
  */
-export function StillWorkingPrompt() {
+export function StillWorkingPrompt({ className = "" }: { className?: string }) {
   const clock = useMyClock();
   const { t } = useTranslation();
-  if (!clock.staff || !clock.open || clock.shiftMinutes < LONG_SHIFT_PROMPT_MINUTES) return null;
+  const shiftId = clock.open?.id ?? null;
+  // Re-read when any prompt (this one, the sheet's, the layout's) is answered.
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    const again = () => rerender((n) => n + 1);
+    window.addEventListener(STILL_WORKING_SNOOZED_EVENT, again);
+    window.addEventListener("storage", again);
+    return () => {
+      window.removeEventListener(STILL_WORKING_SNOOZED_EVENT, again);
+      window.removeEventListener("storage", again);
+    };
+  }, []);
+  if (!clock.staff || !shiftId || clock.shiftMinutes < LONG_SHIFT_PROMPT_MINUTES) return null;
+  if (isStillWorkingSnoozed(shiftId, Date.now())) return null;
   const hours = Math.floor(clock.shiftMinutes / 60);
   return (
     <div
       data-still-working=""
       role="status"
-      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 py-1.5 ps-3 pe-1.5 text-sm"
+      className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 py-1.5 ps-3 pe-1.5 text-sm ${className}`}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 font-medium text-amber-800 dark:text-amber-300">
         <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0">{t("clock.stillWorking", { count: hours })}</span>
       </span>
-      <Button
-        type="button"
-        size="sm"
-        disabled={clock.busy}
-        onClick={() => void clock.tap("clock_out")}
-        className="min-h-11 shrink-0 gap-1.5 px-4"
-      >
-        {t("clock.clockOut")}
-      </Button>
+      <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={clock.busy}
+          onClick={() => {
+            haptic("tap");
+            snoozeStillWorking(shiftId, Date.now());
+            toast.success(
+              t("clock.stillWorkingSnoozed", { count: STILL_WORKING_SNOOZE_MINUTES / 60 }),
+            );
+          }}
+          className="min-h-11 shrink-0 px-4"
+          data-still-working-action="snooze"
+        >
+          {t("clock.stillWorkingYes")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={clock.busy}
+          onClick={() => void clock.tap("clock_out")}
+          className="min-h-11 shrink-0 gap-1.5 px-4"
+          data-still-working-action="clock-out"
+        >
+          {t("clock.clockOut")}
+        </Button>
+      </span>
     </div>
   );
 }

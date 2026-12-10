@@ -821,6 +821,8 @@ const zh: TranslationsWithPlurals<"other"> = {
     offTheClock: "你还没有上班打卡",
     offTheClockShort: "未打卡",
     stillWorking_other: "你已经上班 {{count}} 小时了。还在工作吗？",
+    stillWorkingYes: "还在工作",
+    stillWorkingSnoozed_other: "好的。{{count}} 小时后再问你。",
   },
   duration: {
     minutes: "{{m}} 分钟",
