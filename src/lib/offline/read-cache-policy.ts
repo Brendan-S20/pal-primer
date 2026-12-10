@@ -48,6 +48,16 @@ export const READ_CACHE_KEY_PREFIX = "hs:offline-reads:";
  *                     per day. No address, no code, no client. Without it a
  *                     tech who opens My schedule in a dead zone after a
  *                     relaunch reads that their week was cleared (#536).
+ *  - "visits"         the Schedule (/routes) board's visits for the day or
+ *                     week on screen — ONLY the `["visits", from, to]` key
+ *                     that page loads them under (see isPersistableQueryKey),
+ *                     never the other "visits"-rooted keys. It is the same
+ *                     rows the signed-in dispatcher was already shown: name,
+ *                     address, lane, ETA, price. No gate or lockbox codes and
+ *                     no access notes — those are only in the visit drawer,
+ *                     which is not persisted. Without it a dispatcher who
+ *                     loaded the day and lost signal got "Couldn't load this
+ *                     day." instead of it.
  *
  * Deliberately NOT here: "addon-services" (a price list feeding a charge the
  * tech cannot create offline anyway), anything under clients/invoices/reports.
@@ -57,7 +67,30 @@ export const PERSISTABLE_QUERY_ROOTS = [
   "my-org",
   "visit-stations",
   "my-upcoming-days",
+  "visits",
 ] as const;
+
+/** A calendar day as the app writes it in query keys. */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Roots that share their first segment with queries that must NOT be stored,
+ * so the whole key has to have the one shape that may.
+ *
+ * "visits" is the root of the Schedule board's range (`["visits", from, to]`)
+ * but also of `["visits", "walk-groups", day]` and `["visits", day,
+ * "over-dog-cap"]`, which the page keys under it so `invalidateQueries(["visits"])`
+ * refreshes them together. Those are not part of the offline copy, and a root
+ * match alone would write them too.
+ */
+const PERSISTABLE_KEY_SHAPES: Partial<Record<string, (key: readonly unknown[]) => boolean>> = {
+  visits: (key) =>
+    key.length === 3 &&
+    typeof key[1] === "string" &&
+    typeof key[2] === "string" &&
+    ISO_DAY.test(key[1]) &&
+    ISO_DAY.test(key[2]),
+};
 
 /** A store older than this is deleted on read rather than shown. A route is a
  * plan for one day; three days later it is not a stale answer, it is a wrong
@@ -89,12 +122,15 @@ export interface ReadCacheEnvelope {
  * `["my-day", day, staffId]`, `["visit-stations", visitId]` and so on, so the
  * root is what identifies the data; matching anywhere in the key would let
  * an unrelated query smuggle itself in by carrying "my-day" as an argument.
+ * A root listed in PERSISTABLE_KEY_SHAPES must also have its one stored shape.
  */
 export function isPersistableQueryKey(queryKey: unknown): boolean {
   if (!Array.isArray(queryKey) || queryKey.length === 0) return false;
   const root = queryKey[0];
   if (typeof root !== "string") return false;
-  return (PERSISTABLE_QUERY_ROOTS as readonly string[]).includes(root);
+  if (!(PERSISTABLE_QUERY_ROOTS as readonly string[]).includes(root)) return false;
+  const shape = PERSISTABLE_KEY_SHAPES[root];
+  return shape ? shape(queryKey) : true;
 }
 
 /**
@@ -183,6 +219,9 @@ const BUDGET_RANK: Record<string, number> = {
   "my-day": 0,
   "visit-stations": 1,
   "my-upcoming-days": 2,
+  // Last: a dispatcher's whole board for a week can be large, and it must
+  // never cost a tech their own route on a shared device.
+  visits: 3,
 };
 
 /** Unranked roots sort LAST on purpose. A root added to the allowlist and
