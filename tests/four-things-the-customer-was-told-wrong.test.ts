@@ -130,9 +130,10 @@ describe("the portal's dead ends are branded and say something useful", () => {
     expect(layout).toMatch(/detail=\{error instanceof Error \? error\.message : String\(error\)\}/);
   });
 
-  it("all four dead ends use it", () => {
-    // errorComponent, notFoundComponent, and the two inline bail-outs.
-    expect(layout.match(/<PortalDeadEnd/g)).toHaveLength(4);
+  it("every dead end uses it", () => {
+    // errorComponent, notFoundComponent, and the three inline bail-outs
+    // (a failed first load, #1283; an expired link; a failed client load).
+    expect(layout.match(/<PortalDeadEnd/g)).toHaveLength(5);
   });
 
   it("the expired-link page says links expire and where to find a live one", () => {
