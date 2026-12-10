@@ -52,6 +52,8 @@ import { FranchiseLinkCodes } from "@/components/FranchiseLinkCodes";
 import { ProvisionLocation, type ProvisionResult } from "@/components/ProvisionLocation";
 import { FranchiseLocationInvites } from "@/components/FranchiseLocationInvites";
 import { titleHead } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/franchise")({
   head: () => titleHead("Royalties"),
@@ -139,7 +141,7 @@ function FranchisePage() {
       qc.invalidateQueries({ queryKey: ["franchise", "royalty-invoices"] });
       qc.invalidateQueries({ queryKey: ["franchise", "adjustments"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const markFn = useServerFn(markSelfAsFranchiseParent);
@@ -149,7 +151,7 @@ function FranchisePage() {
       toast.success("Marked as franchise parent");
       ctx.refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = useMemo(() => {
@@ -575,7 +577,7 @@ function RoyaltyBilling() {
       toast.success("Royalty rate saved");
       settings.refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const generate = useMutation({
     mutationFn: () => genFn({ data: {} }),
@@ -604,7 +606,7 @@ function RoyaltyBilling() {
       }
       invoices.refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const setStatus = useMutation({
     mutationFn: (v: { invoiceId: string; status: "draft" | "issued" | "paid" | "void" }) =>
@@ -613,7 +615,7 @@ function RoyaltyBilling() {
       toast.success("Updated");
       invoices.refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const children: any[] = (settings.data as any)?.children ?? [];

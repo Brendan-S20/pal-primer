@@ -38,6 +38,8 @@ import { NeighborMap, type NeighborPin } from "@/components/NeighborMap";
 import { orderForWalk, splitCanvassAddress } from "@/lib/canvass-order";
 import { usePermissions } from "@/hooks/useMyRole";
 import { pageTitle } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/neighbors")({
   // Wide — see src/components/PageShell.tsx. A canvassing map and the prospect
@@ -122,7 +124,7 @@ function NeighborsPage() {
       setNotes("");
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const seed = useMutation({
@@ -139,14 +141,14 @@ function NeighborsPage() {
       else toast.success(line, { description: aside.join(" · ") || undefined });
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const update = useMutation({
     mutationFn: (v: { id: string; status?: NeighborLead["status"]; notes?: string | null }) =>
       updateFn({ data: v }),
     onSuccess: () => refetch(),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),

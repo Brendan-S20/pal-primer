@@ -42,6 +42,8 @@ import { formatDateTime, formatDay, formatPhone } from "@/lib/format";
 import { windowLabel } from "@/lib/walk-windows";
 import { toast } from "sonner";
 import { titleHead } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/concerns")({
   head: () => titleHead("Requests"),
@@ -323,7 +325,7 @@ function ConcernsPage() {
       qc.invalidateQueries({ queryKey: ["concerns"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const listFn = useServerFn(listConcerns);
   const updateFn = useServerFn(updateConcernStatus);
@@ -336,7 +338,7 @@ function ConcernsPage() {
       toast.success(`Lesson booked for ${formatDay(r.scheduledOn)}`);
       qc.invalidateQueries({ queryKey: ["concerns"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const replyMut = useMutation({
     mutationFn: (v: { ticketId: string; message: string }) => replyFn({ data: v }),
@@ -345,7 +347,7 @@ function ConcernsPage() {
       setReplies((s) => ({ ...s, [v.ticketId]: "" }));
       qc.invalidateQueries({ queryKey: ["concerns"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const q = useQuery({
@@ -361,7 +363,7 @@ function ConcernsPage() {
       qc.invalidateQueries({ queryKey: ["concerns"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const applyFreqMut = useMutation({
@@ -381,7 +383,7 @@ function ConcernsPage() {
       qc.invalidateQueries({ queryKey: ["concerns"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const concerns: any[] = (q.data as any)?.concerns ?? [];
@@ -414,7 +416,7 @@ function ConcernsPage() {
       qc.invalidateQueries({ queryKey: ["concerns"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

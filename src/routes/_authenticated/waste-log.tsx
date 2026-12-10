@@ -25,6 +25,8 @@ import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { Camera, Plus, X } from "lucide-react";
 import { pageTitle, useDocumentTitle } from "@/lib/page-title";
 import { invalidateOnboardingStatus } from "@/hooks/useOnboardingStatus";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/waste-log")({
   head: () => ({ meta: [{ title: pageTitle("Waste log") }] }),
@@ -94,7 +96,7 @@ function WasteLogPage() {
       });
       setReceipt(null);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const delMut = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
@@ -111,7 +113,7 @@ function WasteLogPage() {
       void invalidateOnboardingStatus(qc);
       setNewFacility({ name: "", address: "" });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const manifests: any[] = mans.data?.manifests ?? [];

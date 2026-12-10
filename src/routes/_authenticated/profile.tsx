@@ -46,6 +46,8 @@ import {
   updateMyProfile,
 } from "@/lib/profile.functions";
 import { titleHead } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => titleHead("Your account"),
@@ -99,7 +101,7 @@ function ProfilePage() {
       toast.success("Profile saved");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const upload = useMutation({
@@ -121,7 +123,7 @@ function ProfilePage() {
       toast.success("Photo updated");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
     onSettled: () => {
       if (fileRef.current) fileRef.current.value = "";
     },
@@ -133,7 +135,7 @@ function ProfilePage() {
       toast.success("Photo removed");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const changeEmail = useMutation({
@@ -143,7 +145,7 @@ function ProfilePage() {
       toast.success(`Confirmation sent to ${r.sentTo}. The change takes effect once you click it.`);
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const resetPassword = useMutation({
