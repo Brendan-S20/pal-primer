@@ -28,6 +28,8 @@ import { getPublicQuote, respondToPublicQuote } from "@/lib/quotes.functions";
 import { QUOTE_LIMITS, formatQuoteDay, formatQuoteMoney, isUsableSignature } from "@/lib/quotes";
 import { orgLocalDay } from "@/lib/org-day";
 import { customerTitle } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/q/$token")({
   head: () => ({ meta: [{ title: customerTitle("Your quote") }] }),
@@ -52,7 +54,9 @@ function PublicQuotePage() {
       </div>
     );
   }
-  if (q.isError) {
+  // A failed refetch keeps the quote it already had; only a first load that
+  // failed has nothing to show (#1393).
+  if (q.isError && !q.data) {
     return (
       <div className="mx-auto max-w-lg space-y-2 p-6 text-center">
         <h1 className="text-lg font-semibold">This quote could not be loaded</h1>
@@ -129,7 +133,7 @@ function Answer({ token, data }: { token: string; data: Loaded }) {
       qc.invalidateQueries({ queryKey: ["public-quote", token] });
     },
     onError: (e) => {
-      setError((e as Error).message);
+      setError(readableError(e, i18n.t("common.notSaved")));
       // A refusal (expired, already answered elsewhere) means the page is out
       // of date; show the quote as it now stands.
       qc.invalidateQueries({ queryKey: ["public-quote", token] });
