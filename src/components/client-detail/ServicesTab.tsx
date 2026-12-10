@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   CalendarClock,
   ChevronDown,
@@ -244,7 +246,7 @@ export function ServicesTab({
       toast.success("Service paused. Future visits removed.");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const resumeMut = useMutation({
     mutationFn: (id: string) => resumeFn({ data: { subscriptionId: id } }),
@@ -252,7 +254,7 @@ export function ServicesTab({
       toast.success("Service resumed. Schedule regenerated.");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const deleteMut = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { subscriptionId: id } }),
@@ -260,7 +262,7 @@ export function ServicesTab({
       toast.success("Service deleted");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const generateFn = useServerFn(generateVisits);
   const generateMut = useMutation({
@@ -278,7 +280,7 @@ export function ServicesTab({
       );
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const syncDogsFn = useServerFn(updateSubscription);
@@ -305,7 +307,7 @@ export function ServicesTab({
       toast.success("Dog count synced from the property's records");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   /**
@@ -343,7 +345,7 @@ export function ServicesTab({
       toast.success("Pricing zone synced from the property. The price is unchanged.");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const prepayMut = useMutation({
@@ -361,7 +363,7 @@ export function ServicesTab({
       qc.invalidateQueries({ queryKey: ["billing-summary", clientId] });
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const nextVisitBySub = useMemo(() => {
@@ -952,7 +954,7 @@ function AddonRequestsPanel({ clientId }: { clientId: string }) {
       toast.success("Request approved");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const declineMut = useMutation({
     mutationFn: (id: string) => declineFn({ data: { requestId: id } }),
@@ -960,7 +962,7 @@ function AddonRequestsPanel({ clientId }: { clientId: string }) {
       toast.success("Request declined");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (requests.length === 0) return null;
@@ -1661,7 +1663,7 @@ function ServiceDrawer({
       onSaved();
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const choiceMeta = SCHEDULE_CHOICES.find((c) => c.value === form.choice)!;
@@ -2384,7 +2386,7 @@ function EndServiceDialog({
       onEnded();
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

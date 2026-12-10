@@ -9,6 +9,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   CalendarOff,
   MessageSquare,
@@ -176,7 +178,7 @@ export function ClientHeader({
         { what: "Welcome email", poll: emailStatusFn },
       );
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const { data: holdsData } = useQuery({
     queryKey: ["client-holds", clientId],
@@ -200,7 +202,7 @@ export function ClientHeader({
       invalidate();
       toast.success("Client updated");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const deleteMut = useMutation({
     mutationFn: () => deleteFn({ data: { clientId } }),
@@ -208,7 +210,7 @@ export function ClientHeader({
       toast.success("Client deleted");
       window.location.href = "/clients";
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   // Import comms hold (office toggle): imported clients start with automated
   // communications paused; lifting the hold re-enables invoice emails,
@@ -219,7 +221,7 @@ export function ClientHeader({
       invalidate();
       toast.success(paused ? "Automated communications paused" : "Communications hold lifted");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const pausableSubs = subscriptions.filter(
     (s) => s.status === "active" && !isServiceEnded(s, todayIso),
@@ -233,7 +235,7 @@ export function ClientHeader({
     onSuccess: () => toast.success("Services paused"),
     onError: (e) =>
       toast.error(
-        `Some services may not have paused: ${(e as Error).message}. Check the Services tab.`,
+        `Some services may not have paused: ${readableError(e, i18n.t("common.notSaved"))}. Check the Services tab.`,
       ),
     onSettled: () => {
       // Partial failures still changed state; always refresh.

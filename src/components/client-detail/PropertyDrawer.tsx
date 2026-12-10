@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -311,7 +313,7 @@ export function PropertyDrawer({
       qc.invalidateQueries({ queryKey: ["client-activity", clientId] });
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -785,7 +787,7 @@ function NewBoundarySection({
       if (r?.point) onLocate(r.point);
       else toast.error("Couldn't find that address on the map. Check the street, city, and ZIP.");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const hasPoint = latitude != null && longitude != null;
@@ -917,7 +919,7 @@ function OverridesSection({
       setZoneReason("");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const estMut = useMutation({
     mutationFn: (v: { minutes: number | null; reason?: string }) =>
@@ -927,7 +929,7 @@ function OverridesSection({
       setEstReason("");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const detected = zones.find((z: any) => z.id === property.auto_zone_id)?.name ?? "none";

@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { ExternalLink, KeyRound, Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/client-detail/primitives";
@@ -74,12 +76,12 @@ function PortalStatusPanel({ client, clientId }: { client: any; clientId: string
       qc.invalidateQueries({ queryKey: ["client", clientId] });
       toast.success("Portal link regenerated");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const codeMut = useMutation({
     mutationFn: () => readCodeFn({ data: { clientId } }),
     onSuccess: (r: any) => setCode(r.code),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Describe only the channels the portal will really use. Falls back to the

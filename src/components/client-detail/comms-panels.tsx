@@ -8,6 +8,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,7 +50,7 @@ export function MessageComposer({ client, bare = false }: { client: any; bare?: 
       qc.invalidateQueries({ queryKey: ["client-messages", client.id] });
       qc.invalidateQueries({ queryKey: ["message-threads"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const noPhone = !client.primary_phone;
@@ -151,7 +153,7 @@ export function ReviewsReferralPanel({ client }: { client: any }) {
       toast.success("Review request sent");
       qc.invalidateQueries({ queryKey: ["client", client.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const applyMut = useMutation({
@@ -164,7 +166,7 @@ export function ReviewsReferralPanel({ client }: { client: any }) {
       qc.invalidateQueries({ queryKey: ["client", client.id] });
       qc.invalidateQueries({ queryKey: ["credit", client.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const copy = (text: string, label: string) => {
@@ -330,13 +332,13 @@ export function PortalLinkPanel({
         "Portal link regenerated. The old link and any signed-in devices are now locked out.",
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const codeMut = useMutation({
     mutationFn: () => readCodeFn({ data: { clientId } }),
     onSuccess: (r) => setCode(r.code),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

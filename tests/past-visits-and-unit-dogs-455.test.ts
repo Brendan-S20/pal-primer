@@ -360,7 +360,7 @@ describe("deleting a dog from a unit (#455)", () => {
 
   it("the Units tab never shows a blank delete toast", () => {
     expect(read("src/components/client-detail/UnitsTab.tsx")).toMatch(
-      /toast\.error\(\(e as Error\)\.message \|\| "Could not delete dog"\)/,
+      /toast\.error\(readableError\(e, "Could not delete dog"\)\)/,
     );
   });
 

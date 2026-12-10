@@ -21,6 +21,8 @@ import { TextingNotLiveText } from "@/components/TextingNotLive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Check, MessageSquareOff, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -59,7 +61,7 @@ export function TextingConsentPanel({ client }: { client: any }) {
       qc.invalidateQueries({ queryKey: ["client", client.id] });
       qc.invalidateQueries({ queryKey: ["sms-consent-coverage"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const hasPhone = Boolean(client.primary_phone);

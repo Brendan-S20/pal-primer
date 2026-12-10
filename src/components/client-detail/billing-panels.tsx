@@ -6,6 +6,8 @@ import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Link } from "@tanstack/react-router";
 import { FileText, MoreHorizontal, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -123,7 +125,7 @@ export function BillingPanel({ clientId }: { clientId: string }) {
       }
       setAdvancedOpen(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const invoices = data?.invoices ?? [];
@@ -348,7 +350,7 @@ export function AutopayResume({
       toast.success("Autopay resumed. Next nightly run will retry");
       onDone();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <div className="mt-2 space-y-1 text-right">
@@ -425,7 +427,7 @@ export function AddonsPanel({ clientId }: { clientId: string }) {
       setPriceOverride("");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const voidMut = useMutation({
@@ -434,7 +436,7 @@ export function AddonsPanel({ clientId }: { clientId: string }) {
       toast.success("Voided");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const subMut = useMutation({
@@ -455,7 +457,7 @@ export function AddonsPanel({ clientId }: { clientId: string }) {
       setSubPrice("");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const statusMut = useMutation({
@@ -479,7 +481,7 @@ export function AddonsPanel({ clientId }: { clientId: string }) {
           : `Resumed${next ? `. Next charge ${next}` : ""}.`,
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
