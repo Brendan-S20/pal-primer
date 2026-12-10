@@ -34,6 +34,8 @@ import { invoiceNumberLabel } from "@/lib/invoice-labels";
 import { formatDay } from "@/lib/format";
 import { orgLocalTime } from "@/lib/org-day";
 import { useOrgTimezone } from "@/hooks/useOrgToday";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
@@ -205,7 +207,7 @@ function WaitingCollection({ c }: { c: FieldCollectionRow }) {
       }
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const rejectM = useMutation({
     mutationFn: () => rejectFn({ data: { id: c.id } }),
@@ -213,7 +215,7 @@ function WaitingCollection({ c }: { c: FieldCollectionRow }) {
       toast.success("Rejected. Nothing was recorded");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const busy = confirmM.isPending || rejectM.isPending;

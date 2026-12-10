@@ -35,6 +35,8 @@ import { AlertTriangle, Gift } from "lucide-react";
 import { SignupAttribution } from "@/components/SignupAttribution";
 import { formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/referrals")({
   head: () => titleHead("Referrals", "Platform admin"),
@@ -91,7 +93,7 @@ function ReferralsPage() {
       setSettingsDraft(null);
       qc.invalidateQueries({ queryKey: ["platform", "referrals"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const act = useMutation({
@@ -105,7 +107,7 @@ function ReferralsPage() {
       setPayNote("");
       qc.invalidateQueries({ queryKey: ["platform", "referrals"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const settings = q.data?.settings;

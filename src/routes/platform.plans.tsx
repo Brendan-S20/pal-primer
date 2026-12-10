@@ -43,6 +43,8 @@ import {
 import { CloudUpload, Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { titleHead } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/plans")({
   head: () => titleHead("Plans", "Platform admin"),
@@ -209,7 +211,7 @@ function PlansPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // ── WHY is_active NEEDS ITS OWN ACTION ──────────────────────────────────
@@ -234,7 +236,7 @@ function PlansPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform", "plans"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const requestSetActive = async (p: Plan) => {
@@ -314,7 +316,7 @@ function PlansPage() {
       setCreating(false);
       setNewPlan(BLANK_NEW_PLAN);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const mirror = useMutation({
@@ -438,7 +440,7 @@ function PlansPage() {
       qc.invalidateQueries({ queryKey: ["platform", "plans"] });
       setEditing(null);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   function submit() {

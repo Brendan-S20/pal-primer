@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { addVaccination, deleteVaccination, getDogVaccineStatus, listDogVaccinations, rejectVaccination, verifyVaccination } from "@/lib/vaccines.functions";
 import { VACCINE_LABELS, VACCINE_STATUS_LABELS, type Vaccine } from "@/lib/vaccines";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
 
 export function PetVaccines({ dogId, name }: { dogId: string; name: string }) {
   const { lines } = useServiceLines();
@@ -29,19 +30,19 @@ function OfficePetVaccines({ dogId, name }: { dogId: string; name: string }) {
   const remove = useServerFn(deleteVaccination);
   const status = useQuery({ queryKey: ["pet-vaccine-status", dogId], queryFn: () => statusFn({ data: { dogId } }) });
   const records = useQuery({ queryKey: ["pet-vaccinations", dogId], queryFn: () => list({ data: { dogId } }), enabled: open, refetchInterval: open ? 240_000 : false });
+  const { t } = useTranslation();
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["pet-vaccinations", dogId] });
     qc.invalidateQueries({ queryKey: ["pet-vaccine-status", dogId] });
     qc.invalidateQueries({ queryKey: ["field-client-info"] });
   };
-  const save = useMutation({ mutationFn: (data: FormData) => add({ data }), onSuccess: () => { refresh(); toast.success("Vaccine record added"); }, onError: (e: Error) => toast.error(e.message) });
-  const mark = useMutation({ mutationFn: (id: string) => verify({ data: { id } }), onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
-  const del = useMutation({ mutationFn: (id: string) => remove({ data: { id } }), onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
-  const { t } = useTranslation();
+  const save = useMutation({ mutationFn: (data: FormData) => add({ data }), onSuccess: () => { refresh(); toast.success("Vaccine record added"); }, onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))) });
+  const mark = useMutation({ mutationFn: (id: string) => verify({ data: { id } }), onSuccess: refresh, onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))) });
+  const del = useMutation({ mutationFn: (id: string) => remove({ data: { id } }), onSuccess: refresh, onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))) });
   const rejectFn = useServerFn(rejectVaccination);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const rejectMut = useMutation({ mutationFn: (v: { id: string; reason: string }) => rejectFn({ data: v }), onSuccess: () => { setRejecting(null); setReason(""); refresh(); qc.invalidateQueries({ queryKey: ["vaccine-review"] }); toast.success(t("vaccineReview.rejected")); }, onError: (e: Error) => toast.error(e.message) });
+  const rejectMut = useMutation({ mutationFn: (v: { id: string; reason: string }) => rejectFn({ data: v }), onSuccess: () => { setRejecting(null); setReason(""); refresh(); qc.invalidateQueries({ queryKey: ["vaccine-review"] }); toast.success(t("vaccineReview.rejected")); }, onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))) });
   return (
     <div className="w-full min-w-0 space-y-2 border-t pt-2">
       <div className="flex flex-wrap items-center gap-2">

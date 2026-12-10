@@ -41,6 +41,8 @@ import {
 import { humanizeEnum } from "@/lib/humanize";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/platform/users")({
   head: () => titleHead("Users", "Platform admin"),
@@ -491,7 +493,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
       setEmailDraft("");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const updatePhone = useMutation({
@@ -501,7 +503,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
       setPhoneDraft("");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const removeMfa = useMutation({
@@ -510,7 +512,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
       toast.success(`Removed ${r.removed} MFA factor${r.removed === 1 ? "" : "s"}`);
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   /**
