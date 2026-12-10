@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { inviteTimingLine } from "@/lib/invite-dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { lookupAddressPoint } from "@/lib/geocode.functions";
@@ -595,6 +596,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
       if (!signedOut(e)) toastServerError(e, { fallback: "Couldn't send the invite. Try again." });
     },
   });
+  const fireInvite = useSingleFlight(createMut.mutate);
   const revokeMut = useMutation({
     mutationFn: (id: string) => revokeFn({ data: { id } }),
     onSuccess: (_r, id) => {
@@ -628,7 +630,7 @@ function InvitePanel({ prefill }: { prefill?: InvitePrefill | null }) {
         <form
           ref={formRef}
           className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => { e.preventDefault(); if (email.trim()) createMut.mutate(); }}
+          onSubmit={(e) => { e.preventDefault(); if (email.trim()) fireInvite(); }}
         >
           <div className="min-w-40 flex-1">
             <Label htmlFor="invite-name" className="text-xs">

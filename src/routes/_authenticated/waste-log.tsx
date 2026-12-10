@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,6 +99,7 @@ function WasteLogPage() {
     },
     onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireCreate = useSingleFlight(createMut.mutate);
   const delMut = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
     onSuccess: () => {
@@ -115,6 +117,7 @@ function WasteLogPage() {
     },
     onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireFacility = useSingleFlight(facMut.mutate);
 
   const manifests: any[] = mans.data?.manifests ?? [];
   const facilities: any[] = facs.data?.facilities ?? [];
@@ -162,7 +165,7 @@ function WasteLogPage() {
           className="mt-3 grid gap-3 sm:grid-cols-6"
           onSubmit={(e) => {
             e.preventDefault();
-            createMut.mutate({
+            fireCreate({
               facilityId: draft.facilityId || null,
               disposedOn: draft.disposedOn,
               weightLbs: draft.weightLbs ? Number(draft.weightLbs) : undefined,
@@ -286,7 +289,7 @@ function WasteLogPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!newFacility.name) return;
-            facMut.mutate(newFacility);
+            fireFacility(newFacility);
           }}
         >
           {/* max-sm:basis-full on both: at 160px each the two fields fitted

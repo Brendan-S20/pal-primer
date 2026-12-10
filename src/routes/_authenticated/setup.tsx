@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1740,6 +1741,7 @@ function StaffPanel({ onSaved }: { onSaved: () => void }) {
       onSaved,
     }),
   );
+  const fireInvite = useSingleFlight(inviteMut.mutate);
 
   return (
     <div className="space-y-5">
@@ -1763,7 +1765,7 @@ function StaffPanel({ onSaved }: { onSaved: () => void }) {
         className="space-y-2 border-t pt-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (email.trim()) inviteMut.mutate();
+          if (email.trim()) fireInvite();
         }}
       >
         <Label htmlFor="setup-invite">Or invite a tech</Label>

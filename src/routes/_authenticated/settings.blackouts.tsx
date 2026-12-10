@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,6 +38,7 @@ function BlackoutsPage() {
     // reason stay in the form so the person can try again.
     onError: () => toast.error(BLACKOUT_SAVE_FAILED),
   });
+  const fireAdd = useSingleFlight(addMut.mutate);
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["blackouts"] }),
@@ -62,7 +64,7 @@ function BlackoutsPage() {
         className="grid gap-3 rounded-lg border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (blackoutOn) addMut.mutate();
+          if (blackoutOn) fireAdd();
         }}
       >
         <div>

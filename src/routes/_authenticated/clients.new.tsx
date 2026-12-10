@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { CreateClientProgress } from "@/components/CreateClientProgress";
 import { PetSizeFields } from "@/components/client-detail/PetSizeFields";
 import { DogNameAndBreedFields } from "@/components/DogNameAndBreedFields";
@@ -1198,6 +1199,7 @@ function NewClientWizardForm({
       setCreateError(msg);
     },
   });
+  const fireCreate = useSingleFlight(mutation.mutate);
 
   // The lead's email already belongs to a client. The old one-tap conversion
   // quietly reused that client; the wizard is about to create one, so it asks.
@@ -1211,6 +1213,7 @@ function NewClientWizardForm({
     },
     onError: (e) => toast.error((e as Error).message),
   });
+  const fireLink = useSingleFlight(linkMutation.mutate);
 
   const contactIssues = contactProblems(primaryEmail ?? "", primaryPhone ?? "");
   const canNext = (() => {
@@ -1283,7 +1286,7 @@ function NewClientWizardForm({
                   type="button"
                   size="sm"
                   disabled={linkMutation.isPending || mutation.isPending}
-                  onClick={() => linkMutation.mutate(fromLead.existingClient!.id)}
+                  onClick={() => fireLink(fromLead.existingClient!.id)}
                 >
                   {/* Not the client's name: a button does not wrap, and a
                       46-character household name would push it off a phone. */}
@@ -2264,7 +2267,7 @@ function NewClientWizardForm({
                     setStep(steps.indexOf("Dogs"));
                     return;
                   }
-                  mutation.mutate();
+                  fireCreate();
                 }}
               >
                 {mutation.isPending

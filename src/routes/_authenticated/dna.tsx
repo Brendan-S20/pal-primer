@@ -4,6 +4,7 @@
 // The underlying records are the SAME ones the client-detail Units tab reads
 // (I3) — only the entry point changed. Techs never reach this page; every
 // server fn keeps its own permission gate (H1/I7).
+import { useSingleFlight } from "@/lib/single-flight";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -398,6 +399,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
     },
     onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireCreate = useSingleFlight(create.mutate);
 
   const update = useMutation({
     mutationFn: (v: {
@@ -650,7 +652,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
                 </p>
               </div>
               <div className="md:col-span-4">
-                <Button disabled={create.isPending} onClick={() => create.mutate()}>
+                <Button disabled={create.isPending} onClick={() => fireCreate()}>
                   {create.isPending ? "Logging…" : "Log sample"}
                 </Button>
               </div>
