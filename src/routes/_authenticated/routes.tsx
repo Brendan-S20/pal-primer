@@ -67,6 +67,8 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { useDogCapWarning } from "@/components/DogCapWarning";
 import { listWalksOverDogCap } from "@/lib/walk-groups.functions";
@@ -462,7 +464,7 @@ function RoutesPage() {
       setLocalColumns(null);
       qc.invalidateQueries({ queryKey: ["visits", day] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The window the page FETCHES has to be the window the calendar DRAWS.
@@ -799,10 +801,9 @@ function RoutesPage() {
       );
       if (r.clash) toast.warning(r.clash);
       warnLessonClashes(r);
-      if (r.clash) toast.warning(r.clash);
       afterBulk();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const bulkRescheduleMut = useMutation({
@@ -821,10 +822,9 @@ function RoutesPage() {
       }
       if (r.clash) toast.warning(r.clash);
       warnLessonClashes(r);
-      if (r.clash) toast.warning(r.clash);
       afterBulk();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   /** Take a tech off the board: show what they are holding, then offer to move
@@ -889,7 +889,7 @@ function RoutesPage() {
       qc.invalidateQueries({ queryKey: ["visits"] });
       qc.invalidateQueries({ queryKey: ["staff"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   /** Who runs routes, set from the board.
@@ -913,7 +913,7 @@ function RoutesPage() {
       qc.invalidateQueries({ queryKey: ["staff"] });
       qc.invalidateQueries({ queryKey: ["visits"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Surface implausible-drive / inconsistent-ETA warnings to the dispatcher
@@ -958,7 +958,7 @@ function RoutesPage() {
         );
       qc.invalidateQueries({ queryKey: ["visits"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -978,7 +978,7 @@ function RoutesPage() {
         data: { staffId: staffKey, day, orderedIds: items.map((v) => v.id) },
       });
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(readableError(e, i18n.t("common.notSaved")));
       setLocalColumns(null);
       qc.invalidateQueries({ queryKey: ["visits", day] });
     }
@@ -1075,7 +1075,7 @@ function RoutesPage() {
       // Nobody drives to that yard. `persistColumn`, twenty lines up, has
       // always done this; only the cross-lane path forgot.
       setLocalColumns(null);
-      toast.error((err as Error).message);
+      toast.error(readableError(err, i18n.t("common.notSaved")));
     }
     await settle();
   }

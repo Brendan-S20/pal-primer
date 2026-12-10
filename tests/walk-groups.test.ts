@@ -393,7 +393,7 @@ describe("office group controls", () => {
       'service.active && service.service_line === "dog_walking" && service.max_dogs != null',
     );
     expect(ui).toContain("if (!walking || groupServices.length === 0) return null");
-    expect(ui).toContain("toast.error(error.message)");
+    expect(ui).toContain('toast.error(readableError(error, i18n.t("common.notSaved")))');
     expect(ui).toContain("sm:grid-cols-2 lg:grid-cols-4");
     expect(ui).toContain("min-h-11");
     const settings = read("src/routes/_authenticated/settings.services.tsx");

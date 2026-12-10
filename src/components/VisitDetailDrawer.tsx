@@ -66,6 +66,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
 import { Link } from "@tanstack/react-router";
 import { PHOTO_KIND_OPTIONS, photoKindLabel, defaultPhotoKind, type PhotoKind } from "@/lib/photo-kinds";
 import { parseAnswers } from "@/lib/visit-checklist";
@@ -253,7 +254,6 @@ export function VisitDetailDrawer({
       }
       if (r.clash) toast.warning(r.clash);
       warnLessonClashes(r);
-      if (r.clash) toast.warning(r.clash);
       setMoveTo("");
       moveFrom.current = undefined;
       invalidate();
@@ -315,7 +315,6 @@ export function VisitDetailDrawer({
           }
           if (r.clash) toast.warning(r.clash);
           warnLessonClashes(r);
-          if (r.clash) toast.warning(r.clash);
           return r;
         });
     // Written to the device as well, so a reload or a killed app inside the
@@ -331,7 +330,7 @@ export function VisitDetailDrawer({
       : undefined;
     const change = holdForUndo(send, {
       durable,
-      onError: (e) => toast.error(e instanceof Error ? e.message : "Could not reassign the visit"),
+      onError: (e) => toast.error(readableError(e, "Could not reassign the visit")),
     });
     const toastId = toast(name ? `Reassigned to ${name}` : "Visit unassigned", {
       description: "The techs are told when this closes.",
@@ -386,7 +385,7 @@ export function VisitDetailDrawer({
       );
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // No photo or checklist: the office says why, or the visit stays open (#658).
@@ -410,7 +409,7 @@ export function VisitDetailDrawer({
       invalidate();
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const [skipReason, setSkipReason] = useState("");
   // On a training package lesson: when the client called to cancel.
@@ -434,7 +433,7 @@ export function VisitDetailDrawer({
       invalidate();
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const v: any = data?.visit;
   const p = v?.properties;
@@ -978,7 +977,7 @@ export function DogsSection({
       setAdding(false);
       onChanged();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -1075,7 +1074,7 @@ function PhotosSection({
       toast.success("Photo removed");
       qc.invalidateQueries({ queryKey: ["visit-detail", visitId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const upload = async (file: File) => {
@@ -1085,7 +1084,7 @@ function PhotosSection({
       toast.success(r.queued ? "Queued: uploads when online" : "Photo uploaded");
       qc.invalidateQueries({ queryKey: ["visit-detail", visitId] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Upload failed");
+      toast.error(readableError(e, "Upload failed"));
     } finally {
       setUploading(false);
     }
@@ -1192,7 +1191,7 @@ function DogDnaControl({ dog, onChanged }: { dog: any; onChanged: () => void }) 
       setEditing(false);
       onChanged();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   if (dog.dna_registered && !editing) {
     return (
