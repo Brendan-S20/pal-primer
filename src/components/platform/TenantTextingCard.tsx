@@ -41,7 +41,7 @@ export function TenantTextingCard({ orgId }: { orgId: string }) {
         </CardContent>
       </Card>
     );
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <Card>
         <CardContent className="pt-(--card-pad) text-sm text-destructive">

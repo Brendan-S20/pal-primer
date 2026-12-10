@@ -217,7 +217,7 @@ export function CalendarFeedCard({ showOrgSetting = false }: { showOrgSetting?: 
       <CardContent className="space-y-3">
         {q.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : q.error ? (
+        ) : q.error && !q.data ? (
           <LoadError
             what="your calendar feed"
             onRetry={() => void q.refetch()}

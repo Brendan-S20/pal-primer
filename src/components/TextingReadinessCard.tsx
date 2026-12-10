@@ -57,7 +57,7 @@ export function TextingReadinessCard() {
       <CardContent>
         {q.isLoading ? (
           <Skeleton className="h-16 w-full" />
-        ) : q.error || !q.data ? (
+        ) : !q.data ? (
           <p className="text-sm text-muted-foreground">Could not load the readiness check.</p>
         ) : (
           <TextingReadinessView data={q.data} />

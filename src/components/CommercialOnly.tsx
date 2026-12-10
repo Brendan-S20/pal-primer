@@ -38,7 +38,7 @@ export function useCommercialAccounts(): { enabled: boolean; known: boolean } {
   // `known: false` means "don't render either way yet". `enabled` falls open
   // to true on error for the reason in the header.
   if (q.isLoading) return { enabled: false, known: false };
-  if (q.isError || !q.data) return { enabled: true, known: true };
+  if (!q.data) return { enabled: true, known: true };
   return { enabled: q.data.commercialAccounts, known: true };
 }
 
@@ -78,7 +78,7 @@ export function useServiceLines(): {
   if (q.isLoading) return { lines: [...DEFAULT_SERVICE_LINES], petWaste: true, known: false };
   // serviceLinesOrDefault is the fail-open: an error, no data, or a value
   // that is not a usable list all read as {pet_waste}.
-  const lines = serviceLinesOrDefault(q.isError ? null : q.data?.serviceLines);
+  const lines = serviceLinesOrDefault(q.data?.serviceLines);
   return { lines, petWaste: runsPetWaste(lines), known: true };
 }
 

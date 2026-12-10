@@ -88,7 +88,7 @@ export function FranchiseLocationInvites() {
       <CardContent className="text-sm">
         {q.isLoading ? (
           <p className="text-muted-foreground">Loading invitations…</p>
-        ) : q.isError ? (
+        ) : q.isError && !q.data ? (
           <LoadError what="invitations" onRetry={() => void q.refetch()} retrying={q.isFetching} />
         ) : invites.length === 0 ? (
           <p className="text-muted-foreground">No invitations waiting.</p>

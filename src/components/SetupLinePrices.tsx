@@ -196,7 +196,7 @@ export function GroomSetupForm({
     return <p className="text-sm text-muted-foreground">Loading your grooming setup…</p>;
   if (!service)
     return <p className="text-sm">You have no grooms to price yet. Add one in {settingsLink}.</p>;
-  if (vaccinesQ.error)
+  if (vaccinesQ.error && !vaccinesQ.data)
     return (
       <LoadError
         what="your grooming setup"

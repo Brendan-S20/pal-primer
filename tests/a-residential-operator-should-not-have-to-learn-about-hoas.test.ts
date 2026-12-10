@@ -134,7 +134,7 @@ describe("the gate is presentational, and says so", () => {
     // A decluttering preference must never be the reason a customer's unit
     // charges become unreachable.
     expect(gate()).toMatch(
-      /if \(q\.isError \|\| !q\.data\) return \{ enabled: true, known: true \}/,
+      /if \(!q\.data\) return \{ enabled: true, known: true \}/,
     );
   });
 

@@ -36,7 +36,7 @@ export function SignedAgreements({
     queryKey: ["client-agreements", clientId],
     queryFn: () => fn({ data: { clientId } }),
   });
-  if (q.isError) {
+  if (q.isError && !q.data) {
     return <p className="text-sm text-destructive">Signed agreements could not be loaded.</p>;
   }
   const signed = q.data?.signed ?? [];

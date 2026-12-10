@@ -32,7 +32,7 @@ export function PortalChangeRequestQueue() {
     queryFn: () => listFn({ data: { status: "pending" } }),
     enabled: can("view_client_directory"),
   });
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <p role="alert" className="text-sm text-destructive">
         Reschedule and skip requests could not be loaded.

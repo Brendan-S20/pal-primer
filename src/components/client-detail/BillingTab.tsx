@@ -420,7 +420,7 @@ export function PaymentMethodsPanel({ clientId }: { clientId: string }) {
 
       {isLoading ? (
         <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
-      ) : error || !data ? (
+      ) : !data ? (
         // `!data` covers a paused query: no answer yet is not "no cards".
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-destructive">

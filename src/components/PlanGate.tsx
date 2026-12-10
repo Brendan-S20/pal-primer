@@ -47,7 +47,7 @@ export function PlanGate({
   // A failed lookup must not lock a paying customer out of what they bought.
   // The server-side check is the one that has to be right; if this one can't
   // answer, show the feature and let the server say no if it must.
-  if (q.isError || !q.data) return <>{children}</>;
+  if (!q.data) return <>{children}</>;
 
   if (hasEntitlement(q.data.tier, entitlement)) return <>{children}</>;
   return <UpgradeRequired entitlement={entitlement} currentTier={q.data.tier} />;

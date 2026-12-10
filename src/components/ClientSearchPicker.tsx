@@ -109,7 +109,7 @@ export function ClientSearchPicker({
       >
         {results.isLoading ? (
           <li className="px-3 py-2 text-sm text-muted-foreground">Loading clients…</li>
-        ) : results.isError ? (
+        ) : results.isError && !results.data ? (
           <li className="p-2">
             <LoadError
               what="clients"

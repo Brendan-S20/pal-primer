@@ -19,7 +19,7 @@ export function RequestedStays() {
     enabled: offered && can("view_client_directory"),
   });
   if (!offered) return null;
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <p role="alert" className="text-sm text-destructive">
         Stay requests could not be loaded.
