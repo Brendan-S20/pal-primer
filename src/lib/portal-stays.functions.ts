@@ -210,7 +210,7 @@ export const portalListStays = createServerFn({ method: "GET" })
         .order("starts_on", { ascending: false })
         .limit(50),
     ]);
-    for (const r of [services, properties, stays]) if (r.error) throw new Error(r.error.message);
+    for (const r of [services, properties, stays]) if (r.error) throw portalFailure(r.error);
     const petRows = (properties.data ?? []).flatMap((p) =>
       (p.dogs ?? []).filter((d) => d.active !== false).map((d) => ({ ...d, propertyId: p.id })),
     );
@@ -224,7 +224,7 @@ export const portalListStays = createServerFn({ method: "GET" })
             petRows.map((p) => p.id),
           )
       : { data: [], error: null };
-    if (care.error) throw new Error(care.error.message);
+    if (care.error) throw portalFailure(care.error);
     const careByPet = new Map((care.data ?? []).map((c) => [c.pet_id, c]));
     const pets: PortalStayPet[] = petRows.map((p) => {
       const c = careByPet.get(p.id);
@@ -270,7 +270,7 @@ export const portalListStays = createServerFn({ method: "GET" })
           .eq("organization_id", session.organizationId)
           .in("visit_id", completedIds)
       : { data: [] as any[], error: null };
-    if (logged.error) throw new Error(logged.error.message);
+    if (logged.error) throw portalFailure(logged.error);
     const careByVisit = new Map<string, any[]>();
     for (const row of logged.data ?? []) {
       const list = careByVisit.get(row.visit_id) ?? [];
@@ -286,7 +286,7 @@ export const portalListStays = createServerFn({ method: "GET" })
           .eq("client_id", session.clientId)
           .in("id", depIds)
       : { data: [], error: null };
-    if (deposits.error) throw new Error(deposits.error.message);
+    if (deposits.error) throw portalFailure(deposits.error);
     const due = new Set((deposits.data ?? []).filter((i) => i.status === "open").map((i) => i.id));
     return {
       offered: true,

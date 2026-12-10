@@ -24,6 +24,7 @@ import {
 import { customerCanRequestService, serviceLinesOrDefault } from "@/lib/service-lines";
 import { loadServiceLineAvailability } from "@/lib/service-line-availability.server";
 import { orgToday } from "@/lib/org-day";
+import { portalFailure } from "@/lib/portal-error";
 
 type Db = SupabaseClient<Database>;
 
@@ -34,7 +35,7 @@ function coatOf(value: unknown): CoatType | null {
 }
 
 function must<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) throw portalFailure(res.error);
   return res.data;
 }
 
@@ -101,7 +102,7 @@ export async function loadPortalGroom(db: Db, session: PortalSession) {
     loadServiceLineAvailability(),
   ]);
   for (const res of [dogs, services, rules, addons, requests]) {
-    if (res.error) throw new Error(res.error.message);
+    if (res.error) throw portalFailure(res.error);
   }
 
   const where = new Map(props.map((p) => [p.id, [p.street, p.city].filter(Boolean).join(", ")]));

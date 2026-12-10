@@ -119,7 +119,7 @@ export async function loadPortalTraining(sb: Admin, session: Session) {
       .is("archived_at", null)
       .order("created_at"),
   ]);
-  for (const r of [org, packs, forSale, dogs, props]) if (r.error) throw new Error(r.error.message);
+  for (const r of [org, packs, forSale, dogs, props]) if (r.error) throw portalFailure(r.error);
 
   const today = orgToday(org.data?.timezone || DEFAULT_ORG_TIMEZONE);
   const runsTraining = serviceLinesOrDefault(org.data?.service_lines).includes("training");
@@ -191,7 +191,7 @@ export async function loadPortalTraining(sb: Admin, session: Session) {
           .order("requested_on")
       : { data: [], error: null },
   ]);
-  for (const r of [lessons, invoices, requests]) if (r.error) throw new Error(r.error.message);
+  for (const r of [lessons, invoices, requests]) if (r.error) throw portalFailure(r.error);
 
   const allLessons = (lessons.data ?? []) as LessonRow[];
   const recent = allLessons
@@ -246,7 +246,7 @@ export async function loadPortalTraining(sb: Admin, session: Session) {
       ? sb.from("staff").select("id, display_name").in("id", staffIds).eq("organization_id", orgId)
       : { data: [], error: null },
   ]);
-  for (const r of [scores, notes, homework, staff]) if (r.error) throw new Error(r.error.message);
+  for (const r of [scores, notes, homework, staff]) if (r.error) throw portalFailure(r.error);
 
   type Visited = { scheduled_on: string } | { scheduled_on: string }[] | null | undefined;
   const scoreRows = (scores.data ?? []) as Array<{

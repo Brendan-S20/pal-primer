@@ -59,7 +59,14 @@ beforeEach(() => {
 describe("portal visits and their change terms (#1349)", () => {
   it("fails the load when the change terms cannot be read", async () => {
     fixtures.termsError = "permission denied";
-    await expect(call()).rejects.toThrow("permission denied");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const err = await call().catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    // Still a failure, but the customer reads the approved sentence (#1348).
+    expect((err as Error).message).toBe(
+      "We couldn't finish that. Try again in a minute, or reply to any of our texts or emails.",
+    );
+    expect((err as Error).message).not.toContain("permission denied");
   });
   it("returns the visits when the terms read", async () => {
     const rows = await call();

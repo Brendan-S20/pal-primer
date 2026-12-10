@@ -54,10 +54,18 @@ describe("portal server files", () => {
     "src/lib/portal-stays.functions.ts",
     "src/lib/portal-visit-photos.server.ts",
     "src/lib/training-portal.server.ts",
+    "src/lib/portal-groom.server.ts",
+    "src/lib/portal-training.functions.ts",
+    "src/lib/portal-agreements.server.ts",
   ];
   it.each(files)("%s never throws a database message", (file) => {
     const src = read(file);
-    expect(src).not.toMatch(/throw new Error\(\s*\w+\.message\s*\)/);
+    expect(src).not.toMatch(/throw new Error\(\s*\w+(\.\w+)*\.message\s*\)/);
+    // A template that carries the database text to the customer.
+    expect(src).not.toMatch(/throw new Error\(`[^`]*\$\{\s*\w+(\.\w+)*\.message/);
+    // A `must(...)` helper rethrows a result's error; it has to throw the sentence.
+    const helper = src.match(/function must\b[\s\S]*?\n}/);
+    if (helper) expect(helper[0]).toContain("portalFailure(");
     expect(src).not.toMatch(
       /throw new Error\(\s*(portalChangeError|recleanRefusalMessage|oneOffRefusalMessage)\(\s*\w+\.message/,
     );

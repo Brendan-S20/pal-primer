@@ -608,7 +608,7 @@ async function createPortalSession(
   });
   // A cookie for a row that was never written is a sign-in that silently
   // does not work; say so instead.
-  if (error) throw new Error(`Could not start the portal session: ${error.message}`);
+  if (error) throw portalFailure(error);
   setCookie(cookieName(token), secret, {
     httpOnly: true,
     secure: true,
