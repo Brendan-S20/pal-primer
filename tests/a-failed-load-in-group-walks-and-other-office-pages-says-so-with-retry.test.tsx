@@ -60,19 +60,14 @@ describe("group walks whose load failed", () => {
 // The sweep after #1336 and #1353: signed-in office and field spots that
 // printed the server's text, or showed an empty state, when a read failed.
 // Each reader here only ever throws database or validator text, so nothing a
-// person was meant to read is hidden.
+// person was meant to read is hidden. (Training packages, Training skills and
+// Referrals were already fixed on main by #1302 with SettingsLoadError.)
 const spots: [string, RegExp, string][] = [
   [
     "src/components/SetupLinePrices.tsx",
     /\(vaccinesQ\.error as Error\)\.message/,
     "your grooming setup",
   ],
-  [
-    "src/components/settings/TrainingPackagesCard.tsx",
-    /\{q\.error\.message\}/,
-    "training packages",
-  ],
-  ["src/components/settings/TrainingSkillsCard.tsx", /\{q\.error\.message\}/, "skills"],
   [
     "src/components/client-detail/PlanAtSetPriceDrawer.tsx",
     /\(price\.error as Error\)\.message/,
@@ -81,11 +76,6 @@ const spots: [string, RegExp, string][] = [
   ["src/routes/_authenticated/clients.$clientId.tsx", /\(error as Error\)\.message/, "this client"],
   ["src/routes/_authenticated/timesheets.tsx", /could not be loaded: \{/, "the timesheet"],
   ["src/components/BookGroomDialog.tsx", /\(error as Error\)\.message/, "the booking options"],
-  [
-    "src/routes/_authenticated/settings.referrals.tsx",
-    /\(error as Error\)\.message/,
-    "your referral program",
-  ],
   ["src/routes/_authenticated/messages.tsx", /^(?![\s\S]*\berror\b)/, "your conversations"],
   [
     "src/components/client-detail/ActivityTab.tsx",
