@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ACCESS_CODE_MAX, ACCESS_METHODS } from "@/lib/walk-access";
@@ -101,7 +102,7 @@ export const portalGetAccess = createServerFn({ method: "GET" })
       .is("archived_at", null)
       .in("id", ids)
       .order("created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     const { openPropertyCodes } = await import("@/lib/property-codes.server");
     const opened = await openPropertyCodes(sb, (rows ?? []) as PropertyRow[]);
     return { properties: opened.map(portalAccessOf) };

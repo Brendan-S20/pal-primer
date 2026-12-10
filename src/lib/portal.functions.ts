@@ -1,3 +1,4 @@
+import { portalFailure, portalRefusal } from "@/lib/portal-error";
 import { addonPurchasable } from "@/lib/addon-launch";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -123,7 +124,7 @@ export const portalContext = createServerFn({ method: "GET" })
     }
     const sb = await admin();
     const { data: rows, error } = await sb.rpc("portal_get_client", { _token: data.token });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     const client = rows?.[0];
     if (!client)
       return { verified: false as const, valid: false as const, channels: [], branding: null };
@@ -252,7 +253,7 @@ export const portalGetClient = createServerFn({ method: "GET" })
 async function loadPortalClient(token: string, _session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_get_client", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   const row = rows?.[0];
   if (!row) throw new Error("Invalid or expired portal link");
   // What a portal skip actually costs, so the Skip button can stop guessing.
@@ -323,7 +324,7 @@ async function loadPortalUpcomingVisits(token: string, session: PortalSession) {
   const { data: rows, error } = await sb.rpc("portal_list_upcoming_visits", {
     _token: token,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   const list = rows ?? [];
   // A booked appointment (a groom at 09:00) shows its booked window, not the
   // route planner's estimate, which does not read start_time (#654, F-13).
@@ -373,7 +374,7 @@ async function loadChangeTerms<
   R extends { visit_id: string; changes_allowed_until?: string | null },
 >(sb: any, token: string, rows: R[]) {
   const { data, error } = await sb.rpc("portal_visit_change_terms", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   const { withChangeTerms } = await import("@/lib/portal-change");
   return withChangeTerms(rows, (data ?? []) as any);
 }
@@ -435,7 +436,7 @@ async function loadPortalInvoices(token: string, session: PortalSession) {
     for (const r of opens) await reconcileInvoicePayment(r.id);
   }
   const { data: rows, error } = await sb.rpc("portal_list_invoices", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
 
   // G1: the portal must show the client's real debt — due dates, overdue
   // state, and open count/total. The RPC predates due_on; merge it from the
@@ -463,7 +464,7 @@ async function loadPortalInvoices(token: string, session: PortalSession) {
       "id, number, due_on, credit_applied_cents, amount_paid_cents, amount_refunded_cents, tax_cents, tax_rate_bps, tax_label, deposit_for_invoice_id",
     )
     .eq("client_id", session.clientId);
-  if (dueErr) throw new Error(dueErr.message);
+  if (dueErr) throw portalFailure(dueErr);
   const dueById = new Map(
     (
       (dueRows ?? []) as Array<{
@@ -544,7 +545,7 @@ async function loadPortalPrepaidSubs(token: string, _session: PortalSession) {
   const { data: rows, error } = await sb.rpc("portal_list_prepaid_subscriptions", {
     _token: token,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return rows ?? [];
 }
 
@@ -617,7 +618,7 @@ async function requestVisitChange(
     _accepted_fee_cents: req.acceptedFeeCents,
     _idempotency_key: req.idempotencyKey,
   });
-  if (error) throw new Error(portalChangeError(error.message));
+  if (error) throw portalRefusal(error, portalChangeError);
   // A replayed key returns the first answer, whatever has happened since.
   const r = out as { request_id: string; status: PortalChangeStatus; fee_cents: number };
   await watch.finish();
@@ -657,7 +658,7 @@ export const portalListMyChangeRequests = createServerFn({ method: "GET" })
     const { data: rows, error } = await sb.rpc("portal_list_change_requests" as any, {
       _token: data.token,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return (rows ?? []) as Array<{
       request_id: string;
       visit_id: string;
@@ -684,7 +685,7 @@ export const portalWithdrawVisitChange = createServerFn({ method: "POST" })
       _token: data.token,
       _request_id: data.requestId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { ok: true };
   });
 
@@ -707,7 +708,7 @@ export const portalStartPrepaidTopup = createServerFn({ method: "POST" })
       _subscription_id: data.subscriptionId,
       _visit_count: data.visitCount,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { invoiceId: id as string };
   });
 
@@ -758,7 +759,7 @@ export const portalListProperties = createServerFn({ method: "GET" })
       .select("id, label, street, city, region, postal_code")
       .eq("client_id", session.clientId)
       .order("created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { properties: rows ?? [] };
   });
 
@@ -843,7 +844,7 @@ export const portalChangeFrequency = createServerFn({ method: "POST" })
       _subscription_id: data.subscriptionId,
       _new_frequency: data.frequency,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     // 'applied' | 'requested' | 'unchanged' — 'requested' means auto-apply is
     // off and the office got a structured review ticket instead (C4/G4).
     return { ok: true, status: result ?? "applied" };
@@ -860,7 +861,7 @@ export const portalListAddonCatalog = createServerFn({ method: "GET" })
 async function loadPortalAddonCatalog(token: string, _session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_list_addon_catalog", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return rows ?? [];
 }
 
@@ -875,7 +876,7 @@ export const portalListClientAddons = createServerFn({ method: "GET" })
 async function loadPortalClientAddons(token: string, _session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_list_client_addons", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return rows ?? [];
 }
 
@@ -902,7 +903,7 @@ export const portalSubscribeAddon = createServerFn({ method: "POST" })
       _quantity: data.quantity,
       _property_id: (data.propertyId ?? null) as any,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     // In-app notification to the office (same pattern as portalReportConcern):
     // a client asked for — and may now be billed for — a new service, which
     // otherwise sat unseen until someone happened to open the client page.
@@ -949,7 +950,7 @@ export const portalCancelAddon = createServerFn({ method: "POST" })
       _token: data.token,
       _addon_subscription_id: data.addonSubscriptionId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { ok: true };
   });
 
@@ -1094,7 +1095,7 @@ export const portalSetAutopay = createServerFn({ method: "POST" })
       _token: data.token,
       _enabled: data.enabled,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { enabled: data.enabled };
   });
 
@@ -1166,7 +1167,7 @@ export const portalPayInvoiceWithSavedCard = createServerFn({ method: "POST" })
       )
       .eq("id", data.invoiceId)
       .single();
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw portalFailure(iErr);
     if (invoice.client_id !== c.id) throw new Error("Invoice not found");
     if (invoice.status === "paid") throw new Error("Already paid");
     if (invoice.status === "void") throw new Error("Voided");
@@ -1409,7 +1410,7 @@ export const portalListRecentVisits = createServerFn({ method: "GET" })
 async function loadPortalRecentVisits(token: string, session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_list_recent_visits", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   const list = (rows ?? []) as Array<Record<string, any> & { visit_id: string }>;
   // Which rows are dog walks (#410): a walk is offered no re-clean and no
   // yard options, and reads in walk words. The RPC does not return it.
@@ -1453,7 +1454,7 @@ export const portalListDogs = createServerFn({ method: "GET" })
 async function loadPortalDogs(token: string, _session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_list_dogs", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return (rows ?? []) as Array<{
     dog_id: string;
     name: string;
@@ -1513,7 +1514,7 @@ export const portalReportConcern = createServerFn({ method: "POST" })
       _category: row.category,
       _message: row.message,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
 
     // Notify the office by email (finding #14): a dashboard banner alone isn't
     // reliable for something that could be a safety/liability issue like a gate
@@ -1602,7 +1603,7 @@ export const portalRequestReclean = createServerFn({ method: "POST" })
     });
     if (error) {
       const { recleanRefusalMessage } = await import("@/lib/reclean");
-      throw new Error(recleanRefusalMessage(error.message));
+      throw portalRefusal(error, recleanRefusalMessage);
     }
     const ticketId = id as string;
     const alreadyAsked = !!existing && existing.id === ticketId;
@@ -1846,7 +1847,7 @@ export const portalRequestOneOff = createServerFn({ method: "POST" })
     });
     if (error) {
       const { oneOffRefusalMessage } = await import("@/lib/one-off-booking");
-      throw new Error(oneOffRefusalMessage(error.message));
+      throw portalRefusal(error, oneOffRefusalMessage);
     }
     const row = ((rows ?? []) as Array<{ ticket_id: string; created: boolean }>)[0];
     if (!row?.ticket_id) throw new Error("That request couldn't be saved. Please try again.");
@@ -2075,7 +2076,7 @@ export const portalSignPhotoUrls = createServerFn({ method: "POST" })
     const { data: ownRows, error: ownErr } = await supabaseAdmin.rpc("portal_list_recent_visits", {
       _token: data.token,
     });
-    if (ownErr) throw new Error(ownErr.message);
+    if (ownErr) throw portalFailure(ownErr);
     const allowed = new Set<string>();
     for (const r of (ownRows ?? []) as Array<{ photo_paths: string[] }>) {
       for (const p of r.photo_paths ?? []) allowed.add(p);
@@ -2085,7 +2086,7 @@ export const portalSignPhotoUrls = createServerFn({ method: "POST" })
     const { data: signed, error } = await supabaseAdmin.storage
       .from("visit-photos")
       .createSignedUrls(safePaths, 600);
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     const urls: Record<string, string> = {};
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
     void session;
@@ -2103,7 +2104,7 @@ export const portalGetReferral = createServerFn({ method: "GET" })
 async function loadPortalReferral(token: string, _session: PortalSession) {
   const sb = await admin();
   const { data: rows, error } = await sb.rpc("portal_get_referral", { _token: token });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return (rows?.[0] ?? { referral_code: null }) as { referral_code: string | null };
 }
 
@@ -2122,7 +2123,7 @@ async function loadPortalStations(token: string, _session: PortalSession) {
   const { data: rows, error } = await sb.rpc("portal_list_stations" as any, {
     _token: token,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return (rows ?? []) as Array<{
     station_id: string;
     station_number: number | null;
@@ -2146,7 +2147,7 @@ async function loadPortalMyRequests(token: string, _session: PortalSession) {
   const { data: rows, error } = await sb.rpc("portal_list_my_requests" as any, {
     _token: token,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw portalFailure(error);
   return (rows ?? []) as Array<{
     ticket_id: string;
     visit_id: string | null;
@@ -2210,7 +2211,7 @@ export const portalRequestVacationHold = createServerFn({ method: "POST" })
       _end: data.endDate,
       _reason: data.reason,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     await watch.finish();
     await pushRoutes();
     return { skippedCount: (n as number) ?? 0 };
@@ -2228,7 +2229,7 @@ export const portalRedeemPromo = createServerFn({ method: "POST" })
       _token: data.token,
       _code: data.code,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     return { creditCents: (amt as number) ?? 0 };
   });
 
@@ -2274,7 +2275,7 @@ export const portalCreateInvoicePaymentIntent = createServerFn({ method: "POST" 
       )
       .eq("id", data.invoiceId)
       .single();
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw portalFailure(iErr);
     if (invoice.client_id !== session.clientId) throw new Error("Invoice not found");
     if (invoice.status === "paid") throw new Error("Invoice already paid");
     if (invoice.status === "void") throw new Error("Invoice is voided");
@@ -2547,7 +2548,7 @@ export const portalSetSmsConsent = createServerFn({ method: "POST" })
       const { error } = await (sb.from("clients") as any)
         .update({ sms_opt_out: true })
         .eq("id", clientId);
-      if (error) throw new Error(error.message);
+      if (error) throw portalFailure(error);
       return { ok: true, optedIn: false };
     }
 
@@ -2567,7 +2568,7 @@ export const portalSetSmsConsent = createServerFn({ method: "POST" })
       _text: text,
       _source: "portal",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     await sendOptInConfirmation(owner.organization_id, clientId);
     return { ok: true, optedIn: true, text };
   });

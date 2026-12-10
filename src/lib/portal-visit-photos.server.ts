@@ -1,3 +1,4 @@
+import { portalFailure } from "@/lib/portal-error";
 // Shared by walk reports and stay timelines. Only visit ids selected after
 // the portal session and client checks may reach this helper.
 export async function portalVisitPhotos(sb: any, visitIds: string[]) {
@@ -8,7 +9,7 @@ export async function portalVisitPhotos(sb: any, visitIds: string[]) {
       .select("visit_id, storage_path, kind")
       .in("visit_id", visitIds.slice(i, i + 100))
       .order("created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     if (!photos?.length) continue;
     const { data: signed, error: signError } = await sb.storage
       .from("visit-photos")
@@ -16,7 +17,7 @@ export async function portalVisitPhotos(sb: any, visitIds: string[]) {
         photos.map((p: { storage_path: string }) => p.storage_path),
         600,
       );
-    if (signError) throw new Error(signError.message);
+    if (signError) throw portalFailure(signError);
     const urls = new Map<string, string>();
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
     for (const p of photos) {

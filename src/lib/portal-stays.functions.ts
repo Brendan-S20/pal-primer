@@ -1,3 +1,4 @@
+import { portalFailure, portalRead } from "@/lib/portal-error";
 import { customerCanRequestStay } from "@/lib/service-lines";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -174,7 +175,7 @@ export const portalListStays = createServerFn({ method: "GET" })
       .select("service_lines, timezone, currency")
       .eq("id", session.organizationId)
       .single();
-    if (orgError) throw new Error(orgError.message);
+    if (orgError) throw portalFailure(orgError);
     const empty = {
       offered: false,
       canRequest: false,
@@ -209,7 +210,7 @@ export const portalListStays = createServerFn({ method: "GET" })
         .order("starts_on", { ascending: false })
         .limit(50),
     ]);
-    for (const r of [services, properties, stays]) if (r.error) throw new Error(r.error.message);
+    for (const r of [services, properties, stays]) if (r.error) throw portalFailure(r.error);
     const petRows = (properties.data ?? []).flatMap((p) =>
       (p.dogs ?? []).filter((d) => d.active !== false).map((d) => ({ ...d, propertyId: p.id })),
     );
@@ -223,7 +224,7 @@ export const portalListStays = createServerFn({ method: "GET" })
             petRows.map((p) => p.id),
           )
       : { data: [], error: null };
-    if (care.error) throw new Error(care.error.message);
+    if (care.error) throw portalFailure(care.error);
     const careByPet = new Map((care.data ?? []).map((c) => [c.pet_id, c]));
     const pets: PortalStayPet[] = petRows.map((p) => {
       const c = careByPet.get(p.id);
@@ -243,20 +244,22 @@ export const portalListStays = createServerFn({ method: "GET" })
     const rows = stays.data ?? [];
     const { fetchAllPages } = await import("@/lib/supabase-paging.server");
     const visits = rows.length
-      ? await fetchAllPages<any>((a, b) =>
-          sb
-            .from("visits")
-            .select(
-              "id, scheduled_on, status, started_at, completed_at, report_note, subscriptions!inner(stay_id, earliest_time, latest_time)",
-            )
-            .eq("organization_id", session.organizationId)
-            .eq("client_id", session.clientId)
-            .in(
-              "subscriptions.stay_id",
-              rows.map((s) => s.id),
-            )
-            .order("id")
-            .range(a, b),
+      ? await portalRead(
+          fetchAllPages<any>((a, b) =>
+            sb
+              .from("visits")
+              .select(
+                "id, scheduled_on, status, started_at, completed_at, report_note, subscriptions!inner(stay_id, earliest_time, latest_time)",
+              )
+              .eq("organization_id", session.organizationId)
+              .eq("client_id", session.clientId)
+              .in(
+                "subscriptions.stay_id",
+                rows.map((s) => s.id),
+              )
+              .order("id")
+              .range(a, b),
+          ),
         )
       : [];
     const completedIds = visits.filter((v) => v.status === "completed").map((v) => v.id);
@@ -269,7 +272,7 @@ export const portalListStays = createServerFn({ method: "GET" })
           .eq("organization_id", session.organizationId)
           .in("visit_id", completedIds)
       : { data: [] as any[], error: null };
-    if (logged.error) throw new Error(logged.error.message);
+    if (logged.error) throw portalFailure(logged.error);
     const careByVisit = new Map<string, any[]>();
     for (const row of logged.data ?? []) {
       const list = careByVisit.get(row.visit_id) ?? [];
@@ -285,7 +288,7 @@ export const portalListStays = createServerFn({ method: "GET" })
           .eq("client_id", session.clientId)
           .in("id", depIds)
       : { data: [], error: null };
-    if (deposits.error) throw new Error(deposits.error.message);
+    if (deposits.error) throw portalFailure(deposits.error);
     const due = new Set((deposits.data ?? []).filter((i) => i.status === "open").map((i) => i.id));
     return {
       offered: true,
@@ -371,7 +374,7 @@ export const portalRequestStay = createServerFn({ method: "POST" })
         care: data.care.map((c) => ({ ...c, meds: cleanMeds(c.meds) })),
       } as Json,
     });
-    if (requestError) throw new Error(requestError.message);
+    if (requestError) throw portalFailure(requestError);
     return { id };
   });
 
@@ -438,7 +441,7 @@ export const portalAddPet = createServerFn({ method: "POST" })
       .select("service_lines")
       .eq("id", session.organizationId)
       .single();
-    if (orgError) throw new Error(orgError.message);
+    if (orgError) throw portalFailure(orgError);
     if (!org.service_lines?.includes("pet_sitting"))
       throw new Error("Contact the office to add a pet.");
     const { data: home, error: homeError } = await sb
@@ -449,7 +452,7 @@ export const portalAddPet = createServerFn({ method: "POST" })
       .eq("client_id", session.clientId)
       .is("archived_at", null)
       .maybeSingle();
-    if (homeError) throw new Error(homeError.message);
+    if (homeError) throw portalFailure(homeError);
     if (!home) throw new Error("Choose one of your homes.");
     const row = portalPetRow(data);
     const { data: existing, error: existingError } = await sb
@@ -461,7 +464,7 @@ export const portalAddPet = createServerFn({ method: "POST" })
         "name",
         row.name.replace(/[\\%_]/g, (c) => `\\${c}`),
       );
-    if (existingError) throw new Error(existingError.message);
+    if (existingError) throw portalFailure(existingError);
     const twin = (existing ?? []).find((d) => (d.species ?? "dog") === row.species);
     if (twin) return { id: twin.id as string, added: false };
     const { data: pet, error } = await sb
@@ -469,7 +472,7 @@ export const portalAddPet = createServerFn({ method: "POST" })
       .insert({ organization_id: session.organizationId, property_id: home.id, ...row })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw portalFailure(error);
     // The pet is added either way; the history line is best-effort.
     try {
       const { logActivity } = await import("@/lib/activity.server");
