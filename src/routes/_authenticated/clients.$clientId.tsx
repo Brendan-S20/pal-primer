@@ -8,6 +8,7 @@ import { useServiceLines } from "@/components/CommercialOnly";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ClientDetailSkeleton } from "@/components/PageSkeletons";
 import { useQuery } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import {
@@ -186,6 +187,7 @@ function ClientDetail() {
     data: clientData,
     isLoading,
     error,
+    refetch: refetchClient,
   } = useQuery({
     queryKey: ["client", clientId],
     queryFn: () => getClientFn({ data: { clientId } }),
@@ -195,6 +197,7 @@ function ClientDetail() {
     data: fieldData,
     isLoading: fieldLoading,
     error: fieldError,
+    refetch: refetchField,
   } = useQuery({
     queryKey: ["client-field-info", clientId],
     queryFn: () => getFieldClientInfoFn({ data: { clientId } }),
@@ -205,12 +208,22 @@ function ClientDetail() {
   const clientName = (clientData?.client as { display_name?: string | null } | undefined)
     ?.display_name;
   useDocumentTitle(clientName ? pageTitle(clientName, "Clients") : null);
-  const { data: propsData, isLoading: propsLoading } = useQuery({
+  const {
+    data: propsData,
+    isLoading: propsLoading,
+    isError: propsFailed,
+    refetch: refetchProps,
+  } = useQuery({
     queryKey: ["properties", clientId],
     queryFn: () => listPropsFn({ data: { clientId } }),
     enabled: canViewDirectory,
   });
-  const { data: subsData, isLoading: subsLoading } = useQuery({
+  const {
+    data: subsData,
+    isLoading: subsLoading,
+    isError: subsFailed,
+    refetch: refetchSubs,
+  } = useQuery({
     queryKey: ["subs", clientId],
     queryFn: () => listSubsFn({ data: { clientId } }),
     enabled: canViewDirectory,
@@ -220,18 +233,32 @@ function ClientDetail() {
     queryFn: () => listZonesFn(),
     enabled: canViewDirectory,
   });
-  const { data: visitsData, isLoading: visitsLoading } = useQuery({
+  const {
+    data: visitsData,
+    isLoading: visitsLoading,
+    isError: visitsFailed,
+    refetch: refetchVisits,
+  } = useQuery({
     queryKey: ["client-visit-history", clientId],
     queryFn: () => listVisitsFn({ data: { clientId } }),
     enabled: canViewDirectory,
   });
   const listDogsFn = useServerFn(listDogsForClient);
-  const { data: dogsData, isLoading: dogsLoading } = useQuery({
+  const {
+    data: dogsData,
+    isLoading: dogsLoading,
+    isError: dogsFailed,
+    refetch: refetchDogs,
+  } = useQuery({
     queryKey: ["client-dogs", clientId],
     queryFn: () => listDogsFn({ data: { clientId } }),
     enabled: canViewDirectory,
   });
-  const { data: billing } = useQuery({
+  const {
+    data: billing,
+    isError: billingFailed,
+    refetch: refetchBilling,
+  } = useQuery({
     queryKey: ["billing-summary", clientId],
     queryFn: () => getBillingFn({ data: { clientId } }),
     enabled: canBill,
@@ -327,7 +354,7 @@ function ClientDetail() {
 
   if (!roleLoading && !canViewDirectory) {
     if (fieldLoading) return <ClientDetailSkeleton />;
-    if (fieldError) return <p className="text-destructive">{(fieldError as Error).message}</p>;
+    if (fieldError) return <LoadError what="this client" onRetry={() => void refetchField()} />;
     if (fieldData?.client?.display_name) {
       return (
         <FieldClientView
@@ -354,7 +381,7 @@ function ClientDetail() {
         <ClientDetailSkeleton />
       </>
     );
-  if (error) return <p className="text-destructive">{(error as Error).message}</p>;
+  if (error) return <LoadError what="this client" onRetry={() => void refetchClient()} />;
 
   const client = clientData!.client as any;
   const properties = propsData?.properties ?? [];
@@ -400,6 +427,22 @@ function ClientDetail() {
       />
 
       <ClientUnsignedNotice clientId={clientId} />
+
+      {/* A load that failed is not an empty list: without this the tabs below
+          read "no services", "no properties" and $0 owed. */}
+      {(propsFailed || subsFailed || visitsFailed || dogsFailed || (canBill && billingFailed)) && (
+        <LoadError
+          what="some of this client's details"
+          className="mb-4"
+          onRetry={() => {
+            if (propsFailed) void refetchProps();
+            if (subsFailed) void refetchSubs();
+            if (visitsFailed) void refetchVisits();
+            if (dogsFailed) void refetchDogs();
+            if (billingFailed) void refetchBilling();
+          }}
+        />
+      )}
 
       <Tabs value={effectiveTab} onValueChange={setTab} className="space-y-5">
         {/* Mobile Phase 2: below `md` the 9 pills scroll horizontally on one

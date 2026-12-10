@@ -2,6 +2,7 @@ import { useLaunchCopy } from "@/lib/launch-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import {
@@ -391,6 +392,10 @@ function TipsCard() {
   });
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading tip settings…</p>;
+  if (q.isError && !q.data)
+    return (
+      <SettingsLoadError what="tip settings" onRetry={() => q.refetch()} retrying={q.isFetching} />
+    );
   if (!q.data) return null;
 
   return (
@@ -459,6 +464,14 @@ function ProcessingFeeCard() {
   });
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading fee settings…</p>;
+  if (q.isError && !s)
+    return (
+      <SettingsLoadError
+        what="card fee settings"
+        onRetry={() => q.refetch()}
+        retrying={q.isFetching}
+      />
+    );
   if (!s) return null;
 
   const ex = s.example;

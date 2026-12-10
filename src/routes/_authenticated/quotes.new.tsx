@@ -3,6 +3,7 @@
 // URL; its details are read server-side, like the new-client wizard does.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import {
@@ -72,9 +73,7 @@ function NewQuotePage() {
     body = <Card className="p-6 text-sm text-muted-foreground">Loading the lead…</Card>;
   } else if (fromLead && leadQ.isError) {
     body = (
-      <Card className="p-6 text-sm" role="alert">
-        {(leadQ.error as Error).message || "That lead could not be loaded."}
-      </Card>
+      <LoadError what="that lead" onRetry={() => leadQ.refetch()} retrying={leadQ.isFetching} />
     );
   } else if (fromLead && leadQ.data) {
     const { lead, existingClient } = leadQ.data;

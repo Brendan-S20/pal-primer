@@ -6,6 +6,7 @@ import { leadConversionState } from "@/lib/lead-conversion";
 import { leadOriginLabel, type LeadSignupState } from "@/lib/new-customer-form";
 import { formatStartDate, localToday, petsSummary } from "@/lib/booking-details";
 import { Eye, Pencil } from "lucide-react";
+import { LoadError } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RowActions } from "@/components/RowActions";
@@ -40,7 +41,8 @@ function LeadsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<string>("all");
 
-  const { data, isLoading } = useQuery({ queryKey: ["leads"], queryFn: () => list() });
+  const leadsQ = useQuery({ queryKey: ["leads"], queryFn: () => list() });
+  const { data, isLoading } = leadsQ;
   const cfgFn = useServerFn(getLeadFormConfig);
   const cfgQ = useQuery({ queryKey: ["lead-form-config"], queryFn: () => cfgFn() });
   const formSlug = (cfgQ.data as any)?.slug as string | undefined;
@@ -144,6 +146,14 @@ function LeadsPage() {
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : leadsQ.isError && !data ? (
+        // A failed read is not an empty inbox: "No leads yet" would tell the
+        // office nobody has asked for a quote.
+        <LoadError
+          what="your leads"
+          onRetry={() => leadsQ.refetch()}
+          retrying={leadsQ.isFetching}
+        />
       ) : leads.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
           No leads yet. Quote requests and online signups from your form will land here.
@@ -226,194 +236,199 @@ function LeadsPage() {
               )[0] ?? null;
             const origin = leadOriginLabel(l.source, signup);
             return (
-            <div key={l.id} className="rounded-lg border bg-card p-4">
-              {/* MEASURED 2026-09-28 at 390px: the action column sat BESIDE
+              <div key={l.id} className="rounded-lg border bg-card p-4">
+                {/* MEASURED 2026-09-28 at 390px: the action column sat BESIDE
                   the lead as a hard `w-40`, which left the lead's name, email
                   and message about 96px between the checkbox and the buttons.
                   Below `sm` the actions now go underneath the lead at full
                   width, and beside it from `sm` up, where there is room. */}
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  className="mt-1"
-                  checked={sel.isSelected(l.id)}
-                  onCheckedChange={(next) => sel.toggle(l.id, !!next)}
-                  aria-label={`Select lead ${l.name}`}
-                />
-                <div className="min-w-0 flex-1 space-y-3 sm:flex sm:items-start sm:gap-3 sm:space-y-0">
-                <div className="min-w-0 sm:flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <div className="min-w-0 break-words font-medium">{l.name}</div>
-                    <Badge variant="outline">{humanizeEnum(l.status)}</Badge>
-                    {/* Where it came from, said plainly: a quote request to
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    className="mt-1"
+                    checked={sel.isSelected(l.id)}
+                    onCheckedChange={(next) => sel.toggle(l.id, !!next)}
+                    aria-label={`Select lead ${l.name}`}
+                  />
+                  <div className="min-w-0 flex-1 space-y-3 sm:flex sm:items-start sm:gap-3 sm:space-y-0">
+                    <div className="min-w-0 sm:flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div className="min-w-0 break-words font-medium">{l.name}</div>
+                        <Badge variant="outline">{humanizeEnum(l.status)}</Badge>
+                        {/* Where it came from, said plainly: a quote request to
                         answer, a signup that paid, or one that stopped at the
                         card form, which is the one most worth a call. */}
-                    <Badge variant="secondary">{origin}</Badge>
-                    {l.company ? (
-                      <span className="min-w-0 break-words text-sm text-muted-foreground">
-                        · {l.company}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    {/* A lead's email is the only copy of it anywhere in the
+                        <Badge variant="secondary">{origin}</Badge>
+                        {l.company ? (
+                          <span className="min-w-0 break-words text-sm text-muted-foreground">
+                            · {l.company}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 text-sm text-muted-foreground">
+                        {/* A lead's email is the only copy of it anywhere in the
                         app, so it cannot be truncated away; `break-all` gives
                         the address somewhere to break instead of setting the
                         width of the row. */}
-                    <a href={`mailto:${l.email}`} className="break-all underline">
-                      {l.email}
-                    </a>
-                    {l.phone ? (
-                      <>
-                        {" · "}
-                        <a href={`tel:${l.phone}`} className="underline">
-                          {formatPhone(l.phone)}
+                        <a href={`mailto:${l.email}`} className="break-all underline">
+                          {l.email}
                         </a>
-                      </>
-                    ) : null}
-                    {l.location ? <> · {l.location}</> : null}
-                    {l.dog_count != null ? (
-                      <>
-                        {" "}
-                        · {l.dog_count} dog{l.dog_count === 1 ? "" : "s"}
-                      </>
-                    ) : null}
-                    {/* What they asked for, when the business sells more than
+                        {l.phone ? (
+                          <>
+                            {" · "}
+                            <a href={`tel:${l.phone}`} className="underline">
+                              {formatPhone(l.phone)}
+                            </a>
+                          </>
+                        ) : null}
+                        {l.location ? <> · {l.location}</> : null}
+                        {l.dog_count != null ? (
+                          <>
+                            {" "}
+                            · {l.dog_count} dog{l.dog_count === 1 ? "" : "s"}
+                          </>
+                        ) : null}
+                        {/* What they asked for, when the business sells more than
                         one thing and the form let them pick (phase 5). */}
-                    {(l as any).service?.name ? <> · {(l as any).service.name}</> : null}
-                  </div>
-                  {/* A ZIP no zone lists (#439): the audit found New York
+                        {(l as any).service?.name ? <> · {(l as any).service.name}</> : null}
+                      </div>
+                      {/* A ZIP no zone lists (#439): the audit found New York
                       leads for a business that works elsewhere, with nothing
                       on the row to say so before the office called. */}
-                  {(l as any).service_area === "outside" ? (
-                    <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-400">
-                      Outside your service area: no zone lists this ZIP code.
-                    </p>
-                  ) : null}
-                  {/* What the first visit needs (#527): when they want to
+                      {(l as any).service_area === "outside" ? (
+                        <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-400">
+                          Outside your service area: no zone lists this ZIP code.
+                        </p>
+                      ) : null}
+                      {/* What the first visit needs (#527): when they want to
                       start, the pets by name, and how to get in. */}
-                  {l.preferred_start_date || petsSummary(l.pets) || l.access_notes ? (
-                    <div className="mt-2 space-y-0.5 text-sm">
-                      {l.preferred_start_date ? (
-                        <div>
-                          <span className="text-muted-foreground">Start on or after:</span>{" "}
-                          <span className="font-medium">
-                            {formatStartDate(l.preferred_start_date, localToday())}
-                          </span>
+                      {l.preferred_start_date || petsSummary(l.pets) || l.access_notes ? (
+                        <div className="mt-2 space-y-0.5 text-sm">
+                          {l.preferred_start_date ? (
+                            <div>
+                              <span className="text-muted-foreground">Start on or after:</span>{" "}
+                              <span className="font-medium">
+                                {formatStartDate(l.preferred_start_date, localToday())}
+                              </span>
+                            </div>
+                          ) : null}
+                          {petsSummary(l.pets) ? (
+                            <div className="break-words">
+                              <span className="text-muted-foreground">Pets:</span>{" "}
+                              {petsSummary(l.pets)}
+                            </div>
+                          ) : null}
+                          {l.access_notes ? (
+                            <div className="max-w-2xl whitespace-pre-wrap break-words">
+                              <span className="text-muted-foreground">Access:</span>{" "}
+                              {l.access_notes}
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
-                      {petsSummary(l.pets) ? (
-                        <div className="break-words">
-                          <span className="text-muted-foreground">Pets:</span>{" "}
-                          {petsSummary(l.pets)}
-                        </div>
-                      ) : null}
-                      {l.access_notes ? (
-                        <div className="max-w-2xl whitespace-pre-wrap break-words">
-                          <span className="text-muted-foreground">Access:</span>{" "}
-                          {l.access_notes}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {/* The website's "OK to text me" box. A lead's answer is
+                      {/* The website's "OK to text me" box. A lead's answer is
                       not client consent: nothing texts from it. */}
-                  {l.sms_consent != null ? (
-                    <div className="mt-2 break-words text-sm" data-lead-text-answer>
-                      <span className="text-muted-foreground">OK to text (website box):</span>{" "}
-                      <span className="font-medium">{l.sms_consent ? "Yes" : "No"}</span>
-                      {l.sms_consent_at ? (
-                        <> · {formatDateTime(l.sms_consent_at)}</>
-                      ) : (
-                        <> · box left unticked</>
-                      )}
+                      {l.sms_consent != null ? (
+                        <div className="mt-2 break-words text-sm" data-lead-text-answer>
+                          <span className="text-muted-foreground">OK to text (website box):</span>{" "}
+                          <span className="font-medium">{l.sms_consent ? "Yes" : "No"}</span>
+                          {l.sms_consent_at ? (
+                            <> · {formatDateTime(l.sms_consent_at)}</>
+                          ) : (
+                            <> · box left unticked</>
+                          )}
+                        </div>
+                      ) : null}
+                      {l.message ? (
+                        <p className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm">
+                          {l.message}
+                        </p>
+                      ) : null}
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        {formatDateTime(l.created_at)}
+                      </div>
                     </div>
-                  ) : null}
-                  {l.message ? (
-                    <p className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm">
-                      {l.message}
-                    </p>
-                  ) : null}
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    {formatDateTime(l.created_at)}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-2 sm:w-40 sm:shrink-0">
-                  {/* Salesforce-style ••• row actions. Leads have no detail
+                    <div className="flex flex-col gap-2 sm:w-40 sm:shrink-0">
+                      {/* Salesforce-style ••• row actions. Leads have no detail
                       page or edit drawer, so the menu carries the same two
                       things as the buttons below it: convert (or open the
                       client it became) and archive (updateLeadStatus, the same
                       fn the status select uses). */}
-                  <RowActions
-                    actions={[
-                      ...(conversion.kind === "convertible"
-                        ? [{ label: "Convert to client", onSelect: () => convert(l.id) }]
-                        : conversion.kind === "linked"
-                          ? [{ label: "Open client", onSelect: () => openClient(conversion.clientId) }]
-                          : []),
-                      ...(l.status !== "archived"
-                        ? [{ label: "Send a quote", onSelect: () => quote(l.id) }]
-                        : []),
-                      ...(l.status !== "archived"
-                        ? [
-                            {
-                              label: "Archive",
-                              destructive: true,
-                              disabled: mut.isPending,
-                              onSelect: async () => {
-                                if (
-                                  await confirm({
-                                    title: `Archive lead ${l.name}?`,
-                                    description:
-                                      "Archived leads drop out of the working list but stay available under the Archived filter.",
-                                    destructive: true,
-                                    confirmLabel: "Archive",
-                                  })
-                                )
-                                  mut.mutate({ id: l.id, status: "archived" });
-                              },
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                  {conversion.kind === "convertible" && (
-                    <Button size="sm" onClick={() => convert(l.id)}>
-                      Convert to client
-                    </Button>
-                  )}
-                  {conversion.kind === "linked" && (
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to="/clients/$clientId" params={{ clientId: conversion.clientId }}>
-                        Open client
-                      </Link>
-                    </Button>
-                  )}
-                  {conversion.kind === "converted-unlinked" && (
-                    <p className="text-xs text-muted-foreground">
-                      Marked converted, with no client record linked.
-                    </p>
-                  )}
-                  <Select
-                    value={l.status}
-                    onValueChange={(v) =>
-                      mut.mutate({ id: l.id, status: v as (typeof STATUSES)[number] })
-                    }
-                  >
-                    <SelectTrigger aria-label={`Status of ${l.name}`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STATUSES.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {humanizeEnum(s)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                      <RowActions
+                        actions={[
+                          ...(conversion.kind === "convertible"
+                            ? [{ label: "Convert to client", onSelect: () => convert(l.id) }]
+                            : conversion.kind === "linked"
+                              ? [
+                                  {
+                                    label: "Open client",
+                                    onSelect: () => openClient(conversion.clientId),
+                                  },
+                                ]
+                              : []),
+                          ...(l.status !== "archived"
+                            ? [{ label: "Send a quote", onSelect: () => quote(l.id) }]
+                            : []),
+                          ...(l.status !== "archived"
+                            ? [
+                                {
+                                  label: "Archive",
+                                  destructive: true,
+                                  disabled: mut.isPending,
+                                  onSelect: async () => {
+                                    if (
+                                      await confirm({
+                                        title: `Archive lead ${l.name}?`,
+                                        description:
+                                          "Archived leads drop out of the working list but stay available under the Archived filter.",
+                                        destructive: true,
+                                        confirmLabel: "Archive",
+                                      })
+                                    )
+                                      mut.mutate({ id: l.id, status: "archived" });
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                      {conversion.kind === "convertible" && (
+                        <Button size="sm" onClick={() => convert(l.id)}>
+                          Convert to client
+                        </Button>
+                      )}
+                      {conversion.kind === "linked" && (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link to="/clients/$clientId" params={{ clientId: conversion.clientId }}>
+                            Open client
+                          </Link>
+                        </Button>
+                      )}
+                      {conversion.kind === "converted-unlinked" && (
+                        <p className="text-xs text-muted-foreground">
+                          Marked converted, with no client record linked.
+                        </p>
+                      )}
+                      <Select
+                        value={l.status}
+                        onValueChange={(v) =>
+                          mut.mutate({ id: l.id, status: v as (typeof STATUSES)[number] })
+                        }
+                      >
+                        <SelectTrigger aria-label={`Status of ${l.name}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUSES.map((s) => (
+                            <SelectItem key={s} value={s}>
+                              {humanizeEnum(s)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
             );
           })}
         </div>
