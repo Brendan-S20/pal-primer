@@ -65,6 +65,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { LoadError } from "@/components/LoadError";
 import { Link } from "@tanstack/react-router";
 import { PHOTO_KIND_OPTIONS, photoKindLabel, defaultPhotoKind, type PhotoKind } from "@/lib/photo-kinds";
 import { parseAnswers } from "@/lib/visit-checklist";
@@ -357,7 +358,7 @@ export function VisitDetailDrawer({
     });
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     enabled: !!visitId,
     queryKey: ["visit-detail", visitId],
     queryFn: () => getDetail({ data: { visitId: visitId! } }),
@@ -511,7 +512,17 @@ export function VisitDetailDrawer({
 
         {v?.id && <TrainingSessionBadge visitId={v.id} serviceLine={v.services?.service_line} />}
 
-        {isLoading || !v ? (
+        {/* A failed read is not loading and has no visit, so `!v` alone kept
+            the spinner up forever: a pin tapped in a dead zone never
+            answered. Say so and offer Retry, as every money surface does. */}
+        {isError && !v ? (
+          <LoadError
+            className="mt-4"
+            what="this visit"
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
+        ) : isLoading || !v ? (
           <div className="flex justify-center py-8 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin shrink-0" />
           </div>
