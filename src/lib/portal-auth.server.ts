@@ -566,8 +566,9 @@ export async function verifyPortalOtp(token: string, code: string): Promise<bool
   if (!contact) throw new Error("Invalid portal link");
   // ONE shared OTP check for every flow (deep link, generic identify,
   // multi-match), then ONE shared session mint. No parallel implementations.
-  await consumeOtpForClient(contact.client_id, code);
-  await createPortalSession(token, contact.client_id, contact.organization_id);
+  await withClaimedOtp(contact.client_id, code, () =>
+    createPortalSession(token, contact.client_id, contact.organization_id),
+  );
   return true;
 }
 
@@ -835,22 +836,24 @@ export async function portalVerifyGeneric(
 
   // The OTP was issued against the first match's token; verify against it but
   // WITHOUT minting its session (we may mint for a different chosen client).
-  await consumeOtpForClient(matches[0].client_id, code);
-
   const slugResolved = org.orgSlug ?? slug;
   if (matches.length === 1) {
-    await createPortalSession(matches[0].token, matches[0].client_id, org.organizationId);
+    await withClaimedOtp(matches[0].client_id, code, () =>
+      createPortalSession(matches[0].token, matches[0].client_id, org.organizationId),
+    );
     return { status: "verified", slug: slugResolved, token: matches[0].token };
   }
 
-  const { setCookie } = await reqres();
-  const exp = Date.now() + 5 * 60_000;
-  setCookie(PICK_COOKIE, signPick(org.organizationId, canonicalContact(c), exp), {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 300,
+  await withClaimedOtp(matches[0].client_id, code, async () => {
+    const { setCookie } = await reqres();
+    const exp = Date.now() + 5 * 60_000;
+    setCookie(PICK_COOKIE, signPick(org.organizationId, canonicalContact(c), exp), {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 300,
+    });
   });
   return {
     status: "choose",
@@ -927,20 +930,24 @@ export async function portalRedeemOrgCode(
   }
   if (!matched) throw new Error("That code isn't valid or has expired. Request a new one.");
 
-  await supabaseAdmin.from("portal_otps").update({ consumed_at: nowIso }).eq("id", matched.otpId);
-  await createPortalSession(matched.token, matched.clientId, org.organizationId);
+  await claimOtp(matched.otpId);
+  try {
+    await createPortalSession(matched.token, matched.clientId, org.organizationId);
+  } catch (e) {
+    await releaseOtp(matched.otpId);
+    throw e;
+  }
   return { slug: org.orgSlug ?? slug, token: matched.token };
 }
 
-/** Validate + consume an OTP for a client without minting a session. */
 /**
  * THE single OTP verification used by every flow: check the client's latest
  * unconsumed code (expiry + attempt-limit + constant-time compare), then
- * consume it. Throws a user-facing message on any failure. Callers mint the
- * session separately (createPortalSession) so the same check serves both the
- * pre-identified token flow and the generic/multi-match flows.
+ * CLAIM it (mark it used). Throws a user-facing message on any failure.
+ * Returns the claimed code's id so the caller can put it back if the sign-in
+ * it was spent on does not finish (see withClaimedOtp).
  */
-async function consumeOtpForClient(clientId: string, code: string): Promise<void> {
+async function consumeOtpForClient(clientId: string, code: string): Promise<string> {
   const supabaseAdmin = await sbAdmin();
   const { data: otp } = await supabaseAdmin
     .from("portal_otps")
@@ -966,10 +973,59 @@ async function consumeOtpForClient(clientId: string, code: string): Promise<void
       .eq("id", otp.id);
     throw new Error("Incorrect code.");
   }
-  await supabaseAdmin
+  await claimOtp(otp.id);
+  return otp.id as string;
+}
+
+/**
+ * Mark a code used, atomically: the update only matches a row that is still
+ * unused, so of two simultaneous submissions of the same code exactly one
+ * wins and the other is refused. That is what keeps a code single-use.
+ */
+async function claimOtp(otpId: string): Promise<void> {
+  const supabaseAdmin = await sbAdmin();
+  const { data, error } = await supabaseAdmin
     .from("portal_otps")
     .update({ consumed_at: new Date().toISOString() })
-    .eq("id", otp.id);
+    .eq("id", otpId)
+    .is("consumed_at", null)
+    .select("id");
+  if (error) throw portalFailure(error);
+  if (!data || data.length !== 1) throw new Error("Request a new code.");
+}
+
+/**
+ * Put a claimed code back because the sign-in it was spent on did not finish.
+ * Only the caller that claimed it calls this, and only after its own failure,
+ * so the code is unused again for exactly one more try. The attempt count is
+ * untouched, so the limit still holds. If even this fails the code stays used
+ * and the customer asks for a new one: it fails closed, never open.
+ */
+async function releaseOtp(otpId: string): Promise<void> {
+  try {
+    const supabaseAdmin = await sbAdmin();
+    await supabaseAdmin.from("portal_otps").update({ consumed_at: null }).eq("id", otpId);
+  } catch (e) {
+    console.error("portal: could not put a sign-in code back", e);
+  }
+}
+
+/**
+ * Check the code and claim it, then run the step that signs the customer in.
+ * If that step fails the code goes back, so the same code works on retry.
+ */
+async function withClaimedOtp(
+  clientId: string,
+  code: string,
+  signIn: () => Promise<void>,
+): Promise<void> {
+  const otpId = await consumeOtpForClient(clientId, code);
+  try {
+    await signIn();
+  } catch (e) {
+    await releaseOtp(otpId);
+    throw e;
+  }
 }
 
 /**
