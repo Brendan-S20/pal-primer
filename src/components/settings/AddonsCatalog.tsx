@@ -35,6 +35,19 @@ function addonFrequencyLabel(value: string | null | undefined): string {
   return value ? (FREQUENCY_LABELS[value] ?? "Recurring") : "None";
 }
 
+const EMPTY_DRAFT = {
+  durationMin: "0",
+  serviceLine: "",
+  code: "",
+  name: "",
+  // Kept as the raw string while typing — reformatting to cents on every
+  // keystroke silently turned "10.00" into $1.00 (P1.1).
+  price: "",
+  kind: "one_time" as "one_time" | "recurring",
+  default_frequency: "" as string,
+  description: "",
+};
+
 export function AddonsCatalog() {
   const qc = useQueryClient();
   const list = useServerFn(listAddonServices);
@@ -65,18 +78,7 @@ export function AddonsCatalog() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const [draft, setDraft] = useState({
-    durationMin: "0",
-    serviceLine: "",
-    code: "",
-    name: "",
-    // Kept as the raw string while typing — reformatting to cents on every
-    // keystroke silently turned "10.00" into $1.00 (P1.1).
-    price: "",
-    kind: "one_time" as "one_time" | "recurring",
-    default_frequency: "" as string,
-    description: "",
-  });
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
 
   return (
     <div id="add-ons" className="scroll-mt-20 space-y-6">
@@ -95,25 +97,24 @@ export function AddonsCatalog() {
             e.preventDefault();
             if (!draft.code || !draft.name) return;
             const { price, durationMin, serviceLine, ...rest } = draft;
-            upsertMut.mutate({
-              ...rest,
-              ...(grooming
-                ? { durationMin: Number(durationMin || "0"), serviceLine: serviceLine || firstLine }
-                : {}),
-              unit_price_cents: Math.max(0, Math.round(parseFloat(price || "0") * 100) || 0),
-              default_frequency: draft.default_frequency || null,
-              description: draft.description || null,
-            });
-            setDraft({
-              durationMin: "0",
-              serviceLine: "",
-              code: "",
-              name: "",
-              price: "",
-              kind: "one_time",
-              default_frequency: "",
-              description: "",
-            });
+            // The form is cleared once the add-on is saved, never on the
+            // click: a failed save kept nothing, and the owner retyped it
+            // (the #1344 pattern, here in Settings → Services).
+            upsertMut.mutate(
+              {
+                ...rest,
+                ...(grooming
+                  ? {
+                      durationMin: Number(durationMin || "0"),
+                      serviceLine: serviceLine || firstLine,
+                    }
+                  : {}),
+                unit_price_cents: Math.max(0, Math.round(parseFloat(price || "0") * 100) || 0),
+                default_frequency: draft.default_frequency || null,
+                description: draft.description || null,
+              },
+              { onSuccess: () => setDraft(EMPTY_DRAFT) },
+            );
           }}
         >
           <div className="sm:col-span-2">
