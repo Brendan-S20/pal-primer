@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDateTime } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
 import { focusFirstInvalid } from "@/lib/form-errors";
+import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 
 export const Route = createFileRoute("/_authenticated/settings/webhooks")({
   head: () => ({ meta: [{ title: pageTitle("Zapier & webhooks", "Settings") }] }),
@@ -210,11 +211,18 @@ function DeliveryRow({ d }: { d: Delivery }) {
 function EndpointCard({
   ep,
   deliveries,
+  deliveriesFailed = false,
+  retryDeliveries,
+  retryingDeliveries = false,
   onChanged,
   onSecret,
 }: {
   ep: Endpoint;
   deliveries: Delivery[];
+  /** The delivery log did not load: say so, never "Nothing sent yet". */
+  deliveriesFailed?: boolean;
+  retryDeliveries?: () => void;
+  retryingDeliveries?: boolean;
   onChanged: () => void;
   onSecret: (secret: string) => void;
 }) {
@@ -440,9 +448,19 @@ function EndpointCard({
 
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
-          Recent deliveries ({deliveries.length})
+          {deliveriesFailed ? "Recent deliveries" : `Recent deliveries (${deliveries.length})`}
         </summary>
-        {deliveries.length ? (
+        {deliveriesFailed ? (
+          // A failed load of the log used to read "(0)" and "Nothing sent
+          // yet" under every webhook, as if no event had ever gone out.
+          <div className="py-2">
+            <SettingsLoadError
+              what="webhook deliveries"
+              onRetry={() => retryDeliveries?.()}
+              retrying={retryingDeliveries}
+            />
+          </div>
+        ) : deliveries.length ? (
           <ul className="divide-y">
             {deliveries.map((d) => (
               <DeliveryRow key={d.id} d={d} />
@@ -575,9 +593,7 @@ function WebhookSettings() {
               />
             </label>
             <EventPicker idPrefix="new" value={events} onChange={setEvents} />
-            {showErrors && eventsError && (
-              <p className="text-xs text-destructive">{eventsError}</p>
-            )}
+            {showErrors && eventsError && <p className="text-xs text-destructive">{eventsError}</p>}
             <ContactOption id="new-contact" checked={includeContact} onChange={setIncludeContact} />
             {err && <p className="break-words text-sm text-red-600">{err}</p>}
             <div className="flex flex-wrap gap-2">
@@ -601,10 +617,14 @@ function WebhookSettings() {
         <h3 className="font-medium">Your webhooks</h3>
         {endpoints.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading...</p>
-        ) : endpoints.error ? (
-          <p className="text-sm text-red-600">
-            {errorText(endpoints.error, "Could not load webhooks.")}
-          </p>
+        ) : endpoints.isError && !endpoints.data ? (
+          // A failed load printed the server's own text with no way to ask
+          // again but reloading the page.
+          <SettingsLoadError
+            what="webhooks"
+            onRetry={() => void endpoints.refetch()}
+            retrying={endpoints.isFetching}
+          />
         ) : list.length ? (
           <ul className="space-y-3">
             {list.map((ep) => (
@@ -612,6 +632,9 @@ function WebhookSettings() {
                 key={ep.id}
                 ep={ep}
                 deliveries={byEndpoint.get(ep.id) ?? []}
+                deliveriesFailed={deliveries.isError && !deliveries.data}
+                retryDeliveries={() => void deliveries.refetch()}
+                retryingDeliveries={deliveries.isFetching}
                 onChanged={refresh}
                 onSecret={setSecret}
               />
@@ -629,20 +652,21 @@ function WebhookSettings() {
         <div className="mt-2 space-y-2 text-sm text-muted-foreground">
           <p>
             Read <code>t</code> and <code>v1</code> from{" "}
-            <code className="font-mono">{WEBHOOK_SIGNATURE_HEADER}</code>. Use the raw request
-            body and whole signing secret for the HMAC below. Compare its hex value with{" "}
-            <code>v1</code>. Reject timestamps over five minutes old.
+            <code className="font-mono">{WEBHOOK_SIGNATURE_HEADER}</code>. Use the raw request body
+            and whole signing secret for the HMAC below. Compare its hex value with <code>v1</code>.
+            Reject timestamps over five minutes old.
           </p>
           <pre className="overflow-x-auto rounded bg-muted p-3 font-mono text-xs text-foreground">
             {`expected = hex(HMAC_SHA256(secret, t + "." + body))`}
           </pre>
           <p>
-            Without a 2xx response within 10 seconds, delivery retries after 1 minute, 5 minutes,
-            30 minutes, 2 hours and 12 hours. Redirects are not followed. Use the body&apos;s{" "}
+            Without a 2xx response within 10 seconds, delivery retries after 1 minute, 5 minutes, 30
+            minutes, 2 hours and 12 hours. Redirects are not followed. Use the body&apos;s{" "}
             <code>id</code> to ignore repeats.
           </p>
           <p>
-            After 5 deliveries in a row fail, the webhook is switched off and the owners are notified.
+            After 5 deliveries in a row fail, the webhook is switched off and the owners are
+            notified.
           </p>
           <p>
             Events include IDs, names, amounts and dates. Enable &ldquo;Include client email and

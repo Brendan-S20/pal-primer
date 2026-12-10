@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,10 +44,14 @@ export function TrainingSkillsCard({ canEdit }: { canEdit: boolean }) {
         </p>
       </div>
       {q.isLoading && <p className="text-sm text-muted-foreground">Loading skills…</p>}
-      {q.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {q.error.message}
-        </p>
+      {/* A failed load printed the server's own text, with no way to ask
+          again but reloading the page. */}
+      {q.isError && !q.data && (
+        <SettingsLoadError
+          what="training skills"
+          onRetry={() => void q.refetch()}
+          retrying={q.isFetching}
+        />
       )}
       {q.data?.skills.length === 0 && (
         <p className="text-sm text-muted-foreground">No skills yet.</p>
