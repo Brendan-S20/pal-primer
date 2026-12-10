@@ -162,25 +162,11 @@ export const Route = createFileRoute("/email/unsubscribe")({
           return Response.json({ success: false, reason: "already_unsubscribed" });
         }
 
-        // Atomic check-and-update to avoid TOCTOU race
-        const { data: updated, error: updateError } = await supabase
-          .from("email_unsubscribe_tokens")
-          .update({ used_at: new Date().toISOString() })
-          .eq("token", token)
-          .is("used_at", null)
-          .select()
-          .maybeSingle();
-
-        if (updateError) {
-          console.error("Failed to mark token as used", { code: errorTag(updateError) });
-          return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
-        }
-
-        if (!updated) {
-          return Response.json({ success: false, reason: "already_unsubscribed" });
-        }
-
-        // Add email to suppressed list (upsert to handle duplicates)
+        // Suppress the address first, then spend the token. The other order
+        // spent the token before the address was on the list, so when the
+        // second write failed, pressing again said "already unsubscribed" and
+        // the mail kept coming. The upsert is safe to repeat, so a failure on
+        // either write leaves a link that still works on the next press.
         const { error: suppressError } = await supabase
           .from("suppressed_emails")
           .upsert(
@@ -190,6 +176,19 @@ export const Route = createFileRoute("/email/unsubscribe")({
 
         if (suppressError) {
           console.error("Failed to suppress email", { code: errorTag(suppressError) });
+          return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
+        }
+
+        // Only an unused token is spent; a press that lost a race to another
+        // one has still suppressed the address, so it is a success too.
+        const { error: updateError } = await supabase
+          .from("email_unsubscribe_tokens")
+          .update({ used_at: new Date().toISOString() })
+          .eq("token", token)
+          .is("used_at", null);
+
+        if (updateError) {
+          console.error("Failed to mark token as used", { code: errorTag(updateError) });
           return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
         }
 
