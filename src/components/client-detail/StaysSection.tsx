@@ -12,6 +12,8 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { BedDouble, CalendarRange, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,7 +215,7 @@ function StayRowView({
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["client-invoices", clientId] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const sitter = useMutation({
     mutationFn: (sitterId: string | null) => sitterFn({ data: { stayId: stay.id, sitterId } }),
@@ -223,7 +225,7 @@ function StayRowView({
       setChangingSitter(false);
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const names = stay.pet_ids
@@ -475,7 +477,7 @@ function ChangeStayDrawer({
       qc.invalidateQueries({ queryKey: ["client-invoices", clientId] });
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -687,7 +689,7 @@ function BookStayDrawer({
       invalidateStay(qc, clientId);
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const dirty = !!(startsOn || endsOn || notes || deposit || sitterId);

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { CreditCard, Plus } from "lucide-react";
 // The /pure entry adds js.stripe.com only when loadStripe() runs, on a
 // payment screen. The bare entry adds it the moment this module is imported,
@@ -229,7 +231,7 @@ function AddCreditForm({ clientId, onDone }: { clientId: string; onDone: () => v
       qc.invalidateQueries({ queryKey: ["billing-summary", clientId] });
       onDone();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -359,7 +361,7 @@ export function PaymentMethodsPanel({ clientId }: { clientId: string }) {
           toast.success(`Added ${r.brand ?? "card"} ····${r.last4 ?? ""}`);
           invalidate();
         })
-        .catch((e) => toast.error((e as Error).message));
+        .catch((e) => toast.error(readableError(e, i18n.t("common.notSaved"))));
     } else {
       toast.error("The card wasn't saved. Please try again.");
     }
@@ -372,7 +374,7 @@ export function PaymentMethodsPanel({ clientId }: { clientId: string }) {
       toast.success("Default card updated");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const removeMut = useMutation({
     mutationFn: (paymentMethodId: string) => removeFn({ data: { clientId, paymentMethodId } }),
@@ -380,7 +382,7 @@ export function PaymentMethodsPanel({ clientId }: { clientId: string }) {
       toast.success("Card removed");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const methods = data?.methods ?? [];
 
@@ -584,7 +586,7 @@ function StaffCardSetupInner({ clientId, onDone }: { clientId: string; onDone: (
       toast.success(`Added ${r.brand ?? "card"} ····${r.last4 ?? ""}`);
       onDone();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(readableError(err, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
     }

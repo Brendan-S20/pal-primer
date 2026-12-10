@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { AlertTriangle, Building2, ChevronDown, Dna, Dog as DogIcon, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -265,7 +267,7 @@ function DnaComplianceCard({
       toast.success(next ? "DNA compliance enabled" : "DNA compliance disabled");
       onChanged();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -325,7 +327,7 @@ function ReviewDogsCard({
     mutationFn: (v: { id: string; unitId: string }) =>
       updateFn({ data: { id: v.id, unitId: v.unitId } }),
     onSuccess: onChanged,
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -593,13 +595,13 @@ function UnitDogsSection({
       resetForm();
       onChanged();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const dnaMut = useMutation({
     mutationFn: (v: { id: string; dnaStatus: DnaStatus }) => updateFn({ data: v }),
     onSuccess: onChanged,
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const moveMut = useMutation({
@@ -610,7 +612,7 @@ function UnitDogsSection({
       toast.success(to ? `Moved to Unit ${to.unit_label}` : "Dog moved");
       await applyDogMove(qc, clientId, v.id, v.unitId);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const deleteMut = useMutation({
@@ -623,7 +625,7 @@ function UnitDogsSection({
       );
       onChanged();
     },
-    onError: (e) => toast.error((e as Error).message || "Could not delete dog"),
+    onError: (e) => toast.error(readableError(e, "Could not delete dog")),
   });
 
   const askDelete = async (d: any) => {
@@ -877,7 +879,7 @@ function UnitDrawer({
       onSaved();
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -1032,7 +1034,7 @@ function IncidentDrawer({
       onSaved();
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const raisesCount = kind === "waste_violation" || kind === "dna_match";

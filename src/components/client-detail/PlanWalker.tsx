@@ -9,6 +9,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Label } from "@/components/ui/label";
 import { walkerOptions } from "@/lib/walk-groups";
 import { getPlanWalker, setPlanWalker } from "@/lib/plan-walker.functions";
@@ -26,7 +28,7 @@ export function PlanWalker({ subscriptionId }: { subscriptionId: string }) {
       toast.success("Walker saved");
       void qc.invalidateQueries({ queryKey: key });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const people = q.data?.people ?? [];
   const walkers = people.filter((p) => p.active && p.is_field_tech);

@@ -18,6 +18,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import {
   Archive,
   ArchiveRestore,
@@ -306,7 +308,7 @@ function ArchivedPropertyRow({ property, clientId }: { property: any; clientId: 
       toast.success("Property restored");
       qc.invalidateQueries({ queryKey: ["properties", clientId] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <li className="flex items-center justify-between rounded-md border bg-background p-2">
@@ -365,7 +367,7 @@ function PropertyCard({
       toast.success("Property archived");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const deleteMut = useMutation({
     mutationFn: () => deleteFn({ data: { propertyId: p.id } }),
@@ -373,7 +375,7 @@ function PropertyCard({
       toast.success("Property deleted");
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const accountType = p.account_type ?? client.account_type ?? "residential";
@@ -905,12 +907,12 @@ export function DogsSection({
       resetForm();
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const toggleMut = useMutation({
     mutationFn: (v: { id: string; active: boolean }) => updateFn({ data: v }),
     onSuccess: invalidate,
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const activeDogs = dogs.filter((d) => d.active !== false);

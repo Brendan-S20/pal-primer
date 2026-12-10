@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import { CalendarClock, CalendarOff, ChevronLeft, ChevronRight, Scissors, X } from "lucide-react";
 import { usePermissions } from "@/hooks/useMyRole";
 import { useServiceLines } from "@/components/CommercialOnly";
@@ -284,7 +285,7 @@ export function VisitsTab({
       return { ok, failed: results.length - ok };
     },
     onSuccess: (r) => afterBulk(r, "Canceled"),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const bulkReassignM = useMutation({
@@ -305,7 +306,7 @@ export function VisitsTab({
       afterBulk(r, bulkStaffId ? "Reassigned" : "Unassigned");
       if (r.clash) toast.warning(r.clash);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const selection: TableSelection | undefined =
@@ -1154,7 +1155,7 @@ function VisitDetailDrawer({
       markVisitCompletedInClientHistory(qc, clientId, v.id);
       afterAction("Visit marked completed");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const rescheduleMut = useMutation({
     mutationFn: () =>
@@ -1186,7 +1187,7 @@ function VisitDetailDrawer({
         },
       }),
     onSuccess: () => afterAction("Visit canceled"),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const reassignMut = useMutation({
     mutationFn: () => reassignFn({ data: { visitId: v.id, staffId: newStaffId || null } }),
@@ -1194,7 +1195,7 @@ function VisitDetailDrawer({
       warnLessonClashes(r);
       afterAction(newStaffId ? "Visit reassigned" : "Visit unassigned", r.clash);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const mut = useMutation({

@@ -6,6 +6,8 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { MapPin, Navigation, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,7 +79,7 @@ export function StationsPanel({ clientId, properties }: { clientId: string; prop
       setShowErrors(false);
       setFormOpen(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const delMut = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
@@ -87,7 +89,7 @@ export function StationsPanel({ clientId, properties }: { clientId: string; prop
       setDraft((d) => emptyDraft(d.propertyId));
       setFormOpen(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const renumberMut = useMutation({
     mutationFn: (propertyId: string) => renumberFn({ data: { propertyId } }),
@@ -95,7 +97,7 @@ export function StationsPanel({ clientId, properties }: { clientId: string; prop
       toast.success("Stations renumbered");
       qc.invalidateQueries({ queryKey: ["stations", clientId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const removeStation = async (s: any) => {
