@@ -9,6 +9,7 @@ import {
   usePortalTimezone,
   EmptyBox,
   PortalLoadFailed,
+  PortalListLoading,
   fmtDay,
   fmtDayShort,
   relativeFromToday,
@@ -85,6 +86,8 @@ function PortalHome() {
           </div>
         ) : visitsQ.isError ? (
           <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
+        ) : visitsQ.isPending ? (
+          <PortalListLoading />
         ) : (
           <EmptyBox
             icon={<CalendarDays className="h-6 w-6 shrink-0" />}

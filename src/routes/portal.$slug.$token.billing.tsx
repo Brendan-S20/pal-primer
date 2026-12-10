@@ -22,6 +22,7 @@ import {
   EmptyBox,
   InvoiceStatusBadge,
   PortalLoadFailed,
+  PortalListLoading,
   PromoRedeemCard,
   portalError,
   TopupRow,
@@ -255,6 +256,8 @@ function PortalBilling() {
         )}
         {invoicesQ.isError ? (
           <PortalLoadFailed onRetry={() => invoicesQ.refetch()} retrying={invoicesQ.isFetching} />
+        ) : invoicesQ.isPending ? (
+          <PortalListLoading />
         ) : (invoicesQ.data?.invoices ?? []).length === 0 ? (
           <EmptyBox
             title="No invoices yet"
