@@ -60,6 +60,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { HelpTip } from "@/components/HelpTip";
 import { formatDateTime } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -148,7 +150,7 @@ function DnaLanding() {
       setEnableClientId("");
       qc.invalidateQueries({ queryKey: ["dna-compliance-clients"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const s = statsQ.data?.summary ?? { total: 0, fine_cents: 0 };
@@ -394,7 +396,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
       setSamplePhoto(null);
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const update = useMutation({
@@ -406,13 +408,13 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
       labReference?: string | null;
     }) => updateFn({ data: v }),
     onSuccess: () => refetch(),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const del = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => refetch(),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const bill = useMutation({
@@ -421,7 +423,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
       toast.success("Invoice created. Status set to Billed");
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = data?.rows ?? [];
@@ -451,7 +453,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
       sel.clear();
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const bulkDeleteM = useMutation({
@@ -467,7 +469,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
       sel.clear();
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -973,7 +975,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
                               allDogsQ.refetch();
                               dogsQ.refetch();
                             } catch (e: any) {
-                              toast.error(e.message);
+                              toast.error(readableError(e, i18n.t("common.notSaved")));
                             }
                           }}
                         />

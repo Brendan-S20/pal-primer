@@ -12,6 +12,8 @@ import { YARD_SIZE_LABELS, type YardSizeCategory } from "@/lib/yard-size";
 import { humanizeEnum } from "@/lib/humanize";
 import { titleHead } from "@/lib/page-title";
 import { useServiceLines } from "@/components/CommercialOnly";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/properties/$propertyId/boundary")({
   head: () => titleHead("Property boundary"),
@@ -45,7 +47,7 @@ function BoundaryPage() {
       setJustSaved(true);
       qc.invalidateQueries({ queryKey: ["property-boundary", propertyId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const p: any = data?.property;

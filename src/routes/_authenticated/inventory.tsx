@@ -26,6 +26,8 @@ import { titleHead } from "@/lib/page-title";
 import { useMyRole } from "@/hooks/useMyRole";
 import { useDismissed } from "@/lib/dismissible";
 import { DismissButton } from "@/components/DismissButton";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/inventory")({
   head: () => titleHead("Inventory"),
@@ -129,7 +131,7 @@ function InventoryPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["inv-items"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Archived items were unrecoverable (QA finding): per-row Restore reuses
@@ -153,7 +155,7 @@ function InventoryPage() {
       toast.success("Item restored");
       qc.invalidateQueries({ queryKey: ["inv-items"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
@@ -406,7 +408,7 @@ function ItemDialog() {
       setForm({ name: "", sku: "", unit: "each", unit_cost_cents: 0, reorder_threshold: 0, category: "" });
       qc.invalidateQueries({ queryKey: ["inv-items"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -475,7 +477,7 @@ function MovementDialog({ item, staffList }: { item: Item; staffList: Array<{ id
       qc.invalidateQueries({ queryKey: ["inv-assigns"] });
       qc.invalidateQueries({ queryKey: ["inv-moves"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const needsStaff = kind === "assign" || kind === "unassign";
   return (
@@ -551,7 +553,7 @@ function AssignDialog({ items, staffList }: { items: Item[]; staffList: Array<{ 
       qc.invalidateQueries({ queryKey: ["inv-assigns"] });
       qc.invalidateQueries({ queryKey: ["inv-moves"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const selected = items.find((i) => i.id === itemId);
   return (

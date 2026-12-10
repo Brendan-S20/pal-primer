@@ -16,6 +16,8 @@ import {
 import { REVIEW_KIND_COPY } from "@/lib/review-queue";
 import { pageTitle } from "@/lib/page-title";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // BUILD-10 — guardrail 10.5's review queue, made real.
 //
@@ -141,7 +143,7 @@ function ReviewCard({
       qc.invalidateQueries({ queryKey: ["review-items"] });
       qc.invalidateQueries({ queryKey: ["review-queue-count"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const isOpen = item.status === "open";
