@@ -151,7 +151,7 @@ describe("bootstrapOrganization stores the requested line on a brand-new org", (
     expect(org).toMatch(
       /serviceLine: z\s*\.string\(\)\s*\.optional\(\)\s*\.transform\(\(v\) => requestedServiceLine\(v\)\)/,
     );
-    expect(org).toMatch(/if \(orgId && data\.serviceLine && !member\?\.length\)/);
+    expect(org).toMatch(/if \(orgId && data\.serviceLine && isNewMember\)/);
     // Signup is never blocked by it.
     expect(org).toMatch(/requested service line not applied \(continuing without it\)/);
   });

@@ -42,8 +42,8 @@ describe("bootstrapOrganization does not ask one thing at a time", () => {
 
   it("keeps the line and coupon steps from ever failing the signup", () => {
     const line = handler.slice(
-      handler.indexOf("const lineStep"),
-      handler.indexOf("const promoStep"),
+      handler.indexOf("const applyRequestedLine"),
+      handler.indexOf("One database call"),
     );
     expect(line).toContain("continuing without it");
     expect(handler.slice(handler.indexOf("const promoStep"))).toContain("signup continues");

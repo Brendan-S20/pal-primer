@@ -133,6 +133,9 @@ function db() {
     },
     async rpc(name: string, args?: Record<string, unknown>) {
       h.rpcCalls.push([name, args]);
+      // Before the one-call migration is applied the function does not exist; the app falls back (#1270).
+      if (name === "bootstrap_organization_and_finish")
+        return { data: null, error: { code: "PGRST202", message: "not found" } };
       if (name === "bootstrap_organization") return { data: ORG, error: null };
       if (name === "office_complete_visit") {
         const why = String(args?._override_reason ?? "").trim();
@@ -414,8 +417,7 @@ async function settle() {
 }
 function button(label: string) {
   return [...document.querySelectorAll("button")].find((x) => x.textContent === label) as
-    | HTMLButtonElement
-    | undefined;
+    HTMLButtonElement | undefined;
 }
 
 /** One office Complete, as VisitsTab / VisitDetailDrawer / routes run it once
