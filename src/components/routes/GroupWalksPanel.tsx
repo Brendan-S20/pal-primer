@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDogCapWarning } from "@/components/DogCapWarning";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { Plus, Trash2, Users, X } from "lucide-react";
 import { useServiceLines } from "@/components/CommercialOnly";
 import { useOrgServices } from "@/components/client-detail/ServicePicker";
@@ -74,7 +76,7 @@ function GroupWalksDay({ day, staff, services, onChanged }: Props & { services: 
       void qc.invalidateQueries({ queryKey: ["visits"] });
       onChanged();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(readableError(error, i18n.t("common.notSaved"))),
   });
 
   return (

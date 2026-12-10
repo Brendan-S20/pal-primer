@@ -100,6 +100,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { CalendarDays, Check, ChevronDown, Clock, Loader2, Users, Wand2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -443,7 +445,7 @@ export function AutoRoutingPanel({
       setSection(null);
       setShownPreview(out);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const fullName = (id: string | null) =>
     id ? String(staff.find((s) => s.id === id)?.display_name ?? "Another tech") : null;
@@ -542,7 +544,7 @@ export function AutoRoutingPanel({
         void seenFn({ data: { runId: out.runId } });
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // A finish this card saw on the poll rather than on its own request (the
@@ -626,7 +628,7 @@ export function AutoRoutingPanel({
       );
     } catch (e) {
       // The server's own sentence names the reason (expired, changed since).
-      toast.error(e instanceof Error ? e.message : undoUnavailableLine(null));
+      toast.error(readableError(e, undoUnavailableLine(null)));
     }
     qc.invalidateQueries({ queryKey: ["visits"] });
     onApplied();
