@@ -24,3 +24,14 @@ export function portalRefusal(error: DbErrorLike, map: (raw: string) => string):
   if (mapped !== raw) return new Error(mapped);
   return portalFailure(error);
 }
+
+/** For a shared helper that throws the database text itself (such as
+ *  fetchAllPages, which staff code also uses): the customer gets the
+ *  sentence, the log gets the real error. */
+export async function portalRead<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (error) {
+    throw portalFailure(error as DbErrorLike);
+  }
+}

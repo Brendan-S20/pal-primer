@@ -1,4 +1,4 @@
-import { portalFailure } from "@/lib/portal-error";
+import { portalFailure, portalRead } from "@/lib/portal-error";
 import { customerCanRequestStay } from "@/lib/service-lines";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -244,20 +244,22 @@ export const portalListStays = createServerFn({ method: "GET" })
     const rows = stays.data ?? [];
     const { fetchAllPages } = await import("@/lib/supabase-paging.server");
     const visits = rows.length
-      ? await fetchAllPages<any>((a, b) =>
-          sb
-            .from("visits")
-            .select(
-              "id, scheduled_on, status, started_at, completed_at, report_note, subscriptions!inner(stay_id, earliest_time, latest_time)",
-            )
-            .eq("organization_id", session.organizationId)
-            .eq("client_id", session.clientId)
-            .in(
-              "subscriptions.stay_id",
-              rows.map((s) => s.id),
-            )
-            .order("id")
-            .range(a, b),
+      ? await portalRead(
+          fetchAllPages<any>((a, b) =>
+            sb
+              .from("visits")
+              .select(
+                "id, scheduled_on, status, started_at, completed_at, report_note, subscriptions!inner(stay_id, earliest_time, latest_time)",
+              )
+              .eq("organization_id", session.organizationId)
+              .eq("client_id", session.clientId)
+              .in(
+                "subscriptions.stay_id",
+                rows.map((s) => s.id),
+              )
+              .order("id")
+              .range(a, b),
+          ),
         )
       : [];
     const completedIds = visits.filter((v) => v.status === "completed").map((v) => v.id);

@@ -2,7 +2,12 @@
 // on a portal path throws one sentence; the real error goes to the log.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PORTAL_FALLBACK_MESSAGE, portalFailure, portalRefusal } from "@/lib/portal-error";
+import {
+  PORTAL_FALLBACK_MESSAGE,
+  portalFailure,
+  portalRead,
+  portalRefusal,
+} from "@/lib/portal-error";
 import { portalChangeError } from "@/lib/portal.functions";
 import { oneOffRefusalMessage } from "@/lib/one-off-booking";
 import { recleanRefusalMessage } from "@/lib/reclean";
@@ -25,6 +30,14 @@ describe("portal failure sentence", () => {
     expect(e.message).toBe(PORTAL_FALLBACK_MESSAGE);
     expect(e.message).not.toContain("row-level");
     expect(log).toHaveBeenCalledWith("portal database error", RAW);
+  });
+
+  it("hides the text a shared paging helper throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchAllPages } = await import("@/lib/supabase-paging.server");
+    const failing = fetchAllPages(async () => ({ data: null, error: { message: RAW } }));
+    await expect(portalRead(failing)).rejects.toThrow(PORTAL_FALLBACK_MESSAGE);
+    await expect(portalRead(Promise.resolve([1]))).resolves.toEqual([1]);
   });
 
   it("keeps a refusal the product worded, and hides one it did not", () => {
@@ -68,6 +81,7 @@ describe("portal server files", () => {
     if (helper) expect(helper[0]).toContain("portalFailure(");
     expect(src).not.toMatch(
       /throw new Error\(\s*(portalChangeError|recleanRefusalMessage|oneOffRefusalMessage)\(\s*\w+\.message/,
-    );
+    ); // fetchAllPages throws the database text itself; a portal call wraps it.
+    expect(src).not.toMatch(/(?<!portalRead\(\s*)\bfetchAllPages\w*\s*(<[^>(]*>)?\s*\(/);
   });
 });
