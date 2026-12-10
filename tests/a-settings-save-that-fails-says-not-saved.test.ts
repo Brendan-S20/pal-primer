@@ -31,6 +31,7 @@ const FILES = [
   "src/routes/_authenticated/settings.zones.tsx",
   "src/routes/_authenticated/expenses.tsx",
   "src/components/settings/AccountTextsCard.tsx",
+  "src/components/settings/AddonsCatalog.tsx",
   "src/components/settings/AgreementsSettings.tsx",
   "src/components/settings/BusinessDetailsCards.tsx",
   "src/components/settings/ClientPortalCards.tsx",
@@ -101,6 +102,23 @@ describe("a Settings save that fails says it was not saved", () => {
     expect(readableError(new Error(issues), "That did not save. Try again.")).toBe(
       "That did not save. Try again.",
     );
+  });
+
+  it("#1380: the New add-on validator error becomes the 'not saved' line", () => {
+    const issues = JSON.stringify([
+      {
+        code: "too_small",
+        minimum: 1,
+        type: "string",
+        inclusive: true,
+        exact: false,
+        message: "String must contain at least 1 character(s)",
+        path: ["id"],
+      },
+    ]);
+    const shown = readableError(new Error(issues), "That did not save. Try again.");
+    expect(shown).toBe("That did not save. Try again.");
+    expect(shown).not.toMatch(/[[\]{}]|too_small|path/);
   });
 
   it("a refusal written in words is still shown as it is", () => {

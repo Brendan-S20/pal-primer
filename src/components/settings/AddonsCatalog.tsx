@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { addOnExampleFor } from "@/lib/service-lines";
 import { useServiceLines } from "@/components/CommercialOnly";
@@ -75,7 +77,7 @@ export function AddonsCatalog() {
       qc.invalidateQueries({ queryKey: ["addon-services"] });
       qc.invalidateQueries({ queryKey: ["addon-services", "all"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const [draft, setDraft] = useState(EMPTY_DRAFT);
