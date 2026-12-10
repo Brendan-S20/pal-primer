@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { toast } from "sonner";
+import { BLACKOUT_REMOVE_FAILED, BLACKOUT_SAVE_FAILED } from "@/lib/blackout-messages";
 import { listBlackouts, addBlackout, deleteBlackout } from "@/lib/blackouts.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,10 +33,14 @@ function BlackoutsPage() {
       setReason("");
       qc.invalidateQueries({ queryKey: ["blackouts"] });
     },
+    // The server's own words are never shown (#1354); the typed date and
+    // reason stay in the form so the person can try again.
+    onError: () => toast.error(BLACKOUT_SAVE_FAILED),
   });
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["blackouts"] }),
+    onError: () => toast.error(BLACKOUT_REMOVE_FAILED),
   });
 
   return (
@@ -83,11 +89,6 @@ function BlackoutsPage() {
             {addMut.isPending ? "Adding…" : "Add blackout"}
           </Button>
         </div>
-        {addMut.error && (
-          <p className="col-span-full text-sm text-destructive">
-            {(addMut.error as Error).message}
-          </p>
-        )}
       </form>
 
       {/* Before #945 the table was drawn with no rows while the dates loaded
