@@ -79,6 +79,14 @@ export interface SyncCallers {
     };
   }) => Promise<unknown>;
   deleteCareEntry?: (args: { data: { id: string } }) => Promise<unknown>;
+  /** A groomer's notes for one pet, and a booked add-on ticked off (#1313).
+   *  Optional for the same reason; useSyncCallers always sets both. */
+  savePetGroomNote?: (args: {
+    data: { visitId: string; dogId: string; blade: string; style: string; problems: string };
+  }) => Promise<unknown>;
+  setGroomAddonDone?: (args: {
+    data: { visitId: string; addonServiceId: string; done: boolean };
+  }) => Promise<unknown>;
   /** The time clock. `at` is the tap time; the SQL decides whether to believe
    *  it, as complete_visit does with `completedAt`. */
   clockIn: (args: { data: { at?: string } }) => Promise<unknown>;
@@ -173,6 +181,29 @@ async function runOne(action: PendingAction, callers: SyncCallers): Promise<void
     case "care_entry_undo":
       if (!callers.deleteCareEntry) throw new Error("This device cannot undo a care log entry yet");
       await callers.deleteCareEntry({ data: { id: action.entryId } });
+      return;
+    case "groom_note":
+      // No timestamp: the note says what was done on this groom, not when.
+      if (!callers.savePetGroomNote) throw new Error("This device cannot send groom notes yet");
+      await callers.savePetGroomNote({
+        data: {
+          visitId: action.visitId,
+          dogId: action.dogId,
+          blade: action.blade,
+          style: action.style,
+          problems: action.problems,
+        },
+      });
+      return;
+    case "groom_addon":
+      if (!callers.setGroomAddonDone) throw new Error("This device cannot send add-on ticks yet");
+      await callers.setGroomAddonDone({
+        data: {
+          visitId: action.visitId,
+          addonServiceId: action.addonServiceId,
+          done: action.done,
+        },
+      });
       return;
     case "station":
       // The bag counts a commercial account is invoiced against, so the same

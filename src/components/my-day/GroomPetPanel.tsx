@@ -4,7 +4,7 @@
 // problems for the next groomer to read. Below the pets, the van's hookups at
 // the address and the booked add-ons to tick off (GroomVisitExtras).
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,6 +18,10 @@ import { formatDay } from "@/lib/format";
 import type { GroomPetFacts } from "@/lib/groom-pets";
 import { savePetGroomNote } from "@/lib/pet-groom-notes.functions";
 import { GroomVisitExtras } from "@/components/my-day/GroomVisitExtras";
+import { runOrQueue } from "@/lib/offline/run-or-queue";
+import { isDefinitelyOffline } from "@/lib/offline/connectivity";
+import { resolveOfflineUserId } from "@/lib/offline/action-owner";
+import { forgetQueuedGroomNote, queueGroomNote, queuedGroomNote } from "@/lib/offline/groom-queue";
 
 export type GroomPetDog = {
   id?: string | null;
@@ -183,9 +187,60 @@ function NoteForm({
   const [blade, setBlade] = useState(initial?.blade ?? "");
   const [style, setStyle] = useState(initial?.style ?? "");
   const [problems, setProblems] = useState(initial?.problems ?? "");
+  // Notes saved with no signal wait on this device (#1313). Read back when the
+  // card opens, so leaving the card and coming back finds them in the boxes
+  // rather than the older copy from the server.
+  const [queued, setQueued] = useState(false);
+  const typed = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    let first = true;
+    const refresh = () => {
+      resolveOfflineUserId()
+        .then((uid) => queuedGroomNote(uid, visitId, dogId))
+        .then((n) => {
+          if (cancelled) return;
+          setQueued(n !== null);
+          if (n && first && !typed.current) {
+            setBlade(n.blade);
+            setStyle(n.style);
+            setProblems(n.problems);
+          }
+          first = false;
+        })
+        .catch(() => {
+          first = false;
+        });
+    };
+    refresh();
+    window.addEventListener("offline-queue-change", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("offline-queue-change", refresh);
+    };
+  }, [visitId, dogId]);
+  const edit = (set: (v: string) => void) => (v: string) => {
+    typed.current = true;
+    set(v);
+  };
   const save = useMutation({
-    mutationFn: () => saveFn({ data: { visitId, dogId, blade, style, problems } }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const note = { blade, style, problems };
+      const r = await runOrQueue({
+        online: !isDefinitelyOffline(),
+        label: "Groom notes",
+        send: () => saveFn({ data: { visitId, dogId, ...note } }),
+        queue: async () => queueGroomNote(await resolveOfflineUserId(), visitId, dogId, note),
+      });
+      // Saved live: an older copy still waiting must not replay over it.
+      if (!r.queued) await forgetQueuedGroomNote(visitId, dogId);
+      return r;
+    },
+    onSuccess: (r) => {
+      if (r.queued) {
+        toast.success(t("pay.queuedToast"));
+        return;
+      }
       toast.success(t("groom.notesSaved"));
       qc.invalidateQueries({ queryKey: ["my-day"] });
     },
@@ -207,7 +262,7 @@ function NoteForm({
             maxLength={120}
             className="h-11"
             value={blade}
-            onChange={(e) => setBlade(e.target.value)}
+            onChange={(e) => edit(setBlade)(e.target.value)}
           />
         </div>
         <div className="min-w-0 space-y-1">
@@ -220,7 +275,7 @@ function NoteForm({
             maxLength={240}
             className="h-11"
             value={style}
-            onChange={(e) => setStyle(e.target.value)}
+            onChange={(e) => edit(setStyle)(e.target.value)}
           />
         </div>
       </div>
@@ -234,7 +289,7 @@ function NoteForm({
           rows={2}
           maxLength={1000}
           value={problems}
-          onChange={(e) => setProblems(e.target.value)}
+          onChange={(e) => edit(setProblems)(e.target.value)}
         />
       </div>
       <Button
@@ -246,6 +301,7 @@ function NoteForm({
       >
         {save.isPending ? t("common.saving") : t("groom.saveNotes")}
       </Button>
+      {queued && <span className="ms-2 text-xs text-muted-foreground">{t("sit.queued")}</span>}
     </fieldset>
   );
 }
