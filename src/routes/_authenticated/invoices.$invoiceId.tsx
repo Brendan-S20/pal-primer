@@ -2,6 +2,7 @@ import { linkUrl } from "@/lib/app-origin";
 import { invoiceDueCents, isPartiallyPaid } from "@/lib/ar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { LineQuantity } from "@/components/LineQuantity";
 import { useRef, useState } from "react";
@@ -236,6 +237,8 @@ function InvoiceDetail() {
   });
 
   if (q.isLoading) return <p className="text-muted-foreground">Loading…</p>;
+  if (q.isError && !q.data)
+    return <LoadError what="this invoice" onRetry={() => q.refetch()} retrying={q.isFetching} />;
   if (!q.data) return <p>Not found.</p>;
   const { invoice, items, payments } = q.data;
   const client = Array.isArray(invoice.clients) ? invoice.clients[0] : invoice.clients;

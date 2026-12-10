@@ -3,6 +3,7 @@
 // it.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { FileText, Plus } from "lucide-react";
@@ -85,9 +86,7 @@ function QuotesPage() {
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : q.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
+        <LoadError what="your quotes" onRetry={() => q.refetch()} retrying={q.isFetching} />
       ) : shown.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
           <FileText className="mx-auto mb-2 h-6 w-6 shrink-0" />

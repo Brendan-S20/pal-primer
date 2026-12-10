@@ -4,6 +4,7 @@
 // duplicate, and, once accepted, turn it into work.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -152,9 +153,13 @@ function QuoteDetailPage() {
     return (
       <div className="space-y-3">
         {back}
-        <p role="alert" className="text-sm text-destructive">
-          {(q.error as Error)?.message ?? "Quote not found"}
-        </p>
+        {q.isError ? (
+          <LoadError what="this quote" onRetry={() => q.refetch()} retrying={q.isFetching} />
+        ) : (
+          <p role="alert" className="text-sm text-destructive">
+            Quote not found
+          </p>
+        )}
       </div>
     );
   }

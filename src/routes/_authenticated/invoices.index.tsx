@@ -271,7 +271,10 @@ function NewInvoiceDialog() {
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <label htmlFor="new-invoice-client" className="text-xs font-medium text-muted-foreground">
+            <label
+              htmlFor="new-invoice-client"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Client
             </label>
             <ClientSearchPicker
@@ -284,6 +287,8 @@ function NewInvoiceDialog() {
           {clientId && (
             <UninvoicedWorkList
               loading={workQ.isLoading}
+              failed={workQ.isError}
+              onRetry={() => workQ.refetch()}
               work={work}
               ticked={ticked}
               onToggle={toggleWork}
@@ -428,11 +433,15 @@ function NewInvoiceDialog() {
  *  invoice is visible before the end of the cycle, not discovered after. */
 function UninvoicedWorkList({
   loading,
+  failed = false,
+  onRetry,
   work,
   ticked,
   onToggle,
 }: {
   loading: boolean;
+  failed?: boolean;
+  onRetry?: () => void;
   work: Awaited<ReturnType<typeof listUninvoicedWork>> | undefined;
   ticked: Set<string>;
   onToggle: (key: string, lines: VisitInvoiceLine[], visitId?: string) => void;
@@ -458,6 +467,8 @@ function UninvoicedWorkList({
       <label className="text-xs font-medium text-muted-foreground">Work not yet invoiced</label>
       {loading ? (
         <Skeleton className="h-11 w-full" />
+      ) : failed && !work ? (
+        <LoadError what="this client's uninvoiced work" onRetry={() => onRetry?.()} />
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing for this client is waiting to be invoiced.
