@@ -32,6 +32,8 @@ describe("what may be written to a device", () => {
     expect(isPersistableQueryKey(["my-day", "2026-07-31", ""])).toBe(true);
     expect(isPersistableQueryKey(["my-org"])).toBe(true);
     expect(isPersistableQueryKey(["visit-stations", "visit-1"])).toBe(true);
+    // #1337: a groom's add-ons (and a tick queued on one) survive a reopen with no signal.
+    expect(isPersistableQueryKey(["groom-visit-extras", "visit-1"])).toBe(true);
   });
 
   it("refuses office and platform data — a lost phone must not carry it", () => {
