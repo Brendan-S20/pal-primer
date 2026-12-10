@@ -84,7 +84,7 @@ test("a frozen page outlives an assertion's timeout", async ({ page }) => {
 
 test("the sweep's check fails a frozen page in its deadline, with the stuck function", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setContent(FROZEN_PAGE);
   const freeze = await watchForFreeze(page);
   await page.evaluate(() => document.querySelector("button")!.click());
@@ -98,6 +98,15 @@ test("the sweep's check fails a frozen page in its deadline, with the stuck func
   expect(Date.now() - started).toBeLessThan(10_000);
   expect(message).toContain("frozen: the page stopped answering after opening it");
   expect(message).toContain("spinForever");
+
+  // #813: the freeze leaves evidence on the test result, which "Keep what
+  // failed" uploads. The gate above is unchanged by it.
+  const evidence = testInfo.attachments.find((a) => a.name === "frozen-renderer-evidence.json");
+  expect(evidence?.body).toBeTruthy();
+  const kept = JSON.parse(evidence!.body!.toString());
+  expect(kept.runner.cpus).toBeGreaterThan(0);
+  expect(kept).toHaveProperty("pageMetrics");
+  expect(kept).toHaveProperty("browserProcesses");
 });
 
 test("frames read as repo paths", () => {
