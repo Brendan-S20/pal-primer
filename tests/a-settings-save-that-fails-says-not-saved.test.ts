@@ -94,6 +94,12 @@ describe("a Settings save that fails says it was not saved", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("a campaign draft that fails to save shows the readable line, not the raw message", () => {
+    const src = read("src/components/campaigns/CampaignEditor.tsx");
+    expect(src).not.toMatch(/\(saveM\.error as Error\)\.message/);
+    expect(src).toContain('readableError(saveM.error, i18n.t("common.notSaved"))');
+  });
+
   it("a validator's issue list becomes the existing 'not saved' line", () => {
     const issues = JSON.stringify([
       { code: "invalid_type", path: ["rateCents"], message: "Required" },
