@@ -97,6 +97,10 @@ const PERSISTABLE_KEY_SHAPES: Partial<Record<string, (key: readonly unknown[]) =
     typeof key[2] === "string" &&
     ISO_DAY.test(key[1]) &&
     ISO_DAY.test(key[2]),
+  // `["groom-visit-extras", visitId]` is the only key GroomVisitExtras reads
+  // or writes. Anything longer, or without a visit id, is not that answer.
+  "groom-visit-extras": (key) =>
+    key.length === 2 && typeof key[1] === "string" && key[1].length > 0,
 };
 
 /** A store older than this is deleted on read rather than shown. A route is a

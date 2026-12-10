@@ -292,7 +292,12 @@ export async function findSilentlyClippedText(page: Page): Promise<string[]> {
         // clips: a <span> inside a `truncate` button IS shown with the "…",
         // even though the span's own computed value says "clip". Found on My
         // Day's offline banner at 390, whose full text is one tap away.
-        if (bcs.textOverflow === "ellipsis") continue;
+        //
+        // Only when the box lays out lines, though. A flex or grid container
+        // has none to put a "…" on: its children are blockified items, and
+        // an item running past the edge is cut with nothing to show it —
+        // the case this rule caught before the skip was added.
+        if (bcs.textOverflow === "ellipsis" && !/flex|grid/.test(bcs.display)) continue;
 
         // Inside its own scroller, or inside something that gives the
         // reader a way to reach it — not this rule's business.
