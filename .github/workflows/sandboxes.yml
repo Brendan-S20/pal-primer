@@ -136,15 +136,21 @@ on:
     # always did. Merging needs Ready, so a merge is never gated on a draft run.
     types: [opened, synchronize, reopened, ready_for_review]
 
-# ── CANCEL SUPERSEDED PULL-REQUEST RUNS, NEVER main ─────────────────────
+# ── CANCEL SUPERSEDED PULL-REQUEST RUNS; ONE main RUN AT A TIME ─────────
 #
 # A pull request's runs share one group per ref and a newer push cancels the
 # older run: nobody needs the result for a commit that is no longer the head.
-# Every other event (push to main, manual dispatch) gets a group of its own
-# run id, so it is never cancelled -- not even while pending, which a shared
-# group with cancel-in-progress: false would still do to a queued run.
+#
+# A push to main shares one group per workflow and ref with
+# cancel-in-progress: false. The run that is already running is never
+# cancelled, but a newer push REPLACES the run still waiting behind it, so at
+# most one main run executes and one waits. Every merge used to start its own
+# full browser run, and four stacked up on the one self-hosted Mac.
+#
+# A manual dispatch (and batch.yml's dispatch) keeps a group of its own run id:
+# it is never cancelled and never replaces anything.
 concurrency:
-  group: sandboxes-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: sandboxes-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && format('main-{0}', github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # ── GIT ON A RUNNER THAT RUNS AS A SERVICE ─────────────────────────────
@@ -202,6 +208,9 @@ jobs:
     outputs:
       database: ${{ steps.decide.outputs.database }}
       viewports: ${{ steps.decide.outputs.viewports }}
+      spec_only: ${{ steps.decide.outputs.spec_only }}
+      sweep_specs: ${{ steps.decide.outputs.sweep_specs }}
+      case_specs: ${{ steps.decide.outputs.case_specs }}
     steps:
       # Git Bash is installed but not on the runner's PATH. Add it so the
       # bash step below resolves.
@@ -228,6 +237,10 @@ jobs:
             echo "$EVENT is not a pull request, so the path filter never applied: both jobs run."
             echo "database=true"  >> "$GITHUB_OUTPUT"
             echo "viewports=true" >> "$GITHUB_OUTPUT"
+            echo "spec_only=false" >> "$GITHUB_OUTPUT"
+            echo "sweep_specs="    >> "$GITHUB_OUTPUT"
+            echo "case_specs="     >> "$GITHUB_OUTPUT"
+            echo "$EVENT always gets the full browser run (spec_only=false)."
             exit 0
           fi
 
@@ -283,6 +296,58 @@ jobs:
             esac
           done <<< "$changed"
 
+          # ── A PR THAT ONLY ADDS OR EDITS BROWSER SPECS ────────────────────
+          #
+          # spec_only is true only when EVERY changed file is a
+          # tests/viewports/**/*.spec.ts that was Added or Modified, other
+          # than fixtures/, the exempt generators and the two Apple-size sweeps. Anything else (rules.ts,
+          # fixtures, support files, playwright.config.ts, package.json, src,
+          # public, a deleted or renamed spec, this workflow) is the full run.
+          # Each changed spec goes to the job whose script would have run it:
+          # the sweep specs to `viewports`, the rest to `viewport-cases`.
+          #
+          # EXCEPT every-public-page* and every-signed-in-page*: the full run
+          # also runs those two under APPLE_SIZES=1 with touch
+          # (test:viewports:apple:sweeps, eleven Apple sizes), which the light
+          # path skips. A change to either is therefore always the full run.
+          # axe and the no-EIN spec are not named by that Apple step, so they
+          # stay on the light path.
+          spec_only=false
+          sweep_specs=""
+          case_specs=""
+          if status=$(git diff --name-status --no-renames "$BASE...$HEAD"); then
+            all_specs=true
+            n=0
+            while IFS=$'\t' read -r st f; do
+              [ -n "$f" ] || continue
+              case "$st" in A|M) ;; *) all_specs=false; break ;; esac
+              case "$f" in
+                tests/viewports/fixtures/*) all_specs=false; break ;;
+                tests/viewports/every-public-page*|tests/viewports/every-signed-in-page*) all_specs=false; break ;;
+                tests/viewports/app-store-screenshots.spec.ts|tests/viewports/play-store-screenshots.spec.ts) all_specs=false; break ;;
+                tests/viewports/*.spec.ts) ;;
+                *) all_specs=false; break ;;
+              esac
+              # A name that is not plain path characters is never passed on.
+              if ! printf '%s' "$f" | grep -Eq '^[A-Za-z0-9._/-]+$'; then all_specs=false; break; fi
+              n=$((n+1))
+              case "$f" in
+                tests/viewports/axe-finds-nothing-serious*|tests/viewports/a-sole-proprietor-without-an-ein*)
+                  sweep_specs="$sweep_specs $f" ;;
+                *) case_specs="$case_specs $f" ;;
+              esac
+            done <<< "$status"
+            if [ "$all_specs" = "true" ] && [ "$n" -ge 1 ] && [ "$n" -le 40 ]; then
+              spec_only=true
+              sweep_specs="${sweep_specs# }"
+              case_specs="${case_specs# }"
+            fi
+          fi
+          if [ "$spec_only" != "true" ]; then sweep_specs=""; case_specs=""; fi
+          echo "spec_only=$spec_only"
+          echo "sweep specs: ${sweep_specs:-none}"
+          echo "case specs:  ${case_specs:-none}"
+
           # A draft gets the answer, not the run. Both jobs are reported as
           # what they WOULD be, so the log says what Ready for review will
           # start, and then both are switched off until it is pressed.
@@ -290,6 +355,9 @@ jobs:
             echo "draft pull request: would run database=$database, viewports=$viewports once marked Ready for review; neither runs now."
             database=false
             viewports=false
+            spec_only=false
+            sweep_specs=""
+            case_specs=""
           fi
 
           for v in "$database" "$viewports"; do
@@ -301,7 +369,10 @@ jobs:
 
           echo "database=$database"   >> "$GITHUB_OUTPUT"
           echo "viewports=$viewports" >> "$GITHUB_OUTPUT"
-          echo "database=$database, viewports=$viewports"
+          echo "spec_only=$spec_only" >> "$GITHUB_OUTPUT"
+          echo "sweep_specs=$sweep_specs" >> "$GITHUB_OUTPUT"
+          echo "case_specs=$case_specs" >> "$GITHUB_OUTPUT"
+          echo "database=$database, viewports=$viewports, spec_only=$spec_only"
 
   database:
     needs: changes
@@ -1072,6 +1143,7 @@ jobs:
           # Actions cache only on a GitHub-hosted image; see ci.yml's verify.
           cache: ${{ contains(vars.PORTABLE_RUNNER_JSON || '', '-latest') && 'npm' || '' }}
       - run: npm ci
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.sweep_specs != '' }}
 
       # Same prerequisite, smaller number — see the long note in the database
       # job for what this can and cannot catch. 5 GiB rather than 15: this job
@@ -1096,6 +1168,7 @@ jobs:
       # rather than a likelihood: a browser download that runs out of disk half
       # way reports as a layout failure on every route at every width.
       - name: Find room to work
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.sweep_specs != '' }}
         run: node scripts/runner-headroom.mjs --need-disk-gib 5
 
       # A self-hosted runner keeps its browser cache between jobs, so this is
@@ -1109,6 +1182,7 @@ jobs:
       # bounded number of times with backoff, so one resolver blip is not a
       # red PR. Nothing about the tests changes either way.
       - name: Install the browser
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.sweep_specs != '' }}
         run: bash scripts/install-playwright-browser.sh
 
       # The dev server is what gets measured, not `.output`: the web build
@@ -1121,6 +1195,7 @@ jobs:
       # playwright.config.ts, and the note there on why they must NOT be put in
       # a `.env` instead.
       - name: Sweep 360 / 768 / 1280 / 1920 — public routes
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:public
 
       # ── THIS WAS NOT A GATE FOR ONE DAY ──────────────────────────────────
@@ -1136,6 +1211,7 @@ jobs:
       # actually lives; the public half only covers the marketing and auth
       # pages.
       - name: Sweep 360 / 768 / 1280 / 1920 — signed-in routes
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:auth
 
       # ── AXE, IN THE BROWSER THE SWEEPS ALREADY START ─────────────────────
@@ -1147,12 +1223,14 @@ jobs:
       # composited background, and jsdom (where part 1's scan runs) has no
       # layout to compute either. Measured at 3.7 minutes for 92 tests.
       - name: axe over the signed-in pages — names and contrast
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:axe
 
       # Settings > Texting's "Do you have an EIN?" No path: a sole proprietor
       # filed in their own name, and an LLC steered back to Yes (#968). Its
       # own script, so it does not edit the cases line.
       - name: Measure texting setup without an EIN
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:no-ein
 
       # ── ELEVEN REAL DEVICES, AND A POINTER THAT IS NOT A MOUSE ───────────
@@ -1207,7 +1285,29 @@ jobs:
       # minutes above is the measured cost of THAT command; the unfiltered
       # one was never measured and should not be.
       - name: Sweep eleven Apple sizes with touch — public and signed-in
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:apple:sweeps
+
+      # ── A PR THAT ONLY ADDS OR EDITS SPECS RUNS JUST THOSE SPECS ─────────
+      #
+      # `changes` sets spec_only when every changed file is an added or
+      # modified tests/viewports/*.spec.ts. This job then runs only the changed
+      # specs that belong to it, at the widths playwright.config.ts gives them,
+      # in place of the steps above. Main pushes and dispatches never take this
+      # path. The job still fails if any of those specs fails.
+      - name: Run the changed specs (sweep and axe specs)
+        if: ${{ needs.changes.outputs.spec_only == 'true' && needs.changes.outputs.sweep_specs != '' }}
+        env:
+          SPECS: ${{ needs.changes.outputs.sweep_specs }}
+        run: |
+          set -euo pipefail
+          echo "spec-only change: running only $SPECS"
+          # shellcheck disable=SC2086
+          npx playwright test $SPECS
+
+      - name: Nothing to run in this job
+        if: ${{ needs.changes.outputs.spec_only == 'true' && needs.changes.outputs.sweep_specs == '' }}
+        run: echo "spec-only change, and none of the changed specs belongs to this job (sweep and axe specs); no spec was run here on purpose. The other job runs them."
 
       # Screenshots and error contexts exist only for failures -- on a green
       # run this uploads nothing, which is the point. There is no trace.zip:
@@ -1292,11 +1392,14 @@ jobs:
           # Actions cache only on a GitHub-hosted image; see ci.yml's verify.
           cache: ${{ contains(vars.PORTABLE_RUNNER_JSON || '', '-latest') && 'npm' || '' }}
       - run: npm ci
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.case_specs != '' }}
 
       - name: Find room to work
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.case_specs != '' }}
         run: node scripts/runner-headroom.mjs --need-disk-gib 5
 
       - name: Install the browser
+        if: ${{ needs.changes.outputs.spec_only != 'true' || needs.changes.outputs.case_specs != '' }}
         run: bash scripts/install-playwright-browser.sh
 
       # ── THE SWEEPS ARE NOT ALL OF IT ─────────────────────────────────────
@@ -1310,35 +1413,62 @@ jobs:
       # spec under tests/viewports is named by a step in THIS FILE, or is on
       # a short exempt list with a reason, so the next one cannot go quiet.
       - name: Measure the one-off cases
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:cases
 
       # The filing's words shown above Submit on Settings > Texting (#971).
       # Its own script, so it does not edit the cases line.
       - name: Measure the texting filing review
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:texting-filing
 
       # Settings > Users & roles, the open teammate panel at phone widths
       # (#965). Its own script rather than another name on the cases line,
       # which several open branches edit at once.
       - name: Measure the open teammate panel on a phone
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:team
 
       # Settings > Texting starts on the business's hosted page (#969). Its
       # own script, like the teammate panel above, not another name on the
       # cases line.
       - name: Measure texting on the hosted page
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:texting-hosted
 
       # #769, the walker-only path: /setup's workday and walk prices at 390
       # and 1440, read back by Settings and the new-client Plan step. Its own
       # script for the same reason as the teammate panel's.
       - name: Measure a walker-only business finishing setup
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:walker-setup
       # Settings > Texting opening filled in, and the onboarding step for an
       # owner holding Managed texting (#970). Its own script, like the team
       # panel, so it does not edit the cases line.
       - name: Measure the texting setup
+        if: ${{ needs.changes.outputs.spec_only != 'true' }}
         run: npm run test:viewports:texting-setup
+
+      # ── A PR THAT ONLY ADDS OR EDITS SPECS RUNS JUST THOSE SPECS ─────────
+      #
+      # `changes` sets spec_only when every changed file is an added or
+      # modified tests/viewports/*.spec.ts. This job then runs only the changed
+      # specs that belong to it, at the widths playwright.config.ts gives them,
+      # in place of the steps above. Main pushes and dispatches never take this
+      # path. The job still fails if any of those specs fails.
+      - name: Run the changed specs (one-off case specs)
+        if: ${{ needs.changes.outputs.spec_only == 'true' && needs.changes.outputs.case_specs != '' }}
+        env:
+          SPECS: ${{ needs.changes.outputs.case_specs }}
+        run: |
+          set -euo pipefail
+          echo "spec-only change: running only $SPECS"
+          # shellcheck disable=SC2086
+          npx playwright test $SPECS
+
+      - name: Nothing to run in this job
+        if: ${{ needs.changes.outputs.spec_only == 'true' && needs.changes.outputs.case_specs == '' }}
+        run: echo "spec-only change, and none of the changed specs belongs to this job (one-off case specs); no spec was run here on purpose. The other job runs them."
 
       # Its own name: two jobs in one run cannot upload the same artifact.
       - name: Keep what failed
