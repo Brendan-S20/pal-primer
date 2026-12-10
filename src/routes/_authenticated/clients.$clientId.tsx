@@ -32,7 +32,6 @@ import { FieldClientView } from "@/components/client-detail/FieldClientView";
 import { Skeleton } from "@/components/ui/skeleton";
 import { pageTitle, titleHead, useDocumentTitle } from "@/lib/page-title";
 import { fieldClientIsYardWork } from "@/lib/walk-concerns";
-import { LoadError } from "@/components/LoadError";
 
 // ── EVERY TAB BUT THE FIRST IS ITS OWN CHUNK ─────────────────────────────
 //
