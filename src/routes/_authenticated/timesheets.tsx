@@ -66,6 +66,8 @@ import { orgLocalTime } from "@/lib/org-day";
 import { useOrgToday } from "@/hooks/useOrgToday";
 import { downloadCsv } from "@/lib/csv";
 import { titleHead } from "@/lib/page-title";
+import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/_authenticated/timesheets")({
   head: () => titleHead("Timesheets"),
@@ -100,7 +102,7 @@ function TimesheetsPage() {
   const thisWeek = mondayOf(orgToday);
 
   const fetchSheet = useServerFn(listTimesheet);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: [TIMESHEET_KEY, weekStart],
     queryFn: () => fetchSheet({ data: { weekOf: weekStart } }),
   });
@@ -231,9 +233,7 @@ function TimesheetsPage() {
 
       {isLoading && <Card className="p-6 text-sm text-muted-foreground">Loading the week…</Card>}
       {error && (
-        <Card className="border-destructive/40 p-6 text-sm">
-          The timesheet could not be loaded: {(error as Error).message}
-        </Card>
+        <LoadError what="the timesheet" onRetry={() => refetch()} retrying={isFetching} />
       )}
 
       {sheet && (
@@ -769,7 +769,7 @@ function EntryDialog({
       await qc.invalidateQueries({ queryKey: [TIMESHEET_KEY] });
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save the time entry");
+      toast.error(readableError(e, "Could not save the time entry"));
     } finally {
       setSaving(false);
     }

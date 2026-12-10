@@ -142,7 +142,7 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
     haptic(kind === "clock_in" ? "success" : "tap");
     try {
       // Filled by the live clock-out, which returns the day as it now stands.
-      const live: { clock?: MyClock } = {};
+      const live: { clock?: MyClock | null } = {};
       const { queued } = await runOrQueue({
         online: !isDefinitelyOffline(),
         label: kind === "clock_in" ? "Clock in" : "Clock out",
@@ -167,6 +167,10 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
           ),
           duration: 8_000,
         });
+      } else if (!queued) {
+        // Saved, but the server could not read the day back for the summary
+        // (#1318). The clock-out stands; the refetch below redraws the sheet.
+        toast.success(t("clock.clockedOut"), { duration: 8_000 });
       } else {
         // Queued: the summary is the day as this device knows it, with the tap
         // just made applied, and says that it is waiting to sync.

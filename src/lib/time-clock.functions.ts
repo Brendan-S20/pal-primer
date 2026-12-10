@@ -151,7 +151,16 @@ export const clockOut = createServerFn({ method: "POST" })
     const { revokeActionTokens } = await import("@/lib/live-activity-action.server");
     await revokeActionTokens(context.userId, "clocked_out");
     // The day as it stands after the tap, for the summary the tech is shown.
-    const clock = await loadMyClock(context.supabase, context.userId);
+    // The clock-out is already saved here, so the summary is best-effort: if
+    // this re-read fails, report success with no summary and the client
+    // refetches (#1318). Throwing would show a failure for a saved tap, and a
+    // replayed one would count as a refusal.
+    let clock: MyClock | null = null;
+    try {
+      clock = await loadMyClock(context.supabase, context.userId);
+    } catch {
+      clock = null;
+    }
     return { id: (id as string | null) ?? null, clock };
   });
 
