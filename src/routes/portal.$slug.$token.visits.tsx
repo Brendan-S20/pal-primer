@@ -10,6 +10,7 @@ import {
   VacationHoldCard,
   EmptyBox,
   PortalLoadFailed,
+  PortalListLoading,
   ServiceHistorySection,
 } from "@/lib/portal-ui";
 import { usePortalWalks, WalkReportsSection } from "@/components/portal/WalkReports";
@@ -65,6 +66,8 @@ function PortalVisits() {
         </h2>
         {visitsQ.isError ? (
           <PortalLoadFailed onRetry={() => visitsQ.refetch()} retrying={visitsQ.isFetching} />
+        ) : visitsQ.isPending ? (
+          <PortalListLoading />
         ) : (visitsQ.data ?? []).length === 0 ? (
           <EmptyBox
             icon={<CalendarDays className="h-6 w-6 shrink-0" />}

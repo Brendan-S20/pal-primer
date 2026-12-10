@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   PORTAL_CHANGE_COPY,
@@ -1080,6 +1081,20 @@ export function PortalLoadFailed({
       <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
         {retrying ? "Retrying…" : "Retry"}
       </Button>
+    </div>
+  );
+}
+
+/** A list that has not answered yet: placeholder rows, never its empty line.
+ *  Without it a read that was still being retried (React Query tries three
+ *  more times, about 7s, before it is an error) drew "No invoices yet" or "No
+ *  dogs on file yet" until PortalLoadFailed replaced it. No text: Skeleton
+ *  stays undrawn for its first 160ms, so a quick answer never shows grey. */
+export function PortalListLoading() {
+  return (
+    <div aria-busy="true" className="space-y-2">
+      <Skeleton className="h-14 w-full" />
+      <Skeleton className="h-14 w-full" />
     </div>
   );
 }

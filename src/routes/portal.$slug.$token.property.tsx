@@ -5,7 +5,7 @@ import { Building2, Dog, Sparkles, CheckCircle2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   usePortalCtx, StationsPanel, DogsGrid, AddonCard, EmptyBox,
-  money, fmtDayShort, friendlyFrequency, PortalLoadFailed,
+  money, fmtDayShort, friendlyFrequency, PortalLoadFailed, PortalListLoading,
 } from "@/lib/portal-ui";
 import { portalListProperties } from "@/lib/portal.functions";
 import { WalkAccessCard } from "@/components/portal/WalkAccessCard";
@@ -85,6 +85,8 @@ function PortalProperty() {
           </h2>
           {dogsQ.isError ? (
             <PortalLoadFailed onRetry={() => dogsQ.refetch()} retrying={dogsQ.isFetching} />
+          ) : dogsQ.isPending ? (
+            <PortalListLoading />
           ) : (dogsQ.data ?? []).length === 0 ? (
             <EmptyBox icon={<Dog className="h-6 w-6 shrink-0" />}
               title="No dogs on file yet"

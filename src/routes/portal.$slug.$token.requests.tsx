@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarPlus, MessageCircleWarning } from "lucide-react";
 import { OneOffBookingCard } from "@/components/portal/OneOffBookingCard";
 import {
-  usePortalCtx, RequestsList, ReportGeneralConcern, PortalChangeRequestsList, PortalLoadFailed,
+  usePortalCtx, RequestsList, ReportGeneralConcern, PortalChangeRequestsList, PortalLoadFailed, PortalListLoading,
 } from "@/lib/portal-ui";
 
 export const Route = createFileRoute("/portal/$slug/$token/requests")({
@@ -25,6 +25,8 @@ function PortalRequests() {
         </h2>
         {requestsQ.isError ? (
           <PortalLoadFailed onRetry={() => requestsQ.refetch()} retrying={requestsQ.isFetching} />
+        ) : requestsQ.isPending ? (
+          <PortalListLoading />
         ) : (
           <RequestsList rows={requestsQ.data ?? []} />
         )}
