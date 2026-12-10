@@ -104,6 +104,21 @@ function PortalShell() {
       </div>
     );
   }
+  // A failed first request is not an expired link (#1283): the link was never
+  // judged. Same card as the failed client read below.
+  if (contextQ.isError) {
+    return (
+      <PortalDeadEnd
+        title="We can't load your account right now"
+        body={
+          <>
+            <p>This is on our side. Nothing about your service has changed.</p>
+            <p className="mt-2">Try again in a minute, or reply to any of our texts or emails.</p>
+          </>
+        }
+      />
+    );
+  }
   const ctx = contextQ.data as any;
   // "Invalid or expired portal link." was the whole page. It does not say
   // which of the two it is, that links expire on purpose, or how to get a
