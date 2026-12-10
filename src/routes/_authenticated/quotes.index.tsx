@@ -85,7 +85,7 @@ function QuotesPage() {
 
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <LoadError what="your quotes" onRetry={() => q.refetch()} retrying={q.isFetching} />
       ) : shown.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">

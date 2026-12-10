@@ -247,7 +247,7 @@ function TaxReportsPage() {
         <div className="space-y-4">
           {report.isPending ? (
             <p className="text-sm text-muted-foreground">Building the report…</p>
-          ) : report.error ? (
+          ) : report.error && !report.data ? (
             <p className="text-sm text-destructive">{(report.error as Error).message}</p>
           ) : report.data ? (
             <ReportView data={report.data} onDownload={() => download(report.data)} />

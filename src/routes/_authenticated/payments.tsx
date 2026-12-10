@@ -205,7 +205,7 @@ function PaymentsSettings() {
 
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         // Its own branch, ahead of `!cfg?.connected` (#436). A failed status
         // read used to fall through to the not-connected branch and its setup
         // button, telling an owner whose account is live that they had none.

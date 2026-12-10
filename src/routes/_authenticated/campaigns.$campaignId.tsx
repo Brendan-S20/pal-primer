@@ -47,7 +47,7 @@ function CampaignPage() {
 
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <LoadError what="this campaign" onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : !c ? null : c.status === "draft" ? (
         <CampaignEditor key={c.id} campaign={c} contactAddress={q.data?.contactAddress ?? null} />

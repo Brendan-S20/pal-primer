@@ -86,7 +86,7 @@ function ReviewPage() {
         <Card>
           <CardContent className="p-(--card-pad) text-sm text-muted-foreground">Loading…</CardContent>
         </Card>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <LoadError
           what="the review list"
           onRetry={() => void q.refetch()}

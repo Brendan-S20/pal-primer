@@ -632,7 +632,7 @@ function OrgCardSetup({ onDone, onCancel }: { onDone: () => void; onCancel: () =
 
   if (q.isLoading)
     return <p className="text-sm text-muted-foreground">Loading secure card form…</p>;
-  if (q.error) return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
+  if (q.error && !q.data) return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
   if (!q.data) return null;
 
   return (

@@ -178,7 +178,7 @@ describe("the dashboard and the status read have an end too", () => {
   it("a failed status read is an error, not 'No Stripe account connected yet'", () => {
     // Order matters: the error branch has to come before the not-connected one,
     // or a live account reads as none and is offered "Set up payments".
-    const err = page.indexOf(") : q.isError ? (");
+    const err = page.indexOf(") : q.isError && !q.data ? (");
     const none = page.indexOf(") : !cfg?.connected ? (");
     expect(err).toBeGreaterThan(-1);
     expect(none).toBeGreaterThan(err);

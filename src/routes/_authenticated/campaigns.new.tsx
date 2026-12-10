@@ -30,7 +30,7 @@ function NewCampaignPage() {
       </div>
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <LoadError
           what="your sending address"
           onRetry={() => void q.refetch()}
