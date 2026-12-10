@@ -1395,7 +1395,10 @@ function RoutesPage() {
                     </div>
                   </div>
                   <div className="max-h-72 overflow-y-auto">
-                    {allStaff.length === 0 ? (
+                    {/* Only the real staff list can say the team is empty. Lanes
+                        drawn from the saved visits (offline) leave out everyone
+                        without a stop, so there an empty list draws nothing. */}
+                    {allStaff.length === 0 && staffData?.staff ? (
                       <div className="px-3 py-4 text-xs text-muted-foreground">
                         Nobody on the team yet.{" "}
                         <Link to="/settings/users" className="underline">
