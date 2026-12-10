@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+import { readableError } from "@/lib/readable-error";
 import {
   getImportBatch,
   commitImport,
@@ -110,7 +111,7 @@ function BatchDetail() {
       void afterClientBookChanged(qc);
       refetch();
     } catch (e: any) {
-      toast.error(e?.message ?? "Commit failed");
+      toast.error(readableError(e, "Commit failed"));
       refetch();
     } finally {
       setBusy(false);
@@ -127,7 +128,7 @@ function BatchDetail() {
       toast.success(committedSentence(s));
       void afterClientBookChanged(qc);
     } catch (e) {
-      toast.error((e as Error)?.message ?? "The import did not finish");
+      toast.error(readableError(e, "The import did not finish"));
     } finally {
       refetch();
       setBusy(false);
@@ -144,7 +145,7 @@ function BatchDetail() {
       toast.success(`Import undone. ${r.undone} record${r.undone === 1 ? "" : "s"} removed.`);
       void afterClientBookChanged(qc);
     } catch (e) {
-      toast.error((e as Error)?.message ?? "Undo failed");
+      toast.error(readableError(e, "Undo failed"));
     } finally {
       refetch();
       setBusy(false);
@@ -160,7 +161,7 @@ function BatchDetail() {
       toast.success("Import canceled");
       navigate({ to: "/imports" });
     } catch (e: any) {
-      toast.error(e?.message ?? "Cancel failed");
+      toast.error(readableError(e, "Cancel failed"));
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 import { analyzeDayWeather } from "@/lib/weather-day.functions";
 import { rescheduleVisits, undoReschedule } from "@/lib/weather.functions";
 import { Button } from "@/components/ui/button";
@@ -173,7 +175,7 @@ export function WeatherStrip({ day }: { day: string }) {
                   if (back.errors?.length) toast.error(back.errors[0]);
                   toast.success(`Restored ${back.restored} visit${back.restored === 1 ? "" : "s"}`);
                 } catch (e: any) {
-                  toast.error(e.message);
+                  toast.error(readableError(e, i18n.t("common.notSaved")));
                 }
                 qc.invalidateQueries({ queryKey: ["visits"] });
                 qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
@@ -185,7 +187,7 @@ export function WeatherStrip({ day }: { day: string }) {
       qc.invalidateQueries({ queryKey: ["visits"] });
       qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (
