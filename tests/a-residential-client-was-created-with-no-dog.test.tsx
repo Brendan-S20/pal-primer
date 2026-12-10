@@ -97,7 +97,7 @@ describe("the wizard", () => {
     const nav = src.slice(src.indexOf("{/* Nav */}"));
     const create = nav.slice(nav.indexOf('<div className="flex flex-col items-end'));
     expect(create).toMatch(
-      /if \(needsDog\) \{\s*setAttempted\(true\);\s*setStep\(steps\.indexOf\("Dogs"\)\);\s*return;\s*\}\s*mutation\.mutate\(\);/,
+      /if \(needsDog\) \{\s*setAttempted\(true\);\s*setStep\(steps\.indexOf\("Dogs"\)\);\s*return;\s*\}\s*fireCreate\(\);/,
     );
   });
   it("no longer tells a residential owner the dogs can all wait", () => {

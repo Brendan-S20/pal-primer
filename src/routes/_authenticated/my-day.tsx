@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { isVaccineStartBlocked, petsMissingVaccines, type MissingVaccine } from "@/lib/pet-safety";
 import { UnsignedNotice, useUnsignedRequired } from "@/components/agreements/UnsignedNotice";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -1917,6 +1918,7 @@ function VisitCard({
     },
     onError: (e: Error) => toast.error(readableError(e, t("common.notSaved"))),
   });
+  const fireAddon = useSingleFlight(addonMut.mutate);
   const [reason, setReason] = useState("");
   const [reasonCode, setReasonCode] = useState("other");
   // What the tech tells the office on completion, why there is no photo when
@@ -2070,6 +2072,7 @@ function VisitCard({
       );
     },
   });
+  const fireCollect = useSingleFlight(collect.mutate);
 
   const start = useMutation({
     mutationFn: () => actions.start(),
@@ -2836,7 +2839,7 @@ function VisitCard({
                     dueCents={dueCents(effectiveFacts)}
                     locale={locale}
                     pending={collect.isPending}
-                    onSubmit={(a) => collect.mutate(a)}
+                    onSubmit={(a) => fireCollect(a)}
                     onCancel={() => setShowCollect(false)}
                   />
                 </div>
@@ -3408,7 +3411,7 @@ function VisitCard({
                                 toast.error(t("addon.noLongerAvailable"));
                                 return;
                               }
-                              addonMut.mutate();
+                              fireAddon();
                             }}
                           >
                             {t("addon.billIt")}

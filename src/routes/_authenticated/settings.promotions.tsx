@@ -1,3 +1,4 @@
+import { useSingleFlight } from "@/lib/single-flight";
 import { createFileRoute } from "@tanstack/react-router";
 import { promoDescription } from "@/lib/promo-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -177,6 +178,7 @@ function PromoSection() {
     },
     onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireSave = useSingleFlight(save.mutate);
 
   const del = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
@@ -314,7 +316,7 @@ function PromoSection() {
               />
             </div>
           </div>
-          <Button onClick={() => save.mutate(form)} disabled={!form.code || save.isPending}>
+          <Button onClick={() => fireSave(form)} disabled={!form.code || save.isPending}>
             {save.isPending ? "Saving…" : "Create promo"}
           </Button>
         </div>
@@ -525,6 +527,7 @@ function GiftSection() {
     },
     onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireCreate = useSingleFlight(create.mutate);
 
   const voidM = useMutation({
     mutationFn: (id: string) => voidFn({ data: { id } }),
@@ -556,6 +559,7 @@ function GiftSection() {
     },
     onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  const fireRedeem = useSingleFlight(redeemM.mutate);
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -606,7 +610,7 @@ function GiftSection() {
                 placeholder="Happy birthday!"
               />
             </div>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
+            <Button onClick={() => fireCreate()} disabled={create.isPending}>
               {create.isPending ? "Creating…" : "Create gift card"}
             </Button>
           </div>
@@ -649,7 +653,7 @@ function GiftSection() {
             </div>
             <Button
               variant="outline"
-              onClick={() => redeemM.mutate()}
+              onClick={() => fireRedeem()}
               disabled={!redeem.code || !redeem.clientId || redeem.amount <= 0 || redeemM.isPending}
             >
               {redeemM.isPending ? "Redeeming…" : "Apply redemption"}
