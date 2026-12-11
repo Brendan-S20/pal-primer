@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { watchForFreeze } from "./frozen-renderer";
 import {
   CAMPAIGN_DRAFT_ID,
   CAMPAIGN_DRAFT_SUBJECT,
@@ -83,7 +84,12 @@ const TENANT_DETAIL = `/platform/tenants/${ORG_ID}`;
 async function moreSheetSettled(p: Page) {
   const sheet = p.getByRole("dialog", { name: "More" });
   await expect(sheet).toHaveAttribute("data-state", "open");
-  await sheet.evaluate((el) =>
+  // #813: this evaluate has hung on CI with nothing captured. The probe asks
+  // the page a question of its own while the evaluate is pending, so a frozen
+  // renderer fails in seconds with its evidence instead of the test timeout.
+  // The evaluate still has to finish: nothing here waits less for it.
+  const freeze = await watchForFreeze(p);
+  const settled = sheet.evaluate((el) =>
     Promise.all(
       el
         .getAnimations({ subtree: true })
@@ -91,6 +97,9 @@ async function moreSheetSettled(p: Page) {
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
+  settled.catch(() => {});
+  await freeze.expectAnswers("the More sheet", "after opening it, while its animations settle");
+  await settled;
 }
 
 export const SURFACES: Surface[] = [
