@@ -191,7 +191,7 @@ function TenantHeader({ t, onChange }: { t: TenantDetail; onChange: () => void }
       toast.success(`Impersonating ${res.targetEmail} in a new tab`);
       setImpersonateUser("");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Whether the window is still in force, which is the question

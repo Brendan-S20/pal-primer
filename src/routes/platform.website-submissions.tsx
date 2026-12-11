@@ -11,6 +11,8 @@ import {
   type WebsiteSubmissionRow,
 } from "@/lib/platform-website-submissions.functions";
 import { WEBSITE_SUBMISSION_FORMS } from "@/lib/website-submissions";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -92,7 +94,7 @@ function WebsiteSubmissionsPage() {
       qc.invalidateQueries({ queryKey: ["platform", "website-submissions"] });
       setSelected((row) => (row ? { ...row, status: "handled" } : row));
     },
-    onError: (error: unknown) => toast.error(errorMessage(error)),
+    onError: (error: unknown) => toast.error(readableError(error, i18n.t("common.notSaved"))),
   });
 
   const remove = useMutation({
@@ -103,7 +105,7 @@ function WebsiteSubmissionsPage() {
       setSelected((row) => (row?.id === id ? null : row));
       setToDelete(null);
     },
-    onError: (error: unknown) => toast.error(errorMessage(error)),
+    onError: (error: unknown) => toast.error(readableError(error, i18n.t("common.notSaved"))),
   });
 
   const rows = q.data?.rows ?? [];

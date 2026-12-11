@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -82,7 +83,7 @@ export const createAnnouncement = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "createAnnouncement");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
@@ -146,7 +147,7 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("platform_announcements").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "deleteAnnouncement");
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
         actor_user_id: context.userId,

@@ -110,7 +110,9 @@ describe("the users directory can impersonate the person it found", () => {
 
   it("surfaces a failure instead of swallowing it", () => {
     const block = usersRoute.slice(usersRoute.indexOf("const impersonate = useMutation"));
-    expect(block.slice(0, 900)).toMatch(/onError: \(e: Error\) => toast\.error\(e\.message\)/);
+    expect(block.slice(0, 900)).toMatch(
+      /onError: \(e: Error\) => toast\.error\(readableError\(e, i18n\.t\("common\.notSaved"\)\)\)/,
+    );
   });
 
   it("forgets the chosen organization when the dialog closes", () => {

@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
 import { humanizeRole } from "@/lib/humanize";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, writeNotSaved } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -146,7 +146,7 @@ export const createPlatformInvite = createServerFn({ method: "POST" })
       })
       .select("id, token")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "createPlatformInvite");
     await audit(supabaseAdmin, context.userId, data.organization_id ?? null, "create_invite", null, {
       email: data.email, role: data.role, organization_name: data.organization_name,
     });
@@ -165,7 +165,7 @@ export const revokePlatformInvite = createServerFn({ method: "POST" })
       .from("platform_invites")
       .update({ revoked_at: new Date().toISOString() })
       .eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "revokePlatformInvite");
     await audit(supabaseAdmin, context.userId, before?.organization_id ?? null, "revoke_invite", before, null);
     return { ok: true };
   });
@@ -184,7 +184,7 @@ export const resendPlatformInvite = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .select("email, organization_id, token")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "resendPlatformInvite");
     await audit(supabaseAdmin, context.userId, inv.organization_id ?? null, "resend_invite", null, { new_expires: newExpires });
     return { token: inv.token };
   });

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -89,7 +90,7 @@ export const setPlatformAddonStatus = createServerFn({ method: "POST" })
       .select("id, slug, name, status, is_active")
       .eq("id", data.addonId)
       .maybeSingle();
-    if (beforeErr) throw new Error(beforeErr.message);
+    if (beforeErr) throw writeNotSaved(beforeErr, "setPlatformAddonStatus");
     if (!before) throw new Error("Add-on not found");
 
     // is_active is kept in sync here (chosen over a DB trigger): existing
@@ -103,7 +104,7 @@ export const setPlatformAddonStatus = createServerFn({ method: "POST" })
       .from("platform_addons")
       .update(patch)
       .eq("id", data.addonId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "setPlatformAddonStatus");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({

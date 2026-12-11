@@ -10,6 +10,18 @@ export function errorTag(error: unknown): string {
   return "unknown";
 }
 
+/** What a platform admin write throws when the database refused it (a
+ *  constraint, a policy, a bad value). The database's own text is for the
+ *  log, not the screen: readableError turns this code into the screen's own
+ *  "not saved" sentence. */
+export const WRITE_NOT_SAVED = "write_not_saved";
+
+/** Logs a refused write by its code only and returns the error to throw. */
+export function writeNotSaved(error: unknown, where: string): Error {
+  console.error(`${where}: write refused`, errorTag(error));
+  return new Error(WRITE_NOT_SAVED);
+}
+
 /** An account lookup that could not tell (lib/signup-account.server.ts). The
  *  message is fixed text and at most a status number, so it is safe to log. */
 export class AccountLookupError extends Error {

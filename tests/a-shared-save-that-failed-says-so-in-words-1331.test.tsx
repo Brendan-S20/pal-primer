@@ -129,11 +129,10 @@ const STILL_RAW: Record<string, number> = {
   // Creating Stripe prices: Stripe's own error.
   "src/routes/platform.plans.tsx": 1,
   "src/routes/platform.referrals.tsx": 0,
-  // Impersonation.
-  "src/routes/platform.tenants.$id.tsx": 1,
+  "src/routes/platform.tenants.$id.tsx": 0,
   "src/routes/platform.tenants.index.tsx": 0,
-  // Bulk and single password-reset sends, and impersonation.
-  "src/routes/platform.users.tsx": 3,
+  // Bulk and single password-reset sends.
+  "src/routes/platform.users.tsx": 2,
 };
 
 const RAW =
