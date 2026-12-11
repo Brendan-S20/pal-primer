@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { WebsiteSubmissionForm } from "@/lib/website-submissions";
@@ -98,7 +99,7 @@ export const markWebsiteSubmissionStatus = createServerFn({ method: "POST" })
         : { status: data.status, handled_at: null, handled_by: null };
 
     const { error } = await admin.from("website_submissions").update(patch).eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "markWebsiteSubmissionStatus");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
@@ -135,7 +136,7 @@ export const deleteWebsiteSubmission = createServerFn({ method: "POST" })
       .select("id, form, created_at")) as DbResult<
       Array<Pick<WebsiteSubmissionRow, "id" | "form" | "created_at">>
     >;
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "deleteWebsiteSubmission");
     const row = removed?.[0];
     if (!row) throw new Error("Submission not found");
 

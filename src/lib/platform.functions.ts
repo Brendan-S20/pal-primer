@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -68,7 +69,7 @@ export const updatePlatformPlan = createServerFn({ method: "POST" })
       .select("id, name, description, price_cents, annual_price_cents, included_seats, price_per_seat_cents, interval, is_active, sort_order")
       .eq("id", data.planId)
       .maybeSingle();
-    if (beforeErr) throw new Error(beforeErr.message);
+    if (beforeErr) throw writeNotSaved(beforeErr, "updatePlatformPlan");
     if (!before) throw new Error("Plan not found");
 
     const patch: Record<string, unknown> = {};
@@ -88,7 +89,7 @@ export const updatePlatformPlan = createServerFn({ method: "POST" })
       .from("platform_plans")
       .update(patch as any)
       .eq("id", data.planId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "updatePlatformPlan");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
@@ -143,7 +144,7 @@ export const startImpersonation = createServerFn({ method: "POST" })
       .eq("organization_id", data.organization_id)
       .eq("user_id", data.target_user_id)
       .maybeSingle();
-    if (roleErr) throw new Error(roleErr.message);
+    if (roleErr) throw writeNotSaved(roleErr, "startImpersonation");
     if (!role) throw new Error("That user is not a member of this organization.");
 
     const { data: userRes, error: userErr } = await supabaseAdmin.auth.admin.getUserById(
@@ -161,7 +162,7 @@ export const startImpersonation = createServerFn({ method: "POST" })
       actor_user_id: context.userId,
       expires_at: new Date(Date.now() + GRANT_TTL_MS).toISOString(),
     });
-    if (insErr) throw new Error(insErr.message);
+    if (insErr) throw writeNotSaved(insErr, "startImpersonation");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
@@ -924,7 +925,7 @@ export const createPlatformPlan = createServerFn({ method: "POST" })
     const { data: existing, error: existingErr } = await supabaseAdmin
       .from("platform_plans")
       .select("slug, sort_order");
-    if (existingErr) throw new Error(existingErr.message);
+    if (existingErr) throw writeNotSaved(existingErr, "createPlatformPlan");
 
     const slugProblem = planSlugProblem(
       slug,
@@ -990,7 +991,7 @@ export const createPlatformPlan = createServerFn({ method: "POST" })
       if ((insErr as any).code === "23505") {
         throw new Error(`The slug “${slug}” is already used by another plan.`);
       }
-      throw new Error(insErr.message);
+      throw writeNotSaved(insErr, "createPlatformPlan");
     }
     if (!inserted) throw new Error("The plan could not be created.");
 

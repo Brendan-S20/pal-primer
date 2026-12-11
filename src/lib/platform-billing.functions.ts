@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { makeStripe } from "@/lib/stripe-client.server";
@@ -101,7 +102,7 @@ export const createPlatformCoupon = createServerFn({ method: "POST" })
       is_active: true,
       created_by: context.userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "createPlatformCoupon");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
@@ -125,7 +126,7 @@ export const setPlatformCouponActive = createServerFn({ method: "POST" })
       .from("platform_coupons")
       .update({ is_active: data.is_active })
       .eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "setPlatformCouponActive");
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({

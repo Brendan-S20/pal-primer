@@ -541,7 +541,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
         `Impersonating ${res.targetEmail} in ${org?.name ?? "their organization"} — opened in a new tab`,
       );
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const close = () => {

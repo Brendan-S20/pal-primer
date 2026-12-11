@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { startImpersonation } from "@/lib/platform.functions";
 import { launchImpersonationTab } from "@/lib/impersonation-launch";
+import i18n from "@/lib/i18n";
+import { readableError } from "@/lib/readable-error";
 import { REIMPERSONATE_MESSAGE } from "@/components/ImpersonationBanner";
 
 // BUG-2, console half: when an impersonation tab's session window closes, the
@@ -35,7 +37,7 @@ export function ReimpersonateListener() {
         targetUserId: data.targetUserId,
       })
         .then((res) => toast.success(`Impersonating ${res.targetEmail} in a new tab`))
-        .catch((e) => toast.error((e as Error).message))
+        .catch((e) => toast.error(readableError(e, i18n.t("common.notSaved"))))
         .finally(() => {
           inFlight.current = false;
         });

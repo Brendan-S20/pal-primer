@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -172,7 +173,7 @@ export const updateReferralSettings = createServerFn({ method: "POST" })
         updated_at: new Date().toISOString(),
       })
       .eq("id", true);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "updateReferralSettings");
     await audit(supabaseAdmin, context.userId, null, "referral_settings_update", before, data);
     return { ok: true };
   });
@@ -195,7 +196,7 @@ export const actOnReferral = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", data.referralId)
       .maybeSingle();
-    if (readErr) throw new Error(readErr.message);
+    if (readErr) throw writeNotSaved(readErr, "actOnReferral");
     if (!before) throw new Error("Referral not found");
 
     const nowIso = new Date().toISOString();
@@ -236,7 +237,7 @@ export const actOnReferral = createServerFn({ method: "POST" })
       .eq("id", data.referralId)
       .eq("status", before.status)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "actOnReferral");
     if (!updated?.length) {
       throw new Error("This referral changed while you were looking at it. Refresh and retry.");
     }

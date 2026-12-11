@@ -1,4 +1,5 @@
 import { isValidationIssues } from "@/lib/monitoring/policy";
+import { WRITE_NOT_SAVED } from "@/lib/error-tag";
 
 // The browser's words for "no answer came back" (Chrome, Safari, Firefox,
 // undici). They say nothing a person can act on, so the screen words it itself.
@@ -16,11 +17,14 @@ export const COULDNT_REACH = "We couldn't reach HoundStack. Check your connectio
  * paths (#608: every grooming skip reason did this). That message is for a
  * developer, so it becomes `fallback`, which the caller writes in the user's
  * language. The browser's own "Failed to fetch" becomes COULDNT_REACH. Any
- * other message is the product saying no in words, and is shown as it is.
+ * other message is the product saying no in words, and is shown as it is,
+ * except WRITE_NOT_SAVED: a write the database refused, whose own text was
+ * kept off the screen, so it becomes `fallback` too.
  */
 export function readableError(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-  if (!message.trim() || isValidationIssues(message.trim())) return fallback;
+  if (!message.trim() || isValidationIssues(message.trim()) || message.includes(WRITE_NOT_SAVED))
+    return fallback;
   if (NO_ANSWER.test(message)) return COULDNT_REACH;
   return message;
 }

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { tenantUserRows, type TenantUserRow } from "@/lib/platform-tenant-users";
@@ -285,7 +286,7 @@ export const addTenantNote = createServerFn({ method: "POST" })
       kind: data.kind,
       author_user_id: context.userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "addTenantNote");
     await audit(supabaseAdmin, context.userId, data.organization_id, "add_support_note", null, { kind: data.kind });
     return { ok: true };
   });
@@ -299,7 +300,7 @@ export const deleteTenantNote = createServerFn({ method: "POST" })
     const { data: existing } = await supabaseAdmin
       .from("platform_support_notes").select("organization_id").eq("id", data.note_id).maybeSingle();
     const { error } = await supabaseAdmin.from("platform_support_notes").delete().eq("id", data.note_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "deleteTenantNote");
     await audit(supabaseAdmin, context.userId, existing?.organization_id ?? null, "delete_support_note", null, null);
     return { ok: true };
   });
@@ -360,7 +361,7 @@ export const setTenantFeatureFlag = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin
         .from("platform_org_feature_flags").delete()
         .eq("organization_id", data.organization_id).eq("key", data.key);
-      if (error) throw new Error(error.message);
+      if (error) throw writeNotSaved(error, "setTenantFeatureFlag");
       await audit(supabaseAdmin, context.userId, data.organization_id, "clear_feature_flag", null, { key: data.key });
     } else {
       const { error } = await supabaseAdmin.from("platform_org_feature_flags").upsert({
@@ -370,7 +371,7 @@ export const setTenantFeatureFlag = createServerFn({ method: "POST" })
         justification: data.justification ?? null,
         updated_by: context.userId,
       }, { onConflict: "organization_id,key" });
-      if (error) throw new Error(error.message);
+      if (error) throw writeNotSaved(error, "setTenantFeatureFlag");
       await audit(supabaseAdmin, context.userId, data.organization_id, "set_feature_flag", null, {
         key: data.key, value: data.value, justification: data.justification ?? null,
       });
@@ -469,7 +470,7 @@ export const suspendTenant = createServerFn({ method: "POST" })
       suspended_reason: data.reason,
     };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "suspendTenant");
     await audit(supabaseAdmin, context.userId, data.organization_id, "suspend_tenant", before, patch);
     return { ok: true };
   });
@@ -502,7 +503,7 @@ export const reactivateTenant = createServerFn({ method: "POST" })
       grace_expires_at: null,
     };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "reactivateTenant");
     await audit(supabaseAdmin, context.userId, data.organization_id, "reactivate_tenant", before, patch);
     return { ok: true };
   });
@@ -530,7 +531,7 @@ export const grantGracePeriod = createServerFn({ method: "POST" })
       billing_status: "grace" as any,
     };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "grantGracePeriod");
     await audit(supabaseAdmin, context.userId, data.organization_id, "grant_grace_period", before, patch);
     return { ok: true, grace_expires_at: expires };
   });
@@ -588,7 +589,7 @@ export const endGracePeriod = createServerFn({ method: "POST" })
       billing_status: nextBillingStatus as any,
     };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "endGracePeriod");
     await audit(supabaseAdmin, context.userId, data.organization_id, "end_grace_period", {
       billing_status: before.billing_status,
       plan_status: before.plan_status,
@@ -616,7 +617,7 @@ export const softDeleteTenant = createServerFn({ method: "POST" })
       throw new Error("Confirmation name does not match");
     const patch = { deleted_at: new Date().toISOString() };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "softDeleteTenant");
     await audit(supabaseAdmin, context.userId, data.organization_id, "soft_delete_tenant", { deleted_at: org.deleted_at }, patch);
     return { ok: true };
   });
@@ -645,7 +646,7 @@ export const restoreTenant = createServerFn({ method: "POST" })
     if (!org.deleted_at) throw new Error("This tenant is not deleted");
     const patch = { deleted_at: null };
     const { error } = await supabaseAdmin.from("organizations").update(patch).eq("id", data.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeNotSaved(error, "restoreTenant");
     await audit(supabaseAdmin, context.userId, data.organization_id, "restore_tenant", { deleted_at: org.deleted_at }, patch);
     return { ok: true, name: org.name };
   });
