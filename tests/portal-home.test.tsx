@@ -33,6 +33,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: () => state.cookie }));
 vi.mock("@/lib/account-lock.server", () => ({
   lockForOrg: async () => ({ locked: state.locked }),
+  lockForOrgOrThrow: async () => ({ locked: state.locked }),
 }));
 vi.mock("@/components/PhotoLightbox", () => ({ PhotoLightbox: () => null }));
 // The platform switch (#531) is read beside the home's own reads; it is not

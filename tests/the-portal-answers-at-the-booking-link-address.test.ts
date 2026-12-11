@@ -35,6 +35,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 
 vi.mock("@/lib/account-lock.server", () => ({
   lockForOrg: async () => ({ locked: false }),
+  lockForOrgOrThrow: async () => ({ locked: false }),
 }));
 
 import { orgBrandingBySlug } from "@/lib/portal-auth.server";
