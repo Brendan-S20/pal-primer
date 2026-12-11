@@ -632,7 +632,10 @@ function OrgCardSetup({ onDone, onCancel }: { onDone: () => void; onCancel: () =
 
   if (q.isLoading)
     return <p className="text-sm text-muted-foreground">Loading secure card form…</p>;
-  if (q.error && !q.data) return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
+  // Never the server's or Stripe's own text; Retry asks again (#1299).
+  if (q.error && !q.data) return (
+    <LoadError what="the secure card form" onRetry={() => q.refetch()} retrying={q.isFetching} />
+  );
   if (!q.data) return null;
 
   return (
