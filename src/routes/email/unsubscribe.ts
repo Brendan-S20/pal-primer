@@ -61,10 +61,24 @@ export const Route = createFileRoute("/email/unsubscribe")({
           .eq("token", token)
           .maybeSingle();
 
-        if (lookupError || !tokenRecord) {
-          const { data: state } = await supabase.rpc("client_unsubscribe_token_state", {
-            _token: token,
-          });
+        // A failed read is not a missing token: 500, so the page says it
+        // could not reach us and the link is not reported dead.
+        if (lookupError) {
+          console.error("Failed to look up unsubscribe token", { code: errorTag(lookupError) });
+          return Response.json({ error: "Failed to look up token" }, { status: 500 });
+        }
+
+        if (!tokenRecord) {
+          const { data: state, error: stateError } = await supabase.rpc(
+            "client_unsubscribe_token_state",
+            { _token: token },
+          );
+          if (stateError) {
+            console.error("Failed to look up client unsubscribe token", {
+              code: errorTag(stateError),
+            });
+            return Response.json({ error: "Failed to look up token" }, { status: 500 });
+          }
           switch (state as ClientTokenState | null) {
             case "ready":
               return Response.json({ valid: true });
@@ -136,7 +150,15 @@ export const Route = createFileRoute("/email/unsubscribe")({
           .eq("token", token)
           .maybeSingle();
 
-        if (lookupError || !tokenRecord) {
+        // A failed read must not fall through to the client-token path: it
+        // would say 404, and the address would stay unsuppressed. 500 keeps
+        // the link usable on the next press.
+        if (lookupError) {
+          console.error("Failed to look up unsubscribe token", { code: errorTag(lookupError) });
+          return Response.json({ error: "Failed to process unsubscribe" }, { status: 500 });
+        }
+
+        if (!tokenRecord) {
           // A campaign's client-scoped token: one client, one organization.
           const { data: outcome, error: redeemError } = await supabase.rpc(
             "redeem_client_unsubscribe_token",

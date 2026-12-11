@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
 import { humanizeRole } from "@/lib/humanize";
+import { errorTag } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -215,6 +216,12 @@ export type InviteLookupResult = {
   invitee_name?: string | null;
 };
 
+/** A failed invite read. The database's text can quote the token, so only its code is logged. */
+function inviteReadFailed(error: unknown): Error {
+  console.error("invite lookup failed", { code: errorTag(error) });
+  return new Error("Couldn't check this invite");
+}
+
 export const lookupInviteByToken = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().min(10).max(200) }).parse(d))
   .handler(async ({ data }): Promise<InviteLookupResult> => {
@@ -226,7 +233,10 @@ export const lookupInviteByToken = createServerFn({ method: "GET" })
       .maybeSingle();
     // Teammate invitations live in org_invites, and this page only ever read
     // platform_invites, so every staff link said "Invite not found" (#568).
-    if (error || !inv) return lookupStaffInvite(supabaseAdmin, data.token);
+    // A failed read says nothing about the invite: throw, so the page shows
+    // "Couldn't check this invite" and not "Invite not found".
+    if (error) throw inviteReadFailed(error);
+    if (!inv) return lookupStaffInvite(supabaseAdmin, data.token);
     if (inv.accepted_at) return { ok: false, kind: "platform", reason: "accepted" };
     if (inv.revoked_at) return { ok: false, kind: "platform", reason: "revoked" };
     if (new Date(inv.expires_at).getTime() < Date.now()) return { ok: false, kind: "platform", reason: "expired" };
@@ -280,7 +290,8 @@ async function lookupStaffInvite(admin: any, token: string): Promise<InviteLooku
     .select("*, organizations:organization_id(name, service_lines)")
     .eq("token", token)
     .maybeSingle();
-  if (error || !inv) return { ok: false, reason: "not_found" };
+  if (error) throw inviteReadFailed(error);
+  if (!inv) return { ok: false, reason: "not_found" };
   // A failed teammate link is still a teammate link: say which business, and
   // who to ask, rather than "Platform invite" (gaps-r2-14).
   const known = {
