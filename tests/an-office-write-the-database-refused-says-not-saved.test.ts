@@ -190,7 +190,6 @@ describe("writeRefused tells the database's text from the product's", () => {
     "permission denied for table invoices",
     "Could not find the 'colour' column of 'dogs' in the schema cache",
     "Cannot coerce the result to a single JSON object",
-    "canceling statement due to statement timeout",
   ];
   const PRODUCT = [
     "PLAN_UPGRADE_REQUIRED: Franchise management is included on Enterprise and above.",
@@ -213,5 +212,62 @@ describe("writeRefused tells the database's text from the product's", () => {
   it.each(PRODUCT)("keeps %s", async (message) => {
     const { writeRefused } = await import("@/lib/error-tag");
     expect(writeRefused({ message, code: "P0001" }, "test").message).toBe(message);
+  });
+});
+
+describe("a database timeout is not a refusal (the offline queue retries it)", () => {
+  const TIMEOUTS = [
+    "canceling statement due to statement timeout",
+    "canceling statement due to lock timeout",
+  ];
+
+  it.each(TIMEOUTS)(
+    "%s stays a transport failure and still reads as not saved",
+    async (message) => {
+      const { writeRefused, WRITE_NOT_SAVED } = await import("@/lib/error-tag");
+      const { isTransportFailure } = await import("@/lib/offline/run-or-queue");
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const e = writeRefused({ message, code: "57014" }, "test");
+        expect(e.message).toBe(`${WRITE_NOT_SAVED}: timeout`);
+        expect(isTransportFailure(e)).toBe(true);
+        expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+        expect(JSON.stringify(log.mock.calls)).not.toContain(message);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it("other database text stays plain write_not_saved and is not a transport failure", async () => {
+    const { writeRefused, WRITE_NOT_SAVED } = await import("@/lib/error-tag");
+    const { isTransportFailure } = await import("@/lib/offline/run-or-queue");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const message of [
+        "deadlock detected",
+        "canceling statement due to user request",
+        'duplicate key value violates unique constraint "x"',
+      ]) {
+        const e = writeRefused({ message, code: "23505" }, "test");
+        expect(e.message).toBe(WRITE_NOT_SAVED);
+        expect(isTransportFailure(e)).toBe(false);
+      }
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("savePetGroomNote with a statement timeout throws a transport-classed error", async () => {
+    const { isTransportFailure } = await import("@/lib/offline/run-or-queue");
+    refusal = { message: "canceling statement due to statement timeout", code: "57014" };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = await thrownBy("pet-groom-notes.functions", "savePetGroomNote");
+      expect(isTransportFailure(e)).toBe(true);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+    } finally {
+      log.mockRestore();
+    }
   });
 });

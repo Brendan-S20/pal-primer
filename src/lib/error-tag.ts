@@ -49,6 +49,9 @@ const DATABASE_OWN_TEXT: readonly RegExp[] = [
   /^Cannot coerce the result to a single JSON object/,
 ];
 
+/** Postgres's statement and lock timeouts (see writeRefused). */
+const DATABASE_TIMEOUT = /^canceling statement due to (?:statement|lock) timeout/;
+
 export function isDatabaseOwnText(message: string): boolean {
   return DATABASE_OWN_TEXT.some((re) => re.test(message));
 }
@@ -61,6 +64,14 @@ export function writeRefused(error: unknown, where: string): Error {
   const message = (error as { message?: unknown } | null)?.message;
   if (typeof message === "string" && message.trim() && !isDatabaseOwnText(message)) {
     return new Error(message);
+  }
+  // A statement or lock timeout is an answer that never came, not a refusal:
+  // the offline queue (isTransportFailure) retries on "timeout" and gives up
+  // on anything else. The screen still gets the not-saved line, because
+  // readableError matches WRITE_NOT_SAVED anywhere in the message.
+  if (typeof message === "string" && DATABASE_TIMEOUT.test(message)) {
+    console.error(`${where}: write timed out`, errorTag(error));
+    return new Error(`${WRITE_NOT_SAVED}: timeout`);
   }
   return writeNotSaved(error, where);
 }
