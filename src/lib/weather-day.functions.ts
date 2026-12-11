@@ -138,17 +138,28 @@ export const analyzeDayWeather = createServerFn({ method: "POST" })
     const unflaggedArr = allIds.filter((id: string) => !flaggedIds.has(id));
 
     if (unflaggedArr.length > 0) {
-      await supabase
+      const { error } = await supabase
         .from("visits")
         .update({ weather_flagged: false, weather_note: null })
         .in("id", unflaggedArr);
+      // The count below is only true once the flags are saved (#1460).
+      if (error) {
+        console.error("weather flag save failed", error.message);
+        // No message: the strip shows its own "Couldn't check the weather."
+        throw new Error();
+      }
     }
     // Update flagged one by one to include per-visit note (short list)
     for (const id of flaggedArr) {
-      await supabase
+      const { error } = await supabase
         .from("visits")
         .update({ weather_flagged: true, weather_note: noteByVisit.get(id) ?? "weather risk" })
         .eq("id", id);
+      if (error) {
+        console.error("weather flag save failed", error.message);
+        // No message: the strip shows its own "Couldn't check the weather."
+        throw new Error();
+      }
     }
 
     return {
@@ -156,7 +167,9 @@ export const analyzeDayWeather = createServerFn({ method: "POST" })
       total_visits: visits.length,
       flagged_count: flaggedArr.length,
       flagged_visit_ids: flaggedArr,
-      zones: zoneReports.sort((a, b) => Number(b.risky) - Number(a.risky) || a.name.localeCompare(b.name)),
+      zones: zoneReports.sort(
+        (a, b) => Number(b.risky) - Number(a.risky) || a.name.localeCompare(b.name),
+      ),
       analyzed_at: new Date().toISOString(),
     };
   });

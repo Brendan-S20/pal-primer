@@ -8,7 +8,7 @@ const files: Record<string, number> = {
   "profile.tsx": 4,
   "inventory.tsx": 5,
   "franchise.tsx": 5,
-  "neighbors.tsx": 3,
+  "neighbors.tsx": 4,
   "waste-log.tsx": 2,
   "review.tsx": 1,
   "properties.$propertyId.boundary.tsx": 1,

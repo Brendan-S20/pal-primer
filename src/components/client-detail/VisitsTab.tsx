@@ -41,6 +41,8 @@ import { MetaChip, StatusChip } from "@/components/client-detail/primitives";
 import { RowActions } from "@/components/RowActions";
 import { EditDrawer, DrawerFooter } from "@/components/client-detail/EditDrawer";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
+import { useDogCapWarning } from "@/components/DogCapWarning";
+import { isDogCapRefused } from "@/lib/dog-cap";
 import { visitEta } from "@/lib/visit-eta";
 import { honestEta, type StartPoints } from "@/lib/start-point";
 import { useStartPoints } from "@/hooks/useStartPoints";
@@ -293,13 +295,18 @@ export function VisitsTab({
       const results = await Promise.allSettled(
         ids.map((visitId) => bulkReassignFn({ data: { visitId, staffId: bulkStaffId || null } })),
       );
-      for (const r of results) if (r.status === "fulfilled") warnLessonClashes(r.value);
-      const ok = results.filter((r) => r.status === "fulfilled").length;
-      const clash = results.find((r) => r.status === "fulfilled" && r.value.clash);
+      // A dog cap refusal resolves without throwing, and nothing was saved
+      // for that visit (#731): it is a failure here, not a reassignment (#1458).
+      const saved = results.flatMap((r) =>
+        r.status === "fulfilled" && !isDogCapRefused(r.value) ? [r.value] : [],
+      );
+      for (const r of saved) warnLessonClashes(r);
+      const ok = saved.length;
+      const clash = saved.find((r) => r.clash);
       return {
         ok,
         failed: results.length - ok,
-        clash: clash?.status === "fulfilled" ? clash.value.clash : null,
+        clash: clash?.clash ?? null,
       };
     },
     onSuccess: (r) => {
@@ -1189,9 +1196,21 @@ function VisitDetailDrawer({
     onSuccess: () => afterAction("Visit canceled"),
     onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
+  // Over the walker's dog cap: the warning, then "Assign anyway" sends it
+  // again confirmed; Cancel leaves the visit as it was (#731, #1458).
+  const dogCap = useDogCapWarning();
   const reassignMut = useMutation({
-    mutationFn: () => reassignFn({ data: { visitId: v.id, staffId: newStaffId || null } }),
+    mutationFn: () =>
+      dogCap.run((overCapAcknowledged) =>
+        reassignFn({
+          data: { visitId: v.id, staffId: newStaffId || null, overCapAcknowledged },
+        }),
+      ),
     onSuccess: (r) => {
+      if (r === null || isDogCapRefused(r)) {
+        toast("Not reassigned.");
+        return;
+      }
       warnLessonClashes(r);
       afterAction(newStaffId ? "Visit reassigned" : "Visit unassigned", r.clash);
     },
@@ -1306,6 +1325,7 @@ function VisitDetailDrawer({
         </dl>
 
         {confirmDialog}
+        {dogCap.dialog}
         {overrideDialog}
         {completionBlock.dialog}
 
