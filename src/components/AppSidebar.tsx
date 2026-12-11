@@ -44,7 +44,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Megaphone, Tags } from "lucide-react";
-import { openTimeClock, useMyClock } from "@/components/TimeClock";
+import { TimeClockSidebarItem } from "@/components/TimeClock";
 import { REPORT_PATHS } from "@/components/ReportsNav";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -456,35 +456,6 @@ export function isNavItemVisible(it: NavItem, role: AppRole | null, v: NavVisibi
     (!it.franchiseParentOnly || v.franchiseParent) &&
     (!it.officeOnly || role !== "tech") &&
     (!it.textingOnly || v.texting)
-  );
-}
-
-function TimeClockSidebarItem({ collapsed }: { collapsed: boolean }) {
-  const clock = useMyClock();
-  const { t } = useTranslation();
-  if (!clock.staff) return null;
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        tooltip={`${t("clock.label")} · ${clock.status}`}
-        onClick={openTimeClock}
-        data-time-clock-row=""
-        aria-label={collapsed ? `${t("clock.label")} · ${clock.status}` : undefined}
-      >
-        <Timer
-          className={`h-4 w-4 shrink-0 ${clock.open ? "text-emerald-600 dark:text-emerald-400" : ""}`}
-          aria-hidden="true"
-        />
-        {!collapsed && (
-          <>
-            <span className="min-w-0 flex-1 truncate">{t("clock.label")}</span>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {clock.status}
-            </span>
-          </>
-        )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
   );
 }
 

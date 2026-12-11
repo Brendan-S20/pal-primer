@@ -49,6 +49,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readableError } from "@/lib/readable-error";
 import { CloudOff, Timer } from "lucide-react";
+import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useTranslation } from "react-i18next";
 import { useIntlLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -530,4 +531,59 @@ export function durationLabel(t: TFunction, minutes: number): string {
   const r = m % 60;
   if (h === 0) return t("duration.minutes", { m: r });
   return r === 0 ? t("duration.hours", { h }) : t("duration.hoursMinutes", { h, m: r });
+}
+
+/** The desktop sidebar row for the clock. */
+export function TimeClockSidebarItem({ collapsed }: { collapsed: boolean }) {
+  const clock = useMyClock();
+  const { t } = useTranslation();
+  // A failed read with no copy held says so, with Retry (#1317), the same
+  // LoadError the More row uses. The icon rail has no room for the box, so it
+  // keeps the clock icon in the warning colour and Retry on a tap.
+  if (clock.loadFailed) {
+    if (collapsed) {
+      return (
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            tooltip="Couldn't load the time clock."
+            aria-label="Couldn't load the time clock. Retry"
+            onClick={clock.retry}
+            disabled={clock.retrying}
+            data-time-clock-load-error=""
+          >
+            <Timer className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    }
+    return (
+      <SidebarMenuItem>
+        <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />
+      </SidebarMenuItem>
+    );
+  }
+  if (!clock.staff) return null;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={`${t("clock.label")} · ${clock.status}`}
+        onClick={openTimeClock}
+        data-time-clock-row=""
+        aria-label={collapsed ? `${t("clock.label")} · ${clock.status}` : undefined}
+      >
+        <Timer
+          className={`h-4 w-4 shrink-0 ${clock.open ? "text-emerald-600 dark:text-emerald-400" : ""}`}
+          aria-hidden="true"
+        />
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1 truncate">{t("clock.label")}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {clock.status}
+            </span>
+          </>
+        )}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 }

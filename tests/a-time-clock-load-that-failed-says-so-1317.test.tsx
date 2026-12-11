@@ -33,7 +33,9 @@ vi.mock("@/lib/offline/action-owner", () => ({ resolveOfflineUserId: async () =>
 vi.mock("@/lib/offline/connectivity", () => ({ isDefinitelyOffline: () => false }));
 vi.mock("@/lib/i18n", () => ({ useIntlLocale: () => "en-US" }));
 
-const { OffTheClockBanner, TimeClockMoreRow } = await import("@/components/TimeClock");
+const { OffTheClockBanner, TimeClockMoreRow, TimeClockSidebarItem } =
+  await import("@/components/TimeClock");
+const { SidebarProvider, SidebarMenu } = await import("@/components/ui/sidebar");
 
 let root: Root | null = null;
 afterEach(async () => {
@@ -96,6 +98,41 @@ describe("a time clock whose status failed to load", () => {
     await flush();
     expect(text()).not.toContain("Couldn't load");
     expect(document.querySelector("[data-time-clock-row]")).toBeTruthy();
+  });
+
+  it("the desktop sidebar says so too, with Retry, and the icon rail keeps a tap to retry", async () => {
+    const item = (collapsed: boolean) =>
+      createElement(
+        SidebarProvider,
+        null,
+        createElement(SidebarMenu, null, createElement(TimeClockSidebarItem, { collapsed })),
+      );
+    await mount(item(false));
+    expect(text()).toContain("Couldn't load the time clock.");
+    expect(text()).not.toContain("RAW-DB-TEXT");
+    h.get.mockResolvedValueOnce({
+      staff: true,
+      timezone: "America/Detroit",
+      entries: [],
+      visitsCompletedToday: 0,
+    });
+    await act(async () => retryButton()!.click());
+    await flush();
+    expect(text()).not.toContain("Couldn't load");
+    expect(document.querySelector("[data-time-clock-row]")).toBeTruthy();
+  });
+
+  it("the collapsed sidebar rail offers Retry without drawing the box", async () => {
+    await mount(
+      createElement(
+        SidebarProvider,
+        null,
+        createElement(SidebarMenu, null, createElement(TimeClockSidebarItem, { collapsed: true })),
+      ),
+    );
+    const b = document.querySelector("[data-time-clock-load-error]") as HTMLButtonElement;
+    expect(b).toBeTruthy();
+    expect(b.getAttribute("aria-label")).toContain("Couldn't load the time clock.");
   });
 
   it("an account with no staff record still draws nothing and no error", async () => {
