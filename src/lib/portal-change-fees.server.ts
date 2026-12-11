@@ -34,6 +34,7 @@
 //     (record_portal_change_fee_event, deduplicated by event id and matched to
 //     the connected account the event came from).
 
+import { errorTag } from "@/lib/error-tag";
 import type { Stripe } from "stripe";
 
 /** The PaymentIntent metadata `source` the Connect webhook routes on. */
@@ -143,11 +144,16 @@ export async function chargePortalChangeFee(
   if (!charge) return { outcome: "none" };
   if (charge.status !== "pending") return { outcome: "already_attempted", status: charge.status };
 
-  const { data: org } = await db
+  const { data: org, error: orgErr } = await db
     .from("organizations")
     .select("portal_change_fees_autocharge")
     .eq("id", charge.organization_id)
     .maybeSingle();
+  if (orgErr) {
+    // A failed read is not "charging is off" (#1447); the row stays pending.
+    console.error("portal change fee: could not read business", charge.id, errorTag(orgErr));
+    return { outcome: "failed", reason: orgErr.message };
+  }
   if (!org?.portal_change_fees_autocharge) {
     const reason = "Automatic charging is off for this business. Collect this fee another way.";
     await note(db, charge, "not_charged", { reason });
@@ -160,12 +166,16 @@ export async function chargePortalChangeFee(
     return { outcome: "not_charged", reason: mode.reason };
   }
 
-  const { data: client } = await db
+  const { data: client, error: clientErr } = await db
     .from("clients")
     .select("id, stripe_customer_id, default_payment_method_id")
     .eq("id", charge.client_id)
     .eq("organization_id", charge.organization_id)
     .maybeSingle();
+  if (clientErr) {
+    console.error("portal change fee: could not read client", charge.id, errorTag(clientErr));
+    return { outcome: "failed", reason: clientErr.message };
+  }
   if (!client?.stripe_customer_id || !client.default_payment_method_id) {
     const reason = "The client has no saved card.";
     await note(db, charge, "not_charged", { reason });

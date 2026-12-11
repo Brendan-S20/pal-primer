@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { portalFailure } from "@/lib/portal-error";
 
 // The portal's walk reports (#410): what the walker recorded, for the client
 // who owns the walk. A file of its own so portal.functions.ts, which other
@@ -50,15 +51,16 @@ export const portalListWalks = createServerFn({ method: "GET" })
     const sb = (await admin()) as any;
     const empty = { reports: [] as PortalWalkReport[], upcomingWindows: {} as Record<string, string> };
 
-    const { data: org } = await sb
+    const { data: org, error: orgErr } = await sb
       .from("organizations")
       .select("timezone, service_lines")
       .eq("id", session.organizationId)
       .maybeSingle();
+    if (orgErr) throw portalFailure(orgErr); // #1446
     const { serviceLinesOrDefault } = await import("@/lib/service-lines");
     if (!serviceLinesOrDefault(org?.service_lines).includes("dog_walking")) return empty;
 
-    const [{ data: done }, { data: upcoming }] = await Promise.all([
+    const [{ data: done, error: doneErr }, { data: upcoming, error: upcomingErr }] = await Promise.all([
       sb
         .from("visits")
         .select(
@@ -79,6 +81,8 @@ export const portalListWalks = createServerFn({ method: "GET" })
         .eq("services.service_line", "dog_walking")
         .limit(60),
     ]);
+    if (doneErr) throw portalFailure(doneErr); // #1446
+    if (upcomingErr) throw portalFailure(upcomingErr);
 
     const { windowLabel } = await import("@/lib/walk-windows");
     const upcomingWindows: Record<string, string> = {};

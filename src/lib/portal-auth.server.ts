@@ -204,11 +204,13 @@ export async function portalContactChannels(token: string): Promise<PortalContac
  * rather than telling the business's own clients about its billing.
  */
 async function businessLocked(orgId: string): Promise<boolean> {
-  const { lockForOrg } = await import("@/lib/account-lock.server");
+  const { lockForOrgOrThrow } = await import("@/lib/account-lock.server");
   try {
-    return (await lockForOrg(orgId)).locked;
-  } catch {
-    return false;
+    return (await lockForOrgOrThrow(orgId)).locked;
+  } catch (e) {
+    // A failed read is not "not locked" (#1445): refuse with the portal's
+    // fallback sentence rather than open the portal of a locked business.
+    throw portalFailure(e as { message?: string });
   }
 }
 

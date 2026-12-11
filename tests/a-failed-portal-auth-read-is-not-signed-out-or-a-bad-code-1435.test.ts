@@ -92,7 +92,10 @@ vi.mock("@tanstack/react-start/server", () => ({
   getCookie: (name: string) => h.cookies[name] ?? "raw-cookie",
   getRequestIP: () => "203.0.113.9",
 }));
-vi.mock("@/lib/account-lock.server", () => ({ lockForOrg: async () => ({ locked: false }) }));
+vi.mock("@/lib/account-lock.server", () => ({
+  lockForOrg: async () => ({ locked: false }),
+  lockForOrgOrThrow: async () => ({ locked: false }),
+}));
 
 import { PORTAL_FALLBACK_MESSAGE } from "@/lib/portal-error";
 import {

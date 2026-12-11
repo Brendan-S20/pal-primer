@@ -36,6 +36,24 @@ export async function lockForOrg(orgId: string, now: Date = new Date()): Promise
   return accountLockFor(data ?? null, now);
 }
 
+/**
+ * lockForOrg for a caller that must not guess: a failed read throws instead
+ * of answering "not locked" (#1445). The client portal uses this one.
+ */
+export async function lockForOrgOrThrow(
+  orgId: string,
+  now: Date = new Date(),
+): Promise<AccountLock> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (supabaseAdmin as any)
+    .from("organizations")
+    .select(ORG_LOCK_COLUMNS)
+    .eq("id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return accountLockFor(data ?? null, now);
+}
+
 export async function lockForUser(
   userId: string,
   now: Date = new Date(),
