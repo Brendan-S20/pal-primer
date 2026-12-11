@@ -70,6 +70,8 @@ import { resolveOfflineUserId } from "@/lib/offline/action-owner";
 import { useQueuedClock } from "@/lib/offline/useQueuedClock";
 import { withQueuedClock } from "@/lib/offline/queued-clock-state";
 import { haptic } from "@/lib/haptics";
+import { LoadError } from "@/components/LoadError";
+import { errorTag } from "@/lib/error-tag";
 import {
   isStillWorkingSnoozed,
   snoozeStillWorking,
@@ -99,7 +101,7 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   const clockOutFn = useServerFn(clockOut);
   const qc = useQueryClient();
   const { t } = useTranslation();
-  const { data, dataUpdatedAt } = useQuery({
+  const { data, dataUpdatedAt, isError, error, isFetching, refetch } = useQuery({
     queryKey: MY_CLOCK_QUERY_KEY,
     queryFn: () => fetchClock(),
     staleTime: 30_000,
@@ -117,6 +119,12 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   }, [enabled]);
 
   const staff = !!data?.staff;
+  // A failed read with no copy held (#1317): `staff` is false then, which
+  // would draw no clock and say nothing. Rows say so with Retry instead.
+  const loadFailed = isError && !data;
+  useEffect(() => {
+    if (loadFailed) console.error("time clock failed to load", errorTag(error));
+  }, [loadFailed, error]);
   const tz = data?.timezone;
   const now = Date.now();
   // Today at RENDER, not the day the copy was fetched: a copy restored from
@@ -207,6 +215,9 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   return {
     data,
     staff,
+    loadFailed,
+    retry: () => void refetch(),
+    retrying: isFetching,
     tz,
     open,
     busy,
@@ -316,6 +327,9 @@ export function TimeClockSheetHost() {
 export function TimeClockMoreRow({ onSelect }: { onSelect: () => void }) {
   const clock = useMyClock();
   const { t } = useTranslation();
+  if (clock.loadFailed) {
+    return <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />;
+  }
   if (!clock.staff) return null;
   return (
     <button
@@ -354,6 +368,9 @@ export function TimeClockMoreRow({ onSelect }: { onSelect: () => void }) {
 export function OffTheClockBanner({ visitsToday }: { visitsToday: number }) {
   const clock = useMyClock();
   const { t } = useTranslation();
+  if (clock.loadFailed && visitsToday > 0) {
+    return <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />;
+  }
   if (!clock.staff || clock.open || visitsToday === 0) return null;
   return (
     <div
