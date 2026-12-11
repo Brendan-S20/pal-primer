@@ -39,10 +39,12 @@ export function addressOnly(raw: string | null | undefined): string | null {
   return /[^\s<>",;]+@[^\s<>",;]+/.exec(raw)?.[0] ?? null;
 }
 
-/** Any `scheme://` address, cut to the scheme and host. The second userinfo
+/** Any `scheme://` address, cut to the scheme and host. The scheme is bounded
+ *  (32 characters): unbounded, a long input of letters and dots with no `://`
+ *  rescans to its end from every position, which is quadratic (2s at 50k). The second userinfo
  *  form covers a password with an unencoded `/` in it. */
 const URL_IN_TEXT =
-  /\b([a-z][a-z0-9+.-]*:\/\/)(?:[^\s/?#"']*@|[^\s/@"':]*:(?!\d+(?:[/?#\s"']|$))[^\s@"']*@)?([^\s/?#"']+)[^\s"']*/gi;
+  /\b([a-z][a-z0-9+.-]{0,31}:\/\/)(?:[^\s/?#"']*@|[^\s/@"':]*:(?!\d+(?:[/?#\s"']|$))[^\s@"']*@)?([^\s/?#"']+)[^\s"']*/gi;
 
 /** Dates are split out first, so one is never read as part of a phone number. */
 const ISO_DATE = /((?<!\d)\d{4}-\d{2}-\d{2}(?!\d))/;
