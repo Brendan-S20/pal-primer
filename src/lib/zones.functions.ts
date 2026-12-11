@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -313,7 +314,7 @@ export const setZoneEnabled = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id, name")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setZoneEnabled");
     if (!row) throw new Error("Zone not found.");
 
     const counts = await activeClientCounts(supabase, orgId);

@@ -18,6 +18,7 @@
 // Nothing an owner has already typed in Settings is ever overwritten from here.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PET_WASTE_SERVICE_NAME, SERVICE_NAME_MAX } from "@/lib/services";
@@ -136,7 +137,7 @@ export const adoptSetupAreaPrice = createServerFn({ method: "POST" })
         .eq("organization_id", orgId)
         .is("base_price_cents", null)
         .select("id");
-      if (svcError) throw new Error(svcError.message);
+      if (svcError) throw writeRefused(svcError, "adoptSetupAreaPrice");
       servicePriced = Array.isArray(rows) && rows.length > 0;
     }
 

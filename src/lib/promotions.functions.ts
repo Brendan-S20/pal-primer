@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -114,7 +115,7 @@ export const upsertPromoCode = createServerFn({ method: "POST" })
         .update(row)
         .eq("id", data.id)
         .eq("organization_id", orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "upsertPromoCode");
       return { id: data.id };
     }
     const { data: ins, error } = await context.supabase
@@ -122,7 +123,7 @@ export const upsertPromoCode = createServerFn({ method: "POST" })
       .insert({ ...row, created_by: context.userId })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertPromoCode");
     return { id: ins.id as string };
   });
 
@@ -136,7 +137,7 @@ export const deletePromoCode = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deletePromoCode");
     return { ok: true };
   });
 
@@ -196,7 +197,7 @@ export const createGiftCard = createServerFn({ method: "POST" })
       })
       .select("id, code")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createGiftCard");
     return { id: ins.id as string, code: ins.code as string };
   });
 
@@ -210,7 +211,7 @@ export const voidGiftCard = createServerFn({ method: "POST" })
       .update({ status: "void", remaining_balance_cents: 0 })
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "voidGiftCard");
     return { ok: true };
   });
 

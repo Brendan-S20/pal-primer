@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -281,7 +282,7 @@ export const linkGroomBooking = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "linkGroomBooking");
     // An UPDATE that matched nothing is a success to Postgres; see
     // org-write.server.ts for why that is not allowed to read as one here.
     if (!updated || updated.length === 0)
@@ -375,6 +376,6 @@ export const updateConcernStatus = createServerFn({ method: "POST" })
       .update(patch as any)
       .eq("id", data.ticketId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateConcernStatus");
     return { ok: true };
   });

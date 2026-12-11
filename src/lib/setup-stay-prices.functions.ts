@@ -13,6 +13,7 @@
 // written halfway and left open.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -62,7 +63,7 @@ export const setSetupStayPrices = createServerFn({ method: "POST" })
         .eq("service_line", "pet_sitting")
         .eq("active", true)
         .select("id");
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "setSetupStayPrices");
       if (!rows || rows.length === 0) throw new Error("That stay was not found.");
     }
     return { ok: true };

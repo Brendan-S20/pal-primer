@@ -1,4 +1,5 @@
 import { SERVICE_LINES } from "@/lib/service-lines";
+import { writeRefused } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -76,7 +77,7 @@ export const upsertAddonService = createServerFn({ method: "POST" })
         .update(payload)
         .eq("id", data.id)
         .eq("organization_id", orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "upsertAddonService");
       return { id: data.id };
     }
     const { data: row, error } = await context.supabase
@@ -84,7 +85,7 @@ export const upsertAddonService = createServerFn({ method: "POST" })
       .insert(payload)
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertAddonService");
     return { id: row!.id as string };
   });
 
@@ -285,7 +286,7 @@ export const createAddonSubscription = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createAddonSubscription");
     return { id: row!.id as string };
   });
 

@@ -11,6 +11,7 @@
 // the rounding and the hiding.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
@@ -174,7 +175,7 @@ export const stopLiveLocation = createServerFn({ method: "POST" })
       .from("visits")
       .update({ live_tracking_stopped_at: new Date().toISOString() })
       .eq("id", data.visitId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "stopLiveLocation");
     return { ok: true };
   });
 

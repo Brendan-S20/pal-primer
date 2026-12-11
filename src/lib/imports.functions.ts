@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { writeRefused } from "@/lib/error-tag";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -2303,7 +2304,7 @@ export const commitImport = createServerFn({ method: "POST" })
         if (winner) await markSuperseded(supabase, batch.id, winner.id);
         throw new Error(refusalMessage("superseded"));
       }
-      throw new Error(claimError.message);
+      throw writeRefused(claimError, "commitImport");
     }
     if (!claimed)
       throw new Error("This preview can no longer commit. Refresh to see its current status.");
@@ -3170,7 +3171,7 @@ export const commitImport = createServerFn({ method: "POST" })
         })
         .eq("id", data.batchId);
 
-      if (finishError) throw new Error(finishError.message);
+      if (finishError) throw writeRefused(finishError, "commitImport");
       const { error: supersedeError } = await supabase
         .from("import_batches")
         .update({ status: "cancelled", superseded_by: batch.id })
@@ -3179,7 +3180,7 @@ export const commitImport = createServerFn({ method: "POST" })
         .neq("id", batch.id)
         .eq("status", "previewing")
         .is("commit_started_at", null);
-      if (supersedeError) throw new Error(supersedeError.message);
+      if (supersedeError) throw writeRefused(supersedeError, "commitImport");
       return { ...previewStats(batch.stats), ...stats };
     } catch (e) {
       await recordCommitFailure(
@@ -3418,7 +3419,7 @@ export const cancelImport = createServerFn({ method: "POST" })
       .eq("id", data.batchId)
       .eq("status", "previewing")
       .is("commit_started_at", null);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "cancelImport");
     return { ok: true };
   });
 
@@ -3484,7 +3485,7 @@ export const retryImport = createServerFn({ method: "POST" })
         .update({ action, error: null, commit_failed_action: null })
         .eq("batch_id", batch.id)
         .eq("commit_failed_action", action);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "retryImport");
     }
     return { ok: true };
   });

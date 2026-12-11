@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -223,7 +224,7 @@ export const createDnaMatch = createServerFn({ method: "POST" })
       } as any)
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createDnaMatch");
     return { id: row.id as string };
   });
 
@@ -277,7 +278,7 @@ export const updateDnaMatch = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateDnaMatch");
     if (!rows?.length) throw new Error("Sample not found");
     return { ok: true };
   });
@@ -299,7 +300,7 @@ export const deleteDnaMatch = createServerFn({ method: "POST" })
       await requirePermission(context.supabase, context.userId, "manage_dna_billing");
     }
     const { error } = await context.supabase.from("dna_matches").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteDnaMatch");
     return { ok: true };
   });
 
@@ -495,20 +496,20 @@ export const billDnaViolation = createServerFn({ method: "POST" })
       )
       .select("id")
       .single();
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw writeRefused(iErr, "billDnaViolation");
 
     const { error: lErr } = await supabase.from("invoice_line_items").insert({
       invoice_id: inv.id,
       amount_cents: m.fine_cents,
       description: `DNA pile-sample violation fine · collected ${new Date(m.collected_at).toLocaleDateString()}${m.location_note ? ` · ${m.location_note}` : ""}`,
     });
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw writeRefused(lErr, "billDnaViolation");
 
     const { error: uErr } = await supabase
       .from("dna_matches")
       .update({ status: "billed" })
       .eq("id", m.id);
-    if (uErr) throw new Error(uErr.message);
+    if (uErr) throw writeRefused(uErr, "billDnaViolation");
 
     return { ok: true, invoiceId: inv.id as string };
   });
@@ -603,7 +604,7 @@ export const setClientDnaCompliance = createServerFn({ method: "POST" })
       .update({ dna_compliance_enabled: data.enabled })
       .eq("id", data.clientId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setClientDnaCompliance");
     try {
       const { logActivity } = await import("@/lib/activity.server");
       await logActivity(supabase, {

@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
 import {
@@ -715,6 +716,6 @@ export const dismissOnboarding = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ onboarding_dismissed_at: new Date().toISOString() })
       .eq("id", role.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "dismissOnboarding");
     return { ok: true };
   });

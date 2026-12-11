@@ -18,6 +18,7 @@
 // See supabase/migrations/20260928170000_a-bid-had-nothing-to-accept.sql.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -323,7 +324,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
         throw new Error("A quote cannot be edited once it has been sent. Duplicate it instead.");
       }
       const { error: uErr } = await supabase.from("quotes").update(fields).eq("id", data.id);
-      if (uErr) throw new Error(uErr.message);
+      if (uErr) throw writeRefused(uErr, "saveQuoteDraft");
       // The lines being replaced, by id. They are deleted only AFTER the new
       // ones are in: deleting first meant a failed insert left the draft with
       // no lines at all, and the office's work gone with them.
@@ -340,7 +341,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
         .insert(newQuote({ ...fields, organization_id: orgId, created_by: userId }))
         .select("id")
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "saveQuoteDraft");
       quoteId = ins.id as string;
       created = true;
     }
@@ -363,7 +364,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
       // Do not leave a new quote with no lines behind. An edited draft still
       // has its old lines, untouched; the office sees the error and saves again.
       if (created) await supabase.from("quotes").delete().eq("id", quoteId);
-      throw new Error(lErr.message);
+      throw writeRefused(lErr, "saveQuoteDraft");
     }
     if (oldLineIds.length) {
       const { error: dErr } = await supabase.from("quote_line_items").delete().in("id", oldLineIds);
@@ -372,7 +373,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
         // as it did before this save rather than as the two added together.
         const newIds = (inserted ?? []).map((r: { id: string }) => r.id);
         if (newIds.length) await supabase.from("quote_line_items").delete().in("id", newIds);
-        throw new Error(dErr.message);
+        throw writeRefused(dErr, "saveQuoteDraft");
       }
     }
     return { id: quoteId };
@@ -391,7 +392,7 @@ export const deleteQuoteDraft = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .eq("status", "draft")
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteQuoteDraft");
     if (!gone?.length)
       throw new Error("Only a draft can be deleted. Withdraw a sent quote instead.");
     return { ok: true };
@@ -434,14 +435,14 @@ export const duplicateQuote = createServerFn({ method: "POST" })
       )
       .select("id")
       .single();
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw writeRefused(iErr, "duplicateQuote");
     if (lines?.length) {
       const { error: lErr } = await supabase
         .from("quote_line_items")
         .insert(lines.map((l: any) => ({ ...l, quote_id: ins.id })));
       if (lErr) {
         await supabase.from("quotes").delete().eq("id", ins.id);
-        throw new Error(lErr.message);
+        throw writeRefused(lErr, "duplicateQuote");
       }
     }
     return { id: ins.id as string };
@@ -500,7 +501,7 @@ export const sendQuote = createServerFn({ method: "POST" })
         .update({ status: "sent", sent_at: new Date().toISOString() })
         .eq("id", data.id)
         .eq("status", "draft");
-      if (sErr) throw new Error(sErr.message);
+      if (sErr) throw writeRefused(sErr, "sendQuote");
     }
 
     const link = publicQuoteUrl(q.public_token as string);
@@ -575,7 +576,7 @@ export const withdrawQuote = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .eq("status", "sent")
       .select("id, number, client_id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "withdrawQuote");
     const q = rows?.[0];
     if (!q) throw new Error("Only a sent quote that has not been answered can be withdrawn.");
     const { logActivity } = await import("@/lib/activity.server");

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { formatAddressLine } from "@/lib/address/from-place";
@@ -784,7 +785,7 @@ export const setPropertyArchived = createServerFn({ method: "POST" })
       .update({ archived_at: data.archived ? new Date().toISOString() : null })
       .eq("id", data.propertyId)
       .select("id, organization_id, client_id, street");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPropertyArchived");
     const row = rows?.[0];
     if (!row) throw new Error("Property not found");
 
@@ -827,14 +828,14 @@ export const deletePropertyIfNoHistory = createServerFn({ method: "POST" })
 
     // Nothing operational references it: clear dependents, then the row.
     const { error: dErr } = await supabase.from("dogs").delete().eq("property_id", prop.id);
-    if (dErr) throw new Error(dErr.message);
+    if (dErr) throw writeRefused(dErr, "deletePropertyIfNoHistory");
     const { error: wErr } = await supabase
       .from("waste_stations")
       .delete()
       .eq("property_id", prop.id);
-    if (wErr) throw new Error(wErr.message);
+    if (wErr) throw writeRefused(wErr, "deletePropertyIfNoHistory");
     const { error } = await supabase.from("properties").delete().eq("id", prop.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deletePropertyIfNoHistory");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {

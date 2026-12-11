@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -171,7 +172,7 @@ export const createWalkGroup = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createWalkGroup");
     return { id: row.id };
   });
 
@@ -203,7 +204,7 @@ export const setWalkGroupMember = createServerFn({ method: "POST" })
     // panel shows the warning and asks.
     const overCap = dogCapWarningFromError(error);
     if (overCap) return { overCap };
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setWalkGroupMember");
     if (!rows?.length) throw new Error("That scheduled walk was not found. Refresh the day.");
     return { ok: true };
   });
@@ -232,7 +233,7 @@ export const setWalkGroupWalker = createServerFn({ method: "POST" })
     );
     const overCap = dogCapWarningFromError(error);
     if (overCap) return { overCap };
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setWalkGroupWalker");
     if (!rows?.length) throw new Error("That group walk was not found.");
     return { ok: true };
   });
@@ -248,7 +249,7 @@ export const deleteWalkGroup = createServerFn({ method: "POST" })
       .eq("id", data.groupId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteWalkGroup");
     if (!rows?.length) throw new Error("That group walk was not found.");
     return { ok: true };
   });
@@ -389,7 +390,7 @@ export const setWalkerDogCap = createServerFn({ method: "POST" })
       .eq("id", data.staffId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setWalkerDogCap");
     if (!rows?.length) throw new Error("That team member was not found.");
     return { ok: true };
   });

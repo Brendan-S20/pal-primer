@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -59,7 +60,7 @@ export const updateSalesTaxSettings = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ sales_tax_rate_bps: data.rateBps, sales_tax_label: data.label })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateSalesTaxSettings");
     if (Number(before?.sales_tax_rate_bps ?? 0) !== data.rateBps) {
       // A rate change moves every invoice made from now on, so it is on the
       // record with who made it.

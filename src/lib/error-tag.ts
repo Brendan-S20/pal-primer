@@ -22,6 +22,49 @@ export function writeNotSaved(error: unknown, where: string): Error {
   return new Error(WRITE_NOT_SAVED);
 }
 
+/** Postgres's and PostgREST's own wording: a constraint, a policy, a bad
+ *  value, a missing column. A refusal the product raises in its own words (a
+ *  plan gate, "A completion photo is required…") matches none of these. */
+const DATABASE_OWN_TEXT: readonly RegExp[] = [
+  /violates (?:unique|foreign key|check|not-null|exclusion) constraint/,
+  /violates row-level security policy/,
+  /^permission denied for /,
+  /^null value in column /,
+  /^duplicate key value /,
+  /^invalid input (?:syntax|value) for /,
+  /^value too long for type /,
+  /out of range for type /,
+  /^date\/time field value out of range/,
+  /^(?:column|relation|function|type|schema|operator) .* does not exist/,
+  /^malformed (?:array|record) literal/,
+  /^record "[^"]+" has no field /,
+  /^there is no unique or exclusion constraint matching/,
+  /^more than one row returned by a subquery/,
+  /^division by zero/,
+  /^canceling statement due to /,
+  /^could not serialize access /,
+  /^deadlock detected/,
+  /schema cache/,
+  /^JSON object requested, /,
+  /^Cannot coerce the result to a single JSON object/,
+];
+
+export function isDatabaseOwnText(message: string): boolean {
+  return DATABASE_OWN_TEXT.some((re) => re.test(message));
+}
+
+/** What an office write throws when the database refused it. The product's
+ *  own refusal keeps its words (readableError shows it as is); the database's
+ *  own text is logged by code and becomes WRITE_NOT_SAVED, which readableError
+ *  turns into the screen's "not saved" sentence. */
+export function writeRefused(error: unknown, where: string): Error {
+  const message = (error as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message.trim() && !isDatabaseOwnText(message)) {
+    return new Error(message);
+  }
+  return writeNotSaved(error, where);
+}
+
 /** An account lookup that could not tell (lib/signup-account.server.ts). The
  *  message is fixed text and at most a status number, so it is safe to log. */
 export class AccountLookupError extends Error {

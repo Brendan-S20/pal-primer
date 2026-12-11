@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -121,7 +122,7 @@ export const setLeadFormConfig = createServerFn({ method: "POST" })
     const { error } = await (context.supabase.from("organizations") as any)
       .update({ lead_form_config: config })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setLeadFormConfig");
     return { ok: true };
   });
 
@@ -242,6 +243,6 @@ export const updateLeadStatus = createServerFn({ method: "POST" })
     if (data.status === "contacted") patch.contacted_at = new Date().toISOString();
     if (data.status === "converted") patch.converted_at = new Date().toISOString();
     const { error } = await context.supabase.from("leads").update(patch).eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateLeadStatus");
     return { ok: true };
   });

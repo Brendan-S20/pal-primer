@@ -4,6 +4,7 @@
 // surcharge itself does.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -39,7 +40,7 @@ export const addHoliday = createServerFn({ method: "POST" })
       name: data.name?.trim() || null,
     });
     if (error?.code === "23505") throw new Error("That date is already a holiday.");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addHoliday");
     return { ok: true };
   });
 
@@ -53,6 +54,6 @@ export const deleteHoliday = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteHoliday");
     return { ok: true };
   });

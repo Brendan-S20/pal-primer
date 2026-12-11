@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -469,7 +470,7 @@ export const bookLessonRequest = createServerFn({ method: "POST" })
       .eq("id", ticket.id)
       .eq("organization_id", orgId)
       .select("id");
-    if (linkError) throw new Error(linkError.message);
+    if (linkError) throw writeRefused(linkError, "bookLessonRequest");
     if (!linked || linked.length === 0)
       throw new Error("The lesson was booked, but it couldn't be linked to the request.");
     return { ok: true as const, visitId: visit.id as string, scheduledOn: ticket.requested_on };

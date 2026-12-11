@@ -1,4 +1,5 @@
 import { dogCapWarningFromError, withDogCapAck, type DogCapWarning } from "@/lib/dog-cap";
+import { writeRefused } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { blockedCompletionMeta, blockedCompletionSummary } from "@/lib/completion-block";
 import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
@@ -456,7 +457,7 @@ export const setVisitRoutePinned = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id, route_pinned")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setVisitRoutePinned");
     if (!row) throw new Error("That visit could not be found.");
     return { pinned: row.route_pinned };
   });
@@ -1065,7 +1066,7 @@ export const deleteVisitPhotoFromOffice = createServerFn({ method: "POST" })
       .eq("id", data.photoId)
       .eq("visit_id", data.visitId)
       .eq("organization_id", v.organization_id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteVisitPhotoFromOffice");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {

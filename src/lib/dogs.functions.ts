@@ -1,4 +1,5 @@
 import { COAT_TYPES } from "@/lib/groom";
+import { writeRefused } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -134,7 +135,7 @@ export const addDog = createServerFn({ method: "POST" })
       } as any)
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addDog");
 
     // Dog count feeds the auto-calculated service time.
     const { recomputePropertyEstimate } = await import("@/lib/estimate.server");
@@ -263,7 +264,7 @@ export const updateDog = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .select("property_id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateDog");
     const row = rows?.[0];
     if (!row) throw new Error("Dog not found");
 
@@ -388,14 +389,14 @@ export const removeDog = createServerFn({ method: "POST" })
     const outcome = dogDeleteOutcome(await countDogLinks(supabase, orgId, data.id));
     if (outcome.mode === "delete") {
       const { error } = await supabase.from("dogs").delete().eq("id", data.id).eq("organization_id", orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "removeDog");
     } else {
       const { error } = await supabase
         .from("dogs")
         .update({ active: false } as never)
         .eq("id", data.id)
         .eq("organization_id", orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "removeDog");
     }
 
     if (dog.property_id) {
@@ -457,7 +458,7 @@ export const setDogDna = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setDogDna");
     if (!rows?.length) throw new Error("Dog not found");
     return { ok: true };
   });

@@ -4,6 +4,7 @@
 // rule, so it needs manage_pricing as the services on the same page do.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -45,7 +46,7 @@ export const setStayDepositRule = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ stay_deposit_refund_days: data.refundDays })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStayDepositRule");
     return { ok: true };
   });
 

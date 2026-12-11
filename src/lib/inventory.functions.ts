@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -108,6 +109,6 @@ export const recordMovement = createServerFn({ method: "POST" })
       organization_id: item.organization_id,
       created_by: userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordMovement");
     return { ok: true };
   });

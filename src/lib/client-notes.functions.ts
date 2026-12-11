@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logActivity } from "@/lib/activity.server";
@@ -63,7 +64,7 @@ export const createClientNote = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createClientNote");
 
     await logActivity(supabase, {
       orgId: client.organization_id,
@@ -103,7 +104,7 @@ export const updateClientNote = createServerFn({ method: "POST" })
       .update(patch)
       .eq("id", data.id)
       .select("id, organization_id, client_id, audience");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateClientNote");
     const row = rows?.[0];
     if (!row) throw new Error("Note not found or you can't edit it");
     if (data.body !== undefined) {
@@ -127,7 +128,7 @@ export const deleteClientNote = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .select("id, organization_id, client_id, audience");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteClientNote");
     const row = rows?.[0];
     if (!row) throw new Error("Note not found or you can't delete it");
     await logActivity(context.supabase, {

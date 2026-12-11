@@ -13,6 +13,7 @@
 // be refused by the database too.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -53,7 +54,7 @@ export const setStaffServices = createServerFn({ method: "POST" })
       .delete()
       .eq("organization_id", orgId)
       .eq("staff_id", data.staffId);
-    if (delError) throw new Error(delError.message);
+    if (delError) throw writeRefused(delError, "setStaffServices");
     if (ids.length > 0) {
       const { error } = await context.supabase
         .from("staff_services")
@@ -64,7 +65,7 @@ export const setStaffServices = createServerFn({ method: "POST" })
       // act on; say what they mean.
       if (error?.code === "23503") throw new Error("That service or person was not found.");
       if (error?.code === "42501") throw new Error("Not authorized");
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "setStaffServices");
     }
     return { ok: true, serviceIds: ids };
   });
