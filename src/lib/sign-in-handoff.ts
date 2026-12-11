@@ -1,3 +1,4 @@
+import { NO_ANSWER, readableError } from "@/lib/readable-error";
 // A sign-in that was accepted and then came back to /auth must say so (#785).
 //
 // /auth hands a signed-in person to the router, and from there it is the
@@ -241,4 +242,18 @@ export function signInFailureMessage(
   if (/email not confirmed/i.test(message))
     return "Confirm your email first: open the link we sent you. If it has expired, use Forgot password? to get a new one.";
   return message;
+}
+
+/** The sentence for a failed Google/Apple/Facebook sign-in. No answer reads
+ *  as the shared "couldn't reach" line; a gateway error or an empty/JSON body
+ *  reads as the plain "{provider} sign-in failed"; a real sentence from the
+ *  provider is kept (#1293). */
+export function socialSignInFailureMessage(error: unknown, label: string): string {
+  const fallback = `${label} sign-in failed`;
+  const err = (error ?? {}) as { message?: unknown; status?: unknown };
+  const message = typeof err.message === "string" ? err.message.trim() : "";
+  const status = typeof err.status === "number" ? err.status : null;
+  const noise = !message || /^[[{(]/.test(message) || /^(undefined|null|error)$/i.test(message);
+  if (noise || (status !== null && status >= 500 && !NO_ANSWER.test(message))) return fallback;
+  return readableError(error instanceof Error ? error : message, fallback);
 }

@@ -37,6 +37,6 @@ describe("social sign-in buttons (#1293)", () => {
   it("never shows a raw error message", () => {
     expect(src).not.toMatch(/err instanceof Error \? err\.message : `\$\{label\} sign-in failed`/);
     expect(src).not.toMatch(/oauthErr\.message \?\? `/);
-    expect(src.match(/readableError\(/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(src.match(/socialSignInFailureMessage\(/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });
