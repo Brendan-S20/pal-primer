@@ -224,17 +224,21 @@ export async function orgBrandingBySlug(
 ): Promise<(PortalBranding & { organizationId: string }) | null> {
   const supabaseAdmin = await sbAdmin();
   const cols = "id, name, portal_slug, logo_url, brand_color, timezone";
-  let { data } = await supabaseAdmin
+  // A failed read is not a missing company: throw, so the page says "this is
+  // on our side" and not "Company not found".
+  let { data, error } = await supabaseAdmin
     .from("organizations")
     .select(cols)
     .eq("portal_slug", slug)
     .maybeSingle();
+  if (error) throw portalFailure(error);
   if (!data) {
-    ({ data } = await supabaseAdmin
+    ({ data, error } = await supabaseAdmin
       .from("organizations")
       .select(cols)
       .eq("slug", slug)
       .maybeSingle());
+    if (error) throw portalFailure(error);
   }
   if (!data) return null;
   if (await businessLocked(data.id)) return null;
