@@ -441,7 +441,8 @@ export const listMyDayFieldStaff = createServerFn({ method: "GET" })
 /** Re-reads the visit after an action's RPC. The RPCs return quietly when no
  *  row matches (a replay must stay a quiet success), so a visit the office
  *  canceled or skipped would otherwise read as done. Throws when the action
- *  did not apply; a failed read throws too, never reads as success. */
+ *  did not apply; a failed read, or a read that finds no row, throws too,
+ *  never reads as success. */
 async function refuseIfNotApplied(
   supabase: any,
   visitId: string,
@@ -453,7 +454,9 @@ async function refuseIfNotApplied(
     .eq("id", visitId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (visitActionRefused(action, row?.status)) throw new Error(VISIT_ALREADY_RESOLVED);
+  // No row at all (row-level security hides the visit, or it is gone) is not a
+  // confirmation either: the action is not reported done.
+  if (!row || visitActionRefused(action, row.status)) throw new Error(VISIT_ALREADY_RESOLVED);
 }
 
 export const startVisit = createServerFn({ method: "POST" })
