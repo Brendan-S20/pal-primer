@@ -5,6 +5,7 @@ import { newClientPackage } from "@/lib/db-insert";
 import { insertManualInvoice } from "@/lib/manual-invoice.server";
 import {
   CHOOSE_DOG,
+  LESSON_NOT_SCHEDULED,
   TRAINER_BUSY,
   canBook,
   holdsSession,
@@ -421,6 +422,13 @@ export async function bookTrainingSessions(
     _through: dates[dates.length - 1],
   });
   if (generated.error) throw new Error(generated.error.message);
+  const visitCount = (generated.data as number) ?? 0;
+  if (visitCount === 0) {
+    // Every date fell on a blackout or a hold, so nothing was scheduled. The
+    // empty plan goes, as a groom that lands on no day does.
+    await db.from("subscriptions").delete().eq("id", plan.id).eq("organization_id", orgId);
+    throw new Error(LESSON_NOT_SCHEDULED);
+  }
   if (input.staffId) {
     const assigned = await db
       .from("visits")
@@ -431,5 +439,5 @@ export async function bookTrainingSessions(
   }
   // No yard estimate: a lesson's length is the slot booked above, and the
   // property's routine minutes come from its own service, not a package.
-  return { subscriptionId: plan.id as string, visitCount: (generated.data as number) ?? 0 };
+  return { subscriptionId: plan.id as string, visitCount };
 }

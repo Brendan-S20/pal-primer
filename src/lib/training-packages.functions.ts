@@ -3,7 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { orgToday, DEFAULT_ORG_TIMEZONE } from "@/lib/org-day";
-import { holdsSession, packageState, runningLow, sessionsLeft } from "@/lib/training-packages";
+import {
+  holdsSession,
+  LESSON_NOT_SCHEDULED,
+  packageState,
+  runningLow,
+  sessionsLeft,
+} from "@/lib/training-packages";
 import {
   bookTrainingSessions,
   lessonCounts,
@@ -448,7 +454,7 @@ export const bookLessonRequest = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
     if (visitError) throw new Error(visitError.message);
-    if (!visit) throw new Error("The lesson was not added to the schedule. Check the package.");
+    if (!visit) throw new Error(LESSON_NOT_SCHEDULED);
     const { formatDay } = await import("@/lib/format");
     const when = `${formatDay(ticket.requested_on)}${startTime ? ` at ${startTime}` : ""}`;
     const { data: linked, error: linkError } = await db
