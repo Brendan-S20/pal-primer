@@ -65,6 +65,7 @@ import {
   bookingDetailsProblem,
   normalizeBookingDetails,
 } from "@/lib/booking-details";
+import { errorTag } from "@/lib/error-tag";
 import { DIRECTORY_LEAD_SOURCE, DIRECTORY_QUOTE_MERGE_HOURS, cleanZip } from "@/lib/directory";
 import {
   OPEN_LEAD_STATUS,
@@ -292,7 +293,7 @@ export async function handlePublicLeadPost(
         .eq("organization_id", orgId)
         .in("id", wanted);
       if (addOnErr) {
-        console.error("public lead add-on lookup failed", orgId, addOnErr);
+        console.error("public lead add-on lookup failed", orgId, errorTag(addOnErr));
         return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
           status: 500,
           headers: { "Content-Type": "application/json", ...cors },
@@ -323,7 +324,7 @@ export async function handlePublicLeadPost(
       .eq("id", orgId)
       .maybeSingle();
     if (cfgErr) {
-      console.error("public lead booking details lookup failed", orgId, cfgErr);
+      console.error("public lead booking details lookup failed", orgId, errorTag(cfgErr));
       return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
         status: 500,
         headers: { "Content-Type": "application/json", ...cors },
@@ -399,7 +400,7 @@ export async function handlePublicLeadPost(
       .limit(1)
       .maybeSingle();
     if (earlierErr) {
-      console.error("public directory quote repeat lookup failed", orgId, earlierErr);
+      console.error("public directory quote repeat lookup failed", orgId, errorTag(earlierErr));
       return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
         status: 500,
         headers: { "Content-Type": "application/json", ...cors },

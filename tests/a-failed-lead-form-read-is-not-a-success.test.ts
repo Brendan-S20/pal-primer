@@ -31,12 +31,24 @@ function query(table: string, rows: () => Row[]) {
     limit: () => b,
     maybeSingle: async () =>
       h.failing.has(table)
-        ? { data: null, error: { message: `${table} down` } }
+        ? {
+            data: null,
+            error: {
+              code: "57P01",
+              message: `${table} down: key (email)=(rosa@example.test) failed`,
+            },
+          }
         : { data: rows()[0] ?? null, error: null },
     then: (res: any, rej: any) =>
       Promise.resolve(
         h.failing.has(table)
-          ? { data: null, error: { message: `${table} down` } }
+          ? {
+              data: null,
+              error: {
+                code: "57P01",
+                message: `${table} down: key (email)=(rosa@example.test) failed`,
+              },
+            }
           : { data: rows(), error: null },
       ).then(res, rej),
   };
@@ -141,6 +153,7 @@ const BODY = {
 beforeEach(() => {
   h.leads = [];
   h.failing = new Set();
+  h.logged = [];
   h.notified = [];
   vi.spyOn(console, "error").mockImplementation((...a) => void h.logged.push(a));
 });
@@ -182,5 +195,21 @@ describe("a failed read on the lead form", () => {
     expect(r.status).toBe(201);
     expect(h.leads).toHaveLength(1);
     expect(h.leads[0].message).toContain("Extra dog");
+  });
+
+  it.each([
+    ["addon_services", { ...BODY }],
+    ["organizations", { ...BODY, add_on_ids: [] }],
+    [
+      "leads",
+      { ...BODY, slug: undefined, directory_slug: "acme-scoop", add_on_ids: [], service_id: null },
+    ],
+  ])("logs only the error code, never an address, when %s fails", async (table, body) => {
+    h.failing.add(table);
+    const r = await post(body as Record<string, unknown>);
+    expect(r.status).toBe(500);
+    const logged = JSON.stringify(h.logged);
+    expect(logged).toContain("57P01");
+    expect(logged).not.toContain("@");
   });
 });
