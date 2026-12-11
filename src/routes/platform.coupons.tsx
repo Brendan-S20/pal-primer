@@ -47,6 +47,7 @@ function CouponsPage() {
   const toggle = useMutation({
     mutationFn: (v: { id: string; is_active: boolean }) => toggleFn({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["platform", "coupons"] }),
+    onError: (e: any) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const create = useMutation({

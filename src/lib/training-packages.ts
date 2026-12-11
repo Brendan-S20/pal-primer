@@ -92,6 +92,7 @@ export function runsTrainingOffice(role: AppRole | null | undefined): boolean {
 export const CHOOSE_DOG = "Choose which dog this package is for.";
 /** The booking dialog looks for this sentence to offer "book anyway". */
 export const TRAINER_BUSY = "The trainer already has a lesson at that time";
+export const LESSON_NOT_SCHEDULED = "The lesson was not added to the schedule. Check the package.";
 
 type LessonUse = { status: string; skip_billable: boolean | null };
 
