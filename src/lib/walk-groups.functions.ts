@@ -29,7 +29,7 @@ const timeSchema = z
 async function requireWalkGroupOffice(supabase: SupabaseClient<Database>, userId: string) {
   const { orgId } = await resolveCaller(supabase, userId);
   const { data, error } = await supabase.rpc("can_write_org", { _user_id: userId, _org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "requireWalkGroupOffice");
   if (!data) throw new Error("Not authorized");
   return orgId;
 }
@@ -289,7 +289,7 @@ async function staffOffOn(orgId: string, staffIds: string[], day: string): Promi
   const off = await Promise.all(
     staffIds.map(async (id) => {
       const { data: isOff, error } = await admin.rpc("is_staff_off", { _staff_id: id, _day: day });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "staffOffOn");
       return isOff ? id : null;
     }),
   );
@@ -362,7 +362,7 @@ export const assignWalkGroupsByCapacity = createServerFn({ method: "POST" })
         _group_id: d.groupId,
         _walker_id: d.walkerId,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "assignWalkGroupsByCapacity");
       if (outcome === "assigned") assigned.push({ groupId: d.groupId, walkerId: d.walkerId });
       else kept.push({ groupId: d.groupId, reason: outcome ?? "has_walker" });
     }

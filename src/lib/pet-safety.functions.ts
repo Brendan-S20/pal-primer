@@ -14,6 +14,7 @@ import {
   petSafetyPhotoPath,
   type VaccineStartRule,
 } from "@/lib/pet-safety";
+import { writeRefused } from "@/lib/error-tag";
 
 // Per-pet safety notes and incidents, and the owner's vaccine Start rule
 // (#729). Every read and write here goes through the CALLER's client, so the
@@ -176,6 +177,6 @@ export const setVaccineStartRule = createServerFn({ method: "POST" })
       _org_id: orgId,
       _rule: data.rule,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setVaccineStartRule");
     return { rule: rule as VaccineStartRule };
   });

@@ -1283,7 +1283,7 @@ export const regeneratePortalLink = createServerFn({ method: "POST" })
     const { data: newToken, error } = await context.supabase.rpc("regenerate_portal_token" as any, {
       _client_id: data.clientId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "regeneratePortalLink");
     try {
       const { data: c } = await context.supabase
         .from("clients")
@@ -2417,7 +2417,7 @@ export const recordClientSmsConsent = createServerFn({ method: "POST" })
       _text: text,
       _source: "staff",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordClientSmsConsent");
     await sendOptInConfirmation(orgId, data.clientId);
     return { ok: true, text };
   });

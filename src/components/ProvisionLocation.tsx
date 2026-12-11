@@ -26,6 +26,8 @@ import {
   locationProblem,
   type LocationMemberRole,
 } from "@/lib/provision-location";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // BUILD-6 — the screen for provision_franchise_location.
 //
@@ -85,7 +87,7 @@ export function ProvisionLocation({
       // the lot rather than leave a page that disagrees with itself.
       qc.invalidateQueries({ queryKey: ["franchise"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // The same copy the Team page uses for an invite link: the link is how

@@ -20,6 +20,7 @@ import { usePermissions, type AppRole } from "@/hooks/useMyRole";
 import { markVisitMissedFromOffice, reopenVisitFromOffice } from "@/lib/visits.functions";
 import { BUSINESS_REASONS } from "@/lib/training-packages";
 import { InvoiceThisVisit } from "@/components/InvoiceThisVisit";
+import { readableError } from "@/lib/readable-error";
 
 export type CompletedVisitAction = "reopen" | "missed";
 type MissedCode = (typeof BUSINESS_REASONS)[number];
@@ -89,7 +90,7 @@ export async function runCompletedVisitAction({
   } catch (e) {
     return {
       status: "refused",
-      message: (e as Error).message || "The visit could not be changed.",
+      message: readableError(e, "The visit could not be changed."),
     };
   }
 }

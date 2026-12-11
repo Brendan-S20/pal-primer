@@ -47,6 +47,8 @@ import {
   listOwnershipTransferCandidates,
   type DeletionStep,
 } from "@/lib/delete-account.functions";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 /**
  * What each unfinished step means TO THE PERSON, not to the log.
@@ -120,7 +122,7 @@ export function DeleteAccountCard() {
     // The server's refusals are written to be read by the person who triggered
     // them — the sole-owner message names both ways forward — so they are shown
     // verbatim rather than replaced with something vaguer.
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // Typing the word is the friction. A destructive, irreversible action

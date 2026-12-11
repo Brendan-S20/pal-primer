@@ -36,7 +36,7 @@ import type { VaccineRecord, VaccineRule } from "@/lib/vaccines";
 import { stampVisitAccess } from "@/lib/property-access";
 import { visitEta } from "@/lib/visit-eta";
 import { withoutUnbookedEtas } from "@/lib/start-point-eta";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, writeRefused } from "@/lib/error-tag";
 
 export const getMyDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -1078,7 +1078,7 @@ export const confirmOpenVisit = createServerFn({ method: "POST" })
       _completed_at: data.completedAt ?? undefined,
       _note: data.note ?? null,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "confirmOpenVisit");
 
     // The tech's own lock screen, if that day's route is on it: a stop that
     // read "in progress" is now done or missed. No route watch, on purpose:

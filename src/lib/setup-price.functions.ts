@@ -122,7 +122,7 @@ export const adoptSetupAreaPrice = createServerFn({ method: "POST" })
         _std_base_price_cents: base ?? data.basePriceCents,
         _std_per_dog_addl_cents: dog ?? data.perDogAddlCents,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "adoptSetupAreaPrice");
       standardSet = true;
     }
 

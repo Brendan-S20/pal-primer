@@ -102,7 +102,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       _display_name: data.displayName,
       _phone: data.phone?.trim() ? data.phone.trim() : undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateMyProfile");
     if (!savedId) throw new Error("Your profile was not saved. Try again.");
     return { ok: true };
   });

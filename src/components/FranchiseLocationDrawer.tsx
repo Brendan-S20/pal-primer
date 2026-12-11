@@ -26,6 +26,8 @@ import { getFranchiseRollup } from "@/lib/franchise.functions";
 import type { SettlementStatementRow } from "@/components/FranchiseSettlementStatements";
 import type { AdjustmentLedgerRow } from "@/lib/franchise-adjustments";
 import type { FranchiseRow } from "@/lib/franchise.functions";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // One location, on its own — the drill-down half of BUILD-6.
 //
@@ -226,7 +228,7 @@ function RemoveLocation({ row, onDone }: { row: FranchiseRow; onDone: () => void
       qc.invalidateQueries({ queryKey: ["franchise"] });
       onDone();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (!isLocation) return null;

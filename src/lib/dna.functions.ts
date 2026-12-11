@@ -774,6 +774,6 @@ export const logDnaSampleFromField = createServerFn({ method: "POST" })
       _unit_id: data.unitId ?? null,
       _sample_photo_path: null,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "logDnaSampleFromField");
     return { id: id as string };
   });

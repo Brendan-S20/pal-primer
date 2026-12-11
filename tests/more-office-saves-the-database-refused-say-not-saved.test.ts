@@ -145,7 +145,7 @@ describe("a second batch of office saves the database refused says it did not sa
 const SITES: Array<[string, string, number]> = [
   ["accounting-oauth", "startAccountingOAuth", 1],
   ["accounting", "saveQuickBooksMapping", 1],
-  ["addons", "approveAddonRequest", 2],
+  ["addons", "approveAddonRequest", 3],
   ["addons", "declineAddonRequest", 1],
   ["automation", "updateAutomationSettings", 1],
   ["blackouts", "addBlackout", 1],
@@ -194,7 +194,7 @@ const SITES: Array<[string, string, number]> = [
   ["tips", "setTipsEnabled", 1],
   ["units", "createUnit", 1],
   ["units", "unitIncidentAddonServiceId", 1],
-  ["units", "logUnitIncident", 1],
+  ["units", "logUnitIncident", 2],
   ["users", "createOrgInvite", 2],
   ["users", "setStaffRouting", 1],
   ["webhooks", "createWebhookEndpoint", 2],
@@ -208,8 +208,8 @@ const SITES: Array<[string, string, number]> = [
 ];
 
 describe("every office write whose callers now show readableError throws writeRefused", () => {
-  it("covers 75 writes", () => {
-    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(75);
+  it("covers 77 writes (75, plus the 2 RPC calls in the same functions)", () => {
+    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(77);
   });
 
   it.each(SITES)("%s %s throws writeRefused at %i write(s)", (file, name, count) => {

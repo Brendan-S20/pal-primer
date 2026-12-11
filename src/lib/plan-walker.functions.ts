@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
+import { writeRefused } from "@/lib/error-tag";
 
 export const getPlanWalker = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -63,6 +64,6 @@ export const setPlanWalker = createServerFn({ method: "POST" })
       _subscription_id: data.subscriptionId,
       _walker_id: data.walkerId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPlanWalker");
     return { ok: true };
   });

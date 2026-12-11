@@ -1198,6 +1198,6 @@ export const updateDeepCleanSettings = createServerFn({ method: "POST" })
       _months: data.months,
       _charge_cents: data.chargeCents,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateDeepCleanSettings");
     return { ok: true };
   });

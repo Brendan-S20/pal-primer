@@ -342,7 +342,7 @@ export const markSelfAsFranchiseParent = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const orgId = await resolveOrgId(context.supabase, context.userId);
     const { error } = await context.supabase.rpc("mark_franchise_parent", { _org_id: orgId });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "markSelfAsFranchiseParent");
     return { ok: true, orgId };
   });
 
@@ -387,7 +387,7 @@ export const setChildRoyaltyRate = createServerFn({ method: "POST" })
       _child_org_id: data.childOrgId,
       _percent: data.percent,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setChildRoyaltyRate");
     return { ok: true };
   });
 
@@ -457,7 +457,7 @@ export const generateRoyaltyInvoices = createServerFn({ method: "POST" })
       "generate_franchise_settlements",
       { _parent: orgId, _start: start, _end: end },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "generateRoyaltyInvoices");
 
     return { generated: Number(written ?? 0), periodStart: start, periodEnd: end };
   });
@@ -566,7 +566,7 @@ export const createFranchiseLinkCode = createServerFn({ method: "POST" })
     await resolveOrgId(context.supabase, context.userId);
     // Caller's client, so auth.uid() inside the function is the real owner.
     const { data, error } = await (context.supabase as any).rpc("create_franchise_link_code");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createFranchiseLinkCode");
     return { code: data as string };
   });
 

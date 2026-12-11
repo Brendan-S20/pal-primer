@@ -22,6 +22,7 @@ import {
   type ClockEntry,
   type ReceivedTip,
 } from "@/lib/time-clock";
+import { writeRefused } from "@/lib/error-tag";
 
 const ENTRY_COLUMNS =
   "id, staff_id, clock_in, clock_out, clock_in_source, clock_out_source, note, edited_at";
@@ -312,7 +313,7 @@ export const editTimeEntry = createServerFn({ method: "POST" })
       _clock_out: data.clockOut as string,
       _note: data.note ?? "",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "editTimeEntry");
     return { ok: true };
   });
 
@@ -335,6 +336,6 @@ export const addTimeEntry = createServerFn({ method: "POST" })
       _clock_out: data.clockOut,
       _note: data.note ?? "",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addTimeEntry");
     return { id: id as string };
   });

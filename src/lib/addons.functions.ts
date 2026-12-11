@@ -235,7 +235,7 @@ export const createAddonCharge = createServerFn({ method: "POST" })
       _source: data.source,
       _note: data.note ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createAddonCharge");
     return { id: id as string };
   });
 
@@ -247,7 +247,7 @@ export const voidAddonCharge = createServerFn({ method: "POST" })
     const { error } = await context.supabase.rpc("void_addon_charge", {
       _charge_id: data.chargeId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "voidAddonCharge");
     return { ok: true };
   });
 
@@ -315,7 +315,7 @@ export const setAddonSubscriptionStatus = createServerFn({ method: "POST" })
       _id: data.id,
       _status: data.status,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setAddonSubscriptionStatus");
     // The function returns jsonb, which the generated types widen to Json.
     // Narrowed to the shape it actually builds rather than cast to any.
     const r = (raw ?? {}) as { next_charge_on?: string | null; skipped_periods?: number };
@@ -405,7 +405,7 @@ export const approveAddonRequest = createServerFn({ method: "POST" })
       });
       if (error) {
         await revertClaim();
-        throw new Error(error.message);
+        throw writeRefused(error, "approveAddonRequest");
       }
       if (req.property_id) {
         await (supabase as any)

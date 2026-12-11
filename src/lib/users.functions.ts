@@ -160,7 +160,7 @@ export const changeUserRole = createServerFn({ method: "POST" })
       _user_id: data.userId,
       _new_role: data.role,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "changeUserRole");
     return { ok: true };
   });
 
@@ -210,7 +210,7 @@ export const setStaffActive = createServerFn({ method: "POST" })
       _staff_id: data.staffId,
       _active: data.active,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStaffActive");
     // Activating/deactivating an employee changes the billable seat count, so
     // the Stripe seat-overage quantity is reconciled here. Best-effort, and
     // that does not change: never block a staff toggle because billing is not

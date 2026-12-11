@@ -20,6 +20,8 @@ import { FranchiseAdjustmentTrail } from "@/components/FranchiseAdjustmentTrail"
 import { FranchiseSettlementStatements } from "@/components/FranchiseSettlementStatements";
 import { pageTitle } from "@/lib/page-title";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // BUILD-6 — the CHILD's side, and deliberately in Settings rather than on
 // /franchise.
@@ -58,7 +60,7 @@ function FranchiseSettings() {
       qc.invalidateQueries({ queryKey: ["franchise"] });
       qc.invalidateQueries({ queryKey: ["org"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const m = q.data;

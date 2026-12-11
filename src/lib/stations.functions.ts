@@ -117,7 +117,7 @@ export const renumberStations = createServerFn({ method: "POST" })
     const { data: n, error } = await context.supabase.rpc("renumber_property_stations", {
       _property_id: data.propertyId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "renumberStations");
     return { renumbered: (n as number) ?? 0 };
   });
 

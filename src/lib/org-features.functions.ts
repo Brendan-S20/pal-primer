@@ -21,6 +21,7 @@ import {
 } from "@/lib/service-lines";
 import { defaultServiceSeedsFor } from "@/lib/services";
 import { seedTrainingPackage, seedTrainingSkills } from "@/lib/training-package-seed.server";
+import { writeRefused } from "@/lib/error-tag";
 
 // What KIND of business this org is, for rendering.
 //
@@ -130,7 +131,7 @@ export const setCommercialAccounts = createServerFn({ method: "POST" })
     const { error } = await context.supabase.rpc("set_org_commercial_accounts", {
       _enabled: data.enabled,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setCommercialAccounts");
     return { ok: true, commercialAccounts: data.enabled };
   });
 

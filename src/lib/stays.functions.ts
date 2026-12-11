@@ -56,7 +56,7 @@ const windowSchema = z.object({ earliestTime: clockSchema, latestTime: clockSche
 async function requireOffice(supabase: SupabaseClient<Database>, userId: string): Promise<string> {
   const { orgId } = await resolveCaller(supabase, userId);
   const { data, error } = await supabase.rpc("can_write_org", { _user_id: userId, _org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "requireOffice");
   if (!data) throw new Error("Not authorized");
   return orgId;
 }
@@ -279,7 +279,7 @@ export const createStay = createServerFn({ method: "POST" })
     });
     if (confirmError) {
       await (supabase as any).from("stays").delete().eq("id", stayId).eq("status", "requested");
-      throw new Error(confirmError.message);
+      throw writeRefused(confirmError, "createStay");
     }
     const { notifyStayConfirmed } = await import("@/lib/stay-notify.server");
     await notifyStayConfirmed(stayId);
@@ -421,7 +421,7 @@ export const cancelStay = createServerFn({ method: "POST" })
       _stay_id: data.stayId,
       _refund_deposit: data.refundDeposit,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "cancelStay");
     const r = (result ?? {}) as { deposit?: string; fee_invoice_id?: string | null };
     const { syncInvoicePaymentIntentAmount } = await import("@/lib/invoice-reconcile.server");
     for (const id of [row.invoice_id, row.deposit_invoice_id]) {
@@ -481,7 +481,7 @@ export const changeStay = createServerFn({ method: "POST" })
       _starts_on: data.startsOn,
       _pet_ids: [...new Set(data.petIds)],
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "changeStay");
     const r = (result ?? {}) as {
       visits_added?: number;
       visits_canceled?: number;

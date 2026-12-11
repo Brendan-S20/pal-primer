@@ -184,7 +184,7 @@ export const generateInvoicesForOrg = createServerFn({ method: "POST" })
       _org_id: data.orgId,
       _through: data.through,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "generateInvoicesForOrg");
     return { generated: count as number };
   });
 
@@ -198,7 +198,7 @@ export const generateInvoiceForClient = createServerFn({ method: "POST" })
       _client_id: data.clientId,
       _through: data.through,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "generateInvoiceForClient");
     if (id) {
       const { logActivity } = await import("@/lib/activity.server");
       const { data: c } = await supabase
@@ -426,7 +426,7 @@ export const voidInvoice = createServerFn({ method: "POST" })
     await requirePermission(context.supabase, context.userId, "manage_client_billing");
     await refuseIfInvoiceChanged(context.supabase, data.id, data.expectedVersion);
     const { error } = await context.supabase.rpc("void_invoice", { _invoice_id: data.id });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "voidInvoice");
 
     // CANCEL THE CUSTOMER'S LIVE PAYMENT INTENT. Voiding released the credit
     // and set status='void', and until this call the PaymentIntent minted for
@@ -572,7 +572,7 @@ export const bulkMarkInvoicesPaid = createServerFn({ method: "POST" })
         _collection_id: data.fieldCollectionId,
         _invoice_ids: data.ids,
       });
-      if (cErr) throw new Error(cErr.message);
+      if (cErr) throw writeRefused(cErr, "bulkMarkInvoicesPaid");
       field = claimed as unknown as ClaimedCollection;
     }
     const method = field ? (field.method as (typeof MANUAL_PAYMENT_METHODS)[number]) : data.method;
@@ -1181,7 +1181,7 @@ async function applyCreditViaRpc(
   const { data, error } = await supabase.rpc("apply_credit_to_invoice", {
     _invoice_id: invoiceId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "applyCreditViaRpc");
   const r = (data ?? {}) as Record<string, unknown>;
   return {
     appliedCents: Number(r.applied_cents ?? 0),
@@ -1310,7 +1310,7 @@ export const generatePrepaidInvoice = createServerFn({ method: "POST" })
       _subscription_id: data.subscriptionId,
       _visit_count: data.visitCount,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "generatePrepaidInvoice");
     return { invoiceId: id as string };
   });
 
@@ -1517,7 +1517,7 @@ export const addClientCredit = createServerFn({ method: "POST" })
       _visit_id: null as any,
       _note: data.reason,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addClientCredit");
 
     const dollars = `$${(Math.abs(data.amountCents) / 100).toFixed(2)}`;
     const { logActivity } = await import("@/lib/activity.server");

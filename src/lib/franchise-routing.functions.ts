@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
+import { writeRefused } from "@/lib/error-tag";
 
 // BUILD-6 — payment routing setup, the parent's side.
 //
@@ -99,7 +100,7 @@ export const setLocationCollection = createServerFn({ method: "POST" })
       _child_org_id: data.organizationId,
       _collected_by_parent: data.collectedByParent,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setLocationCollection");
     return { ok: true as const };
   });
 
@@ -119,7 +120,7 @@ export const setLocationChargebackPolicy = createServerFn({ method: "POST" })
       _child_org_id: data.organizationId,
       _responsibility: data.responsibility,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setLocationChargebackPolicy");
     // Deliberately NOT retroactive. Each adjustment freezes the policy in force
     // when the reversal happened, so changing this never rewrites a split that
     // has already been agreed — verified live when adjustments were built.

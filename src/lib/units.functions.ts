@@ -265,7 +265,7 @@ export const logUnitIncident = createServerFn({ method: "POST" })
         _source: "office",
         _note: data.notes || undefined,
       });
-      if (cErr) throw new Error(cErr.message);
+      if (cErr) throw writeRefused(cErr, "logUnitIncident");
       chargeId = (cId as unknown as string) ?? null;
     }
 
