@@ -79,6 +79,14 @@ export function QueueSyncProvider({ children }: { children: ReactNode }) {
         toast.success(tRef.current("sync.synced", { count: res.succeeded }));
         qc.invalidateQueries({ queryKey: ["my-day"] });
       }
+      if (res.alreadyResolved > 0) {
+        // The office closed these before the replay arrived. Not "synced":
+        // nothing was applied.
+        toast.info(tRef.current("closeOut.alreadyResolved"), {
+          description: namesFor(res.alreadyResolvedVisitIds),
+        });
+        qc.invalidateQueries({ queryKey: ["my-day"] });
+      }
       if (res.dropped > 0) {
         // Never folded into the success count: this is a photo whose bytes are
         // gone, and the tech is the only person who can retake it.
