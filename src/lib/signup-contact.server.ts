@@ -25,6 +25,7 @@
 // that column is the reply-to on customer email -- replies went to noreply@.
 
 import { handoffPhone } from "@/lib/phone-handoff";
+import { errorTag } from "@/lib/error-tag";
 
 /** The service-role client, typed only as far as this file uses it. */
 export type AdminClient = { from: (table: string) => any };
@@ -115,9 +116,9 @@ export async function fillOwnerProfilePhoneFromOffice(
       role: "owner",
     });
     if (!error) return null;
-    console.error("office phone not copied to the owner's Profile phone", error.message);
+    console.error("office phone not copied to the owner's Profile phone", errorTag(error));
   } catch (e) {
-    console.error("office phone not copied to the owner's Profile phone", e);
+    console.error("office phone not copied to the owner's Profile phone", errorTag(e));
   }
   return PROFILE_PHONE_NOT_COPIED;
 }

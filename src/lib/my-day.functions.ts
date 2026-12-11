@@ -36,6 +36,7 @@ import type { VaccineRecord, VaccineRule } from "@/lib/vaccines";
 import { stampVisitAccess } from "@/lib/property-access";
 import { visitEta } from "@/lib/visit-eta";
 import { withoutUnbookedEtas } from "@/lib/start-point-eta";
+import { errorTag } from "@/lib/error-tag";
 
 export const getMyDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -760,7 +761,7 @@ export const completeVisit = createServerFn({ method: "POST" })
         if (sitFollowup?.timedOut) noticesPending = true;
       }
     } catch (e) {
-      console.error("visit-completed email failed", e);
+      console.error("visit-completed email failed", errorTag(e));
     }
 
     // Best-effort: fire an automated Google review SMS if org enabled it and
@@ -852,7 +853,7 @@ export const completeVisit = createServerFn({ method: "POST" })
               sentClientNotices.push("review_sms");
             }
           } catch (err) {
-            console.error("auto review SMS failed", err);
+            console.error("auto review SMS failed", errorTag(err));
           }
         } else {
           const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");
@@ -881,7 +882,7 @@ export const completeVisit = createServerFn({ method: "POST" })
         }
       }
     } catch (e) {
-      console.error("auto review request failed", e);
+      console.error("auto review request failed", errorTag(e));
     }
     // A lesson that leaves one session on its package tells the client and
     // the office, once. One read for any other visit. Never throws.

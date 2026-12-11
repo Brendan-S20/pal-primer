@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
+import { errorTag } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -591,7 +592,7 @@ export const rescheduleVisits = createServerFn({ method: "POST" })
         });
       } catch (e) {
         notifyFailed++;
-        console.error("weather reschedule email failed for visit", m.visitId, e);
+        console.error("weather reschedule email failed for visit", m.visitId, errorTag(e));
       }
     }
 

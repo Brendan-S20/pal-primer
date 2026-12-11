@@ -9,6 +9,7 @@ import {
   sessionIdFromAuthHeader,
   type ImpersonationGrantRef,
 } from "@/lib/impersonation-marker";
+import { errorTag } from "@/lib/error-tag";
 
 export interface ActivityEntry {
   orgId: string;
@@ -113,5 +114,5 @@ export async function logActivity(supabase: any, entry: ActivityEntry): Promise<
     summary: entry.summary.slice(0, 500),
     meta,
   });
-  if (error) console.warn("activity_log insert failed:", error.message);
+  if (error) console.warn("activity_log insert failed:", errorTag(error));
 }

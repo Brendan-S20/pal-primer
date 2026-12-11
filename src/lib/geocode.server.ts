@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 // Server-only geocoding. Geocodio when GEOCODIO_API_KEY is set, OpenStreetMap
 // Nominatim when it is not -- and Nominatim again whenever Geocodio errors.
 //
@@ -11,8 +12,8 @@
 // Geocodio: https://www.geocod.io/docs/ -- US and Canada only, which is also
 // exactly where this product's customers are. Its API key has to travel as the
 // `api_key` QUERY PARAMETER; that is acceptable server-side, but it means the
-// request URL is a secret. It is never logged, and every message built from a
-// Geocodio response goes through redact() first.
+// request URL is a secret. It is never logged, and no Geocodio response body is
+// logged either: a failure logs its status or errorTag, never the customer's address.
 
 /** How precisely the geocoder actually matched.
  *
@@ -156,13 +157,6 @@ function geocodioKey(): string | null {
   return key ? key : null;
 }
 
-/** Remove the key from anything about to be logged. Geocodio's error bodies do
- *  not echo it today; this is so that a future one that does cannot leak it. */
-function redact(text: string): string {
-  const key = geocodioKey();
-  return key ? text.split(key).join("[redacted]") : text;
-}
-
 const CA_POSTAL = /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ -]?\d[ABCEGHJ-NPRSTV-Z]\d\b/i;
 
 /** "US" or "CA" when the parts say which, else null (let Geocodio detect it).
@@ -228,7 +222,7 @@ function pickGeocodio(address: string, results: unknown): GeocodeResult {
     const precision = geocodioPrecision(r);
     if (precision !== "house") {
       console.warn(
-        `[geocode] ${precision}-level match only for "${address}" (geocodio ${r.accuracy_type ?? "?"} ${r.accuracy ?? "?"})`,
+        `[geocode] ${precision}-level match only (geocodio ${r.accuracy_type ?? "?"} ${r.accuracy ?? "?"})`,
       );
     }
     // The town, for the same reason the Nominatim branch returns one: a new
@@ -238,8 +232,8 @@ function pickGeocodio(address: string, results: unknown): GeocodeResult {
   }
   console.warn(
     list.length
-      ? `[geocode] geocodio: no US/Canada result for "${address}"`
-      : `[geocode] geocodio: no result for "${address}"`,
+      ? "[geocode] geocodio: no US/Canada result for address"
+      : "[geocode] geocodio: no result for address",
   );
   return null;
 }
@@ -256,17 +250,16 @@ async function geocodioSingle(
     res = await fetch(`${GEOCODIO_URL}?${params}`, { headers: { Accept: "application/json" } });
   } catch (err) {
     console.error(
-      `[geocode] geocodio network error for "${address}"; falling back to Nominatim:`,
-      redact(String((err as Error)?.message ?? err)),
+      "[geocode] geocodio network error; falling back to Nominatim:",
+      errorTag(err),
     );
     return GEOCODIO_FAILED;
   }
   if (!res.ok) {
     // 403 bad key, 422 unparseable, 429 over quota, 5xx outage: all of them
     // are "ask somebody else", not "this address does not exist".
-    const body = await res.text().catch(() => "");
     console.error(
-      `[geocode] geocodio ${res.status} for "${address}"; falling back to Nominatim: ${redact(body.slice(0, 300))}`,
+      `[geocode] geocodio ${res.status}; falling back to Nominatim`,
     );
     return GEOCODIO_FAILED;
   }
@@ -275,7 +268,7 @@ async function geocodioSingle(
     data = await res.json();
   } catch {
     console.error(
-      `[geocode] geocodio sent invalid JSON for "${address}"; falling back to Nominatim`,
+      `[geocode] geocodio sent invalid JSON; falling back to Nominatim`,
     );
     return GEOCODIO_FAILED;
   }
@@ -301,14 +294,13 @@ async function geocodioBatch(
   } catch (err) {
     console.error(
       `[geocode] geocodio batch of ${addresses.length}: network error; falling back to Nominatim:`,
-      redact(String((err as Error)?.message ?? err)),
+      errorTag(err),
     );
     return GEOCODIO_FAILED;
   }
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
     console.error(
-      `[geocode] geocodio batch of ${addresses.length}: ${res.status}; falling back to Nominatim: ${redact(body.slice(0, 300))}`,
+      `[geocode] geocodio batch of ${addresses.length}: ${res.status}; falling back to Nominatim`,
     );
     return GEOCODIO_FAILED;
   }
@@ -333,7 +325,7 @@ async function geocodioBatch(
     const entry = entries[i];
     if (typeof entry?.query === "string" && entry.query !== address) {
       console.error(
-        `[geocode] geocodio batch row ${i} answered a different query; falling back to Nominatim for "${address}"`,
+        `[geocode] geocodio batch row ${i} answered a different query; falling back to Nominatim`,
       );
       return GEOCODIO_FAILED;
     }
@@ -342,7 +334,7 @@ async function geocodioBatch(
       // A per-row error (typically "could not parse this address") inside an
       // otherwise good batch: that row, and only that row, tries Nominatim.
       console.error(
-        `[geocode] geocodio batch row ${i} error for "${address}"; falling back to Nominatim: ${redact(String(response?.error ?? "no response"))}`,
+        `[geocode] geocodio batch row ${i} error; falling back to Nominatim`,
       );
       return GEOCODIO_FAILED;
     }
@@ -377,15 +369,12 @@ async function geocodeWithNominatim(address: string): Promise<GeocodeResult> {
       },
     });
   } catch (err) {
-    console.error("[geocode] network error for address", address, err);
+    console.error("[geocode] network error for address", errorTag(err));
     return null;
   }
 
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    console.error(
-      `[geocode] Nominatim ${res.status} for address "${address}": ${body.slice(0, 300)}`,
-    );
+    console.error(`[geocode] Nominatim ${res.status} for address`);
     return null;
   }
 
@@ -393,7 +382,7 @@ async function geocodeWithNominatim(address: string): Promise<GeocodeResult> {
   try {
     data = await res.json();
   } catch (err) {
-    console.error("[geocode] invalid JSON from Nominatim for address", address, err);
+    console.error("[geocode] invalid JSON from Nominatim for address", errorTag(err));
     return null;
   }
 
@@ -411,13 +400,13 @@ async function geocodeWithNominatim(address: string): Promise<GeocodeResult> {
       // Not an error, and deliberately not a refusal: a street-level point is
       // far better than nothing for routing, and refusing it would block a
       // signup over a road OSM has not house-numbered. It has to be VISIBLE.
-      console.warn(`[geocode] ${precision}-level match only for "${address}"`);
+      console.warn(`[geocode] ${precision}-level match only for address`);
     }
     const place =
       detail.city ?? detail.town ?? detail.village ?? detail.suburb ?? detail.hamlet ?? null;
     return { latitude: lat, longitude: lon, precision, place: place ? String(place) : null };
   }
 
-  console.warn(`[geocode] no result for address "${address}"`);
+  console.warn(`[geocode] no result for address`);
   return null;
 }

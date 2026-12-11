@@ -39,6 +39,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { errorTag } from "@/lib/error-tag";
 
 /** Who a sole owner could hand the workspace to. Empty for everybody else,
  *  which is what lets the UI show the simple confirmation rather than the
@@ -269,7 +270,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       });
     } catch (e) {
       incomplete.push("identity");
-      console.error("account deletion: identity anonymisation failed", (e as Error).message);
+      console.error("account deletion: identity anonymisation failed", errorTag(e));
     }
 
     // 5. Revoke every session, last. Doing this earlier would cut the caller's

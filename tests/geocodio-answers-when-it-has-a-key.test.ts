@@ -445,7 +445,8 @@ describe("with GEOCODIO_API_KEY set, the bulk path is one batch request", () => 
     ]);
     expect(calls.filter(isGeocodio)).toHaveLength(1);
     expect(calls.filter(isNominatim)).toHaveLength(5);
-    expect(logged.some((l) => l.includes("403") && l.includes("[redacted]"))).toBe(true);
+    expect(logged.some((l) => l.includes("403"))).toBe(true);
+    expect(logged.some((l) => l.includes(KEY))).toBe(false);
   });
 
   it("a batch that answers a different row count is not trusted", async () => {

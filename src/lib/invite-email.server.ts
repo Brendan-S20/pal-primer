@@ -28,6 +28,7 @@
 
 import { appUrl } from "@/lib/app-origin";
 import { humanizeRole } from "@/lib/humanize";
+import { errorTag } from "@/lib/error-tag";
 export type InviteEmailResult = { email: string; sent: boolean };
 
 /**
@@ -88,7 +89,7 @@ export async function sendInviteEmail(
     }
     return true;
   } catch (e) {
-    console.error("invite email failed", (e as Error).message);
+    console.error("invite email failed", errorTag(e));
     return false;
   }
 }

@@ -5,6 +5,7 @@
 // Server-only: import inside handlers with `await import(...)`.
 
 import { orgToday } from "@/lib/org-day";
+import { errorTag } from "@/lib/error-tag";
 
 export interface ReminderVisit {
   id: string;
@@ -115,7 +116,7 @@ export async function sendVisitReminderEmails(
       if (res.ok) sent++;
       else skipped[res.reason ?? "unknown"] = (skipped[res.reason ?? "unknown"] ?? 0) + 1;
     } catch (e) {
-      console.error("visit reminder failed", b.clientId, e);
+      console.error("visit reminder failed", b.clientId, errorTag(e));
       skipped.error = (skipped.error ?? 0) + 1;
     }
   }

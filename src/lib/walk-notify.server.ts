@@ -31,6 +31,7 @@ import {
   type WalkSlot,
 } from "@/lib/walk-notify";
 import { formatDay } from "@/lib/format";
+import { errorTag } from "@/lib/error-tag";
 
 const one = <T,>(v: T | T[] | null | undefined): T | null =>
   Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
@@ -90,7 +91,7 @@ export async function notifyWalkNotDone(opts: {
     if (v.status !== opts.kind) return;
     await sendWalkNotDone(v, opts.kind);
   } catch (e) {
-    console.warn("walk-not-done email failed", opts.visitId, e);
+    console.warn("walk-not-done email failed", opts.visitId, errorTag(e));
   }
 }
 
@@ -139,12 +140,12 @@ export async function notifyMissedWalks(orgId: string, today: string): Promise<n
       try {
         await sendWalkNotDone(v, "missed");
       } catch (e) {
-        console.warn("missed-walk email failed", v.id, e);
+        console.warn("missed-walk email failed", v.id, errorTag(e));
       }
     }
     return walks.length;
   } catch (e) {
-    console.warn("missed-walk emails failed", orgId, e);
+    console.warn("missed-walk emails failed", orgId, errorTag(e));
     return 0;
   }
 }
@@ -196,7 +197,7 @@ export async function watchWalkSchedule(visitIds: readonly string[]): Promise<{
           });
         }
       } catch (e) {
-        console.warn("walk schedule email failed", e);
+        console.warn("walk schedule email failed", errorTag(e));
       }
     },
   };
@@ -274,11 +275,11 @@ export async function notifyWalksCanceled(opts: {
       try {
         await sendWalksCanceled(clientId, rows);
       } catch (e) {
-        console.warn("walk-canceled email failed", clientId, e);
+        console.warn("walk-canceled email failed", clientId, errorTag(e));
       }
     }
   } catch (e) {
-    console.warn("walk-canceled emails failed", e);
+    console.warn("walk-canceled emails failed", errorTag(e));
   }
 }
 
@@ -362,6 +363,6 @@ export async function notifyWalkPlanChanged(opts: {
       key: `walk-plan-${s.id}-${line.after}-${Math.floor(Date.now() / 60_000)}`,
     });
   } catch (e) {
-    console.warn("walk plan email failed", opts.subscriptionId, e);
+    console.warn("walk plan email failed", opts.subscriptionId, errorTag(e));
   }
 }

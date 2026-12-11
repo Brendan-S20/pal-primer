@@ -72,6 +72,7 @@ import {
   callerAddress,
   screenSubmission,
 } from "@/lib/public-form-guard";
+import { errorTag } from "@/lib/error-tag";
 
 /** Said to a visitor who reached a paid checkout from the directory while
  *  the business takes only requests there. No dead end: the form still asks
@@ -1240,7 +1241,7 @@ export async function recordSignupLead(
     }
     return id;
   } catch (e) {
-    console.error("signup lead write failed", lead.orgId, (e as Error)?.message);
+    console.error("signup lead write failed", lead.orgId, errorTag(e));
     return null;
   }
 }

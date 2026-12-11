@@ -33,6 +33,7 @@ import {
   type SitReportEmail,
   type StaySummaryEmail,
 } from "@/lib/sit-report";
+import { errorTag } from "@/lib/error-tag";
 
 export type SitCompletion = {
   email: SitReportEmail;
@@ -181,7 +182,7 @@ async function sendMissedMeds(sb: any, v: Row): Promise<void> {
       },
     });
   } catch (e) {
-    console.warn("missed medication email failed", v.id, e);
+    console.warn("missed medication email failed", v.id, errorTag(e));
   }
 }
 
@@ -334,7 +335,7 @@ async function sendStaySummaryIfLast(sb: any, v: Row): Promise<boolean> {
     });
     return result?.ok === true;
   } catch (e) {
-    console.warn("stay summary email failed", stay.id, e);
+    console.warn("stay summary email failed", stay.id, errorTag(e));
     return false;
   }
 }

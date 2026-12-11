@@ -11,6 +11,7 @@ import { EMAIL_TEXT_OPTIONS } from "@/lib/email/plain-text";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 import { grossReceivedCents, receivedPaymentStatuses } from "@/lib/revenue";
 import { buildDigestAlerts } from "@/lib/digest-alerts";
+import { errorTag } from "@/lib/error-tag";
 
 const SITE_NAME = "HoundStack";
 const SENDER_DOMAIN = "notify.houndstack.com";
@@ -419,7 +420,7 @@ export async function sendDigestEmail(params: {
     },
   });
   if (enqueueError) {
-    console.error("digest enqueue failed", enqueueError);
+    console.error("digest enqueue failed", errorTag(enqueueError));
     return { ok: false, reason: "enqueue_failed", messageId };
   }
 
