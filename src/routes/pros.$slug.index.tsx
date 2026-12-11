@@ -90,6 +90,8 @@ function DirectoryProfilePage() {
       </DirectoryShell>
     );
   }
+  // A failed lookup with nothing to show is not a missing business (#1426).
+  if (q.isError && !q.data) return <LoadFailed />;
   if (!q.data) return <ProfileNotListed />;
   const p = q.data;
 
@@ -159,6 +161,24 @@ function BackToSearch() {
       <ChevronLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
       Back to search
     </Link>
+  );
+}
+
+/** The lookup failed in the browser and there is no profile to show. The
+ *  business may be listed and the connection not, so this says the page
+ *  didn't load, not that the business is gone (#1426). Same sentences as the
+ *  booking link's LoadFailed (#1401). */
+function LoadFailed() {
+  return (
+    <DirectoryShell>
+      <div className="space-y-3 py-12 text-center">
+        <h1 className="text-2xl font-semibold">This page didn't load.</h1>
+        <p className="text-muted-foreground">Check your connection and try again.</p>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to="/pros">Search the directory</Link>
+        </Button>
+      </div>
+    </DirectoryShell>
   );
 }
 
