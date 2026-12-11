@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadError } from "@/components/LoadError";
 import { getRevenueByService } from "@/lib/revenue-by-service.functions";
 
 function fmtMoney(cents: number) {
@@ -23,6 +24,15 @@ export function RevenueByServiceCard({ from, to }: { from: string; to: string })
     queryKey: ["reports", "revenue-by-service", from, to],
     queryFn: () => fn({ data: { from, to } }),
   });
+  if (q.isError) {
+    return (
+      <LoadError
+        what="revenue by service"
+        onRetry={() => void q.refetch()}
+        retrying={q.isFetching}
+      />
+    );
+  }
   if (!q.data?.show) return null;
   const rows = q.data.rows;
   const total = rows.reduce((s, r) => s + r.cents, 0);

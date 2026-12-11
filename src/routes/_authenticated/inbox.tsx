@@ -17,6 +17,7 @@ import { listConcerns, CONCERN_CATEGORY_LABELS } from "@/lib/concerns.functions"
 import { getReviewQueueCount } from "@/lib/review-queue.functions";
 import { getDisputeQueue } from "@/lib/disputes.functions";
 import { listMyNotifications } from "@/lib/notifications-center.functions";
+import { LoadError } from "@/components/LoadError";
 import { formatDateTime } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
 import { threadsAwaitingReply } from "@/lib/inbox";
@@ -104,6 +105,17 @@ function InboxPage() {
     { notifications?: Array<Record<string, any>>; unread?: number } | null | undefined;
   const unreadAlerts = (alertData?.notifications ?? []).filter((n) => !n.read_at);
 
+  // A read that failed is not an empty list: its section says so with a Retry,
+  // and the header does not claim nothing is waiting.
+  const failed = {
+    messages: can("/messages") && threads.isError,
+    concerns: can("/concerns") && concerns.isError,
+    review: can("/review") && review.isError,
+    disputes: can("/disputes") && disputes.isError,
+    alerts: alerts.isError,
+  };
+  const anyFailed = Object.values(failed).some(Boolean);
+
   const total =
     (can("/messages") ? waitingThreads.length : 0) +
     (can("/concerns") ? openConcerns.length : 0) +
@@ -118,9 +130,11 @@ function InboxPage() {
           <InboxIcon className="h-6 w-6 shrink-0" /> Inbox
         </h1>
         <p className="text-sm text-muted-foreground">
-          {total === 0
-            ? "Nothing is waiting on you right now."
-            : `${total} thing${total === 1 ? "" : "s"} waiting on you, from every part of the app.`}
+          {total === 0 && anyFailed
+            ? ""
+            : total === 0
+              ? "Nothing is waiting on you right now."
+              : `${total} thing${total === 1 ? "" : "s"} waiting on you, from every part of the app.`}
         </p>
       </div>
 
@@ -128,6 +142,9 @@ function InboxPage() {
         <Section
           icon={<MessageSquare className="h-4 w-4 shrink-0" />}
           title="Texts waiting for a reply"
+          failed={failed.messages}
+          onRetry={() => void threads.refetch()}
+          what="your texts"
           count={waitingThreads.length}
           to="/messages"
           empty="Every conversation has had a reply."
@@ -154,6 +171,9 @@ function InboxPage() {
         <Section
           icon={<MessageCircleWarning className="h-4 w-4 shrink-0" />}
           title="Concerns and requests"
+          failed={failed.concerns}
+          onRetry={() => void concerns.refetch()}
+          what="your concerns and requests"
           count={openConcerns.length}
           to="/concerns"
           empty="No open concerns or re-clean requests."
@@ -176,6 +196,9 @@ function InboxPage() {
         <Section
           icon={<ClipboardCheck className="h-4 w-4 shrink-0" />}
           title="Needs review"
+          failed={failed.review}
+          onRetry={() => void review.refetch()}
+          what="what needs review"
           count={reviewCount}
           to="/review"
           empty="Nothing the app needs you to check."
@@ -191,6 +214,9 @@ function InboxPage() {
         <Section
           icon={<ShieldAlert className="h-4 w-4 shrink-0" />}
           title="Card disputes"
+          failed={failed.disputes}
+          onRetry={() => void disputes.refetch()}
+          what="your card disputes"
           count={disputeCount}
           to="/disputes"
           empty="No disputes waiting for an answer."
@@ -205,6 +231,9 @@ function InboxPage() {
       <Section
         icon={<Bell className="h-4 w-4 shrink-0" />}
         title="Unread alerts"
+        failed={failed.alerts}
+        onRetry={() => void alerts.refetch()}
+        what="your alerts"
         count={unreadAlerts.length}
         to="/notifications"
         empty="You're caught up on alerts."
@@ -230,6 +259,9 @@ function Section({
   to,
   empty,
   summary,
+  failed = false,
+  onRetry,
+  what,
   children,
 }: {
   icon: ReactNode;
@@ -238,6 +270,9 @@ function Section({
   to: string;
   empty: string;
   summary?: string;
+  failed?: boolean;
+  onRetry?: () => void;
+  what?: string;
   children?: ReactNode;
 }) {
   return (
@@ -251,18 +286,22 @@ function Section({
           <span className="truncate">{title}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1 text-sm">
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-              count > 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
-            }`}
-            data-inbox-count
-          >
-            {count}
-          </span>
+          {!failed && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                count > 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
+              }`}
+              data-inbox-count
+            >
+              {count}
+            </span>
+          )}
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </span>
       </Link>
-      {count === 0 ? (
+      {failed && onRetry ? (
+        <LoadError what={what ?? title.toLowerCase()} onRetry={onRetry} className="m-3" />
+      ) : count === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{empty}</p>
       ) : summary ? (
         <p className="px-4 py-3 text-sm">{summary}</p>
