@@ -8,6 +8,7 @@ import {
 import { DollarSign, TrendingUp, Building2, AlertCircle } from "lucide-react";
 import { getPlatformRevenueTrend } from "@/lib/platform.functions";
 import { pageTitle } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/revenue")({
   head: () => ({ meta: [{ title: pageTitle("Revenue", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -24,7 +25,7 @@ function RevenuePage() {
   const q = useQuery({ queryKey: ["platform", "revenue"], queryFn: () => fn() });
 
   if (q.isLoading) return <div className="text-sm text-muted-foreground">Loading revenue…</div>;
-  if (q.isError) return <div className="text-sm text-destructive">{(q.error as Error).message}</div>;
+  if (q.isError) return <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>;
   const d = q.data!;
   const chartData = d.months.map((m) => ({
     month: m.month.slice(2),

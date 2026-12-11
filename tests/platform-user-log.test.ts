@@ -71,7 +71,11 @@ beforeEach(() => {
 describe("getPlatformUserLog", () => {
   it("refuses a signed-in non-admin before reading anything", async () => {
     const rpc = as(false);
-    await expect(call()).rejects.toThrow("Forbidden");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The screen gets one plain sentence; the reason goes to the log (#1478).
+    await expect(call()).rejects.toThrow("This page could not load. Try again.");
+    expect(log).toHaveBeenCalledWith("getPlatformUserLog: load failed", "Forbidden");
+    log.mockRestore();
     expect(h.touched).toEqual([]);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("is_platform_admin", { _user_id: "me" });
@@ -106,7 +110,11 @@ describe("getPlatformUserLog", () => {
   it("raises a real failure from another source instead of hiding it", async () => {
     as(true);
     h.tables.platform_stripe_events = { error: { code: "XX000", message: "boom" } };
-    await expect(call()).rejects.toThrow("boom");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Still raised, not hidden: the page says one sentence, the log keeps "boom" (#1478).
+    await expect(call()).rejects.toThrow("This page could not load. Try again.");
+    expect(log).toHaveBeenCalledWith("getPlatformUserLog: load failed", expect.stringContaining("boom"));
+    log.mockRestore();
   });
 
   it("rejects a bad filter", async () => {

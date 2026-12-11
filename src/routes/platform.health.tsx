@@ -13,6 +13,7 @@ import { sendMonitoringTestError } from "@/lib/monitoring/test-error.functions";
 import { buildCommit } from "@/lib/build-commit";
 import { AccountDeletionCard } from "@/components/platform/AccountDeletionCard";
 import { OrgsWithoutOwnerCard } from "@/components/platform/OrgsWithoutOwnerCard";
+import { PAGE_LOAD_FAILED, SERVER_TEST_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/health")({
   head: () => ({ meta: [{ title: pageTitle("Health", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -34,7 +35,7 @@ function HealthPage() {
   useEffect(() => setCommit(buildCommit()), []);
 
   if (q.isLoading) return <div className="text-sm text-muted-foreground">Loading health…</div>;
-  if (q.isError) return <div className="text-sm text-destructive">{(q.error as Error).message}</div>;
+  if (q.isError) return <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>;
   const h = q.data!;
 
   const cards: Array<{
@@ -221,11 +222,13 @@ function MonitoringTestButton() {
       let serverPart: string;
       try {
         const { sent } = await serverTest();
-        serverPart = `Server: ${sent ? "sent" : "monitoring is off here"}`;
+        serverPart = `Server: ${sent ? "sent" : "monitoring is off here"}.`;
       } catch (e) {
-        serverPart = `Server: failed (${e instanceof Error ? e.message : String(e)})`;
+        // The real reason is for the log; the screen says one plain sentence (#1478).
+        console.error("monitoring test: server half failed", e);
+        serverPart = SERVER_TEST_FAILED;
       }
-      setResult(`Browser: ${client ? "sent" : "monitoring is off here"}. ${serverPart}.`);
+      setResult(`Browser: ${client ? "sent" : "monitoring is off here"}. ${serverPart}`);
     } finally {
       setBusy(false);
     }

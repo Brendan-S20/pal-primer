@@ -24,6 +24,7 @@ import {
   toPublicReviews,
   type QueuedDirectoryReview,
 } from "@/lib/directory-reviews";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const ONLY_A_MODERATOR = "Only a HoundStack moderator can do that.";
 
@@ -58,7 +59,8 @@ export const listDirectoryReviewQueue = createServerFn({ method: "GET" })
   .inputValidator((d) =>
     z.object({ status: z.enum(REVIEW_STATUSES).default("pending") }).parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    plainOnFailure("listDirectoryReviewQueue", PAGE_LOAD_FAILED, async () => {
     await assertModerator(context.supabase, context.userId);
     const { data: rows, error } = await (context.supabase as unknown as Rpc).rpc(
       "directory_review_queue",
@@ -66,7 +68,7 @@ export const listDirectoryReviewQueue = createServerFn({ method: "GET" })
     );
     if (error) throw new Error(error.message);
     return { reviews: (rows ?? []) as QueuedDirectoryReview[] };
-  });
+    }));
 
 export const moderateDirectoryReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

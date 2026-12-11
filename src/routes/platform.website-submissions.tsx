@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { titleHead } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/website-submissions")({
   head: () => titleHead("Website forms", "Platform admin"),
@@ -42,10 +43,6 @@ export const Route = createFileRoute("/platform/website-submissions")({
 });
 
 const ALL = "all";
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Failed";
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString(undefined, {
@@ -143,7 +140,7 @@ function WebsiteSubmissionsPage() {
           {q.isLoading ? (
             <div className="text-sm text-muted-foreground">Loading submissions...</div>
           ) : q.isError ? (
-            <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+            <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
           ) : rows.length === 0 ? (
             <div className="text-sm text-muted-foreground">No submissions yet.</div>
           ) : (

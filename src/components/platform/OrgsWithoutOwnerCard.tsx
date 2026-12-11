@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOrgsWithoutOwner } from "@/lib/platform-owners.functions";
+import { OWNERLESS_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export function OrgsWithoutOwnerCard() {
   const read = useServerFn(getOrgsWithoutOwner);
@@ -16,7 +17,7 @@ export function OrgsWithoutOwnerCard() {
         {q.isLoading && <p className="text-muted-foreground">Checking…</p>}
         {q.error && (
           <p className="text-destructive">
-            {q.error instanceof Error ? q.error.message : "Could not load"}
+            {OWNERLESS_LOAD_FAILED}
           </p>
         )}
         {q.data && q.data.count === 0 && (

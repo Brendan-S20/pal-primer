@@ -3,6 +3,7 @@ import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { tenantUserRows, type TenantUserRow } from "@/lib/platform-tenant-users";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -188,7 +189,8 @@ const idSchema = z.object({ organization_id: z.string().uuid() });
 export const getTenantDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => idSchema.parse(d))
-  .handler(async ({ data, context }): Promise<TenantDetail> => {
+  .handler(async ({ data, context }): Promise<TenantDetail> =>
+    plainOnFailure("getTenantDetail", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -230,7 +232,7 @@ export const getTenantDetail = createServerFn({ method: "GET" })
       deleted_at: org.deleted_at ?? null,
       users,
     };
-  });
+    }));
 
 // ── Notes ────────────────────────────────────────────────────────────
 export type TenantNote = {

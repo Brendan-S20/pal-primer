@@ -138,7 +138,11 @@ describe("access", () => {
   it("reads nothing for someone who is not a platform admin", async () => {
     seed(3);
     as(false);
-    await expect(read({ search: "a1" })).rejects.toThrow("Forbidden");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The screen gets one plain sentence; the reason goes to the log (#1478).
+    await expect(read({ search: "a1" })).rejects.toThrow("This page could not load. Try again.");
+    expect(log).toHaveBeenCalledWith("getPlatformAudit: load failed", "Forbidden");
+    log.mockRestore();
     expect(h.touched).toEqual([]);
     expect(h.listUsers).not.toHaveBeenCalled();
   });

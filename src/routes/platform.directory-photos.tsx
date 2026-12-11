@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { titleHead } from "@/lib/page-title";
 import { formatDateTime } from "@/lib/format";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 // The directory's photo moderation queue (#630; directory v2 step 5b). The same
 // model as /platform/directory-reviews: no photo is public until a HoundStack
@@ -93,7 +94,7 @@ function DirectoryPhotosPage() {
           {q.isLoading ? (
             <div className="text-sm text-muted-foreground">Loading photos...</div>
           ) : q.isError ? (
-            <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+            <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
           ) : rows.length === 0 ? (
             <div className="text-sm text-muted-foreground">Nothing here.</div>
           ) : (

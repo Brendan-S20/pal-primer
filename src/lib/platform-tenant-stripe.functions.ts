@@ -8,6 +8,7 @@ import {
   summarizeSubscription, summarizeConnectAccount,
   type StripeMode, type SubscriptionSummary, type ConnectSummary,
 } from "@/lib/platform-tenant-stripe";
+import { plainOnFailure, STRIPE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -49,7 +50,8 @@ const COLS =
 export const getTenantStripe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ organization_id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<TenantStripe> => {
+  .handler(async ({ data, context }): Promise<TenantStripe> =>
+    plainOnFailure("getTenantStripe", STRIPE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: org, error } = await supabaseAdmin
@@ -157,4 +159,4 @@ export const getTenantStripe = createServerFn({ method: "GET" })
     }
 
     return { stored, billing_key_mode: bMode, connect_key_mode: cMode, customer, subscription, connect };
-  });
+    }));

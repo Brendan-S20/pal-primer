@@ -5,6 +5,7 @@ import {
   USER_LOG_FILTERS, adminRow, authActionsFor, authRow, inviteRows, mergeLog, roleWords, rowMatches, stripeRow,
   type AuthLogEntry, type UserLogRow, type UserLogSource,
 } from "@/lib/platform-user-log";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -37,7 +38,8 @@ function isMissing(err: { code?: string; message?: string } | null): boolean {
 export const getPlatformUserLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => inputSchema.parse(d ?? {}))
-  .handler(async ({ data, context }): Promise<PlatformUserLog> => {
+  .handler(async ({ data, context }): Promise<PlatformUserLog> =>
+    plainOnFailure("getPlatformUserLog", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
@@ -166,4 +168,4 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
 
     const wanted = search ? rows.filter((r) => rowMatches(r, search)) : rows;
     return { ...mergeLog(wanted, limit, full), missing };
-  });
+    }));

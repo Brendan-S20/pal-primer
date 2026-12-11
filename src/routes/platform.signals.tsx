@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Building2, CreditCard, Link2, MapPin, Radar } from "lucide-react";
 import { titleHead } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/signals")({
   head: () => titleHead("Franchise signals", "Platform admin"),
@@ -153,7 +154,7 @@ function SignalsPage() {
           <Skeleton className="h-32 w-full" />
         </div>
       ) : q.error ? (
-        <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+        <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
       ) : !rows.length ? (
         <EmptyState
           icon={<Radar className="h-5 w-5 shrink-0" />}

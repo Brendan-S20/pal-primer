@@ -45,6 +45,7 @@ import { auditActorLabel } from "@/lib/platform-audit";
 import { pageTitle, useDocumentTitle } from "@/lib/page-title";
 import i18n from "@/lib/i18n";
 import { readableError } from "@/lib/readable-error";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/tenants/$id")({
   head: () => ({ meta: [{ title: pageTitle("Tenant", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -74,7 +75,7 @@ function TenantDetailPage() {
   );
 
   if (detail.isLoading) return <div className="text-sm text-muted-foreground">Loading tenant…</div>;
-  if (detail.isError) return <div className="text-sm text-destructive">{(detail.error as Error).message}</div>;
+  if (detail.isError) return <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>;
   const t = detail.data!;
 
   return (
