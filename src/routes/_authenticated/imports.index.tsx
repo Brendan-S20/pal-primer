@@ -38,6 +38,7 @@ import {
   mergeJobberVisits,
   withVisitMapping,
 } from "@/lib/import-jobber-visits";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/_authenticated/imports/")({
   head: () => titleHead("Import data"),
@@ -454,7 +455,7 @@ function NewImportWizard({ onCreated }: { onCreated: () => void }) {
       onCreated();
       navigate({ to: "/imports/$batchId", params: { batchId } });
     } catch (e: any) {
-      toast.error(e?.message ?? "Preview failed");
+      toast.error(readableError(e, "Preview failed"));
     } finally {
       setBusy(false);
     }

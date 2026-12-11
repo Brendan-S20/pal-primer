@@ -37,6 +37,8 @@ import { oneOffVisitNote } from "@/lib/one-off-booking";
 import { windowLabel } from "@/lib/walk-windows";
 import { isZonePriced, servicePriceCents, type Service } from "@/lib/services";
 import { useOrgToday } from "@/hooks/useOrgToday";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export type OneOffRequestTicket = {
   ticketId: string;
@@ -172,7 +174,7 @@ export function BookOneOffRequestDialog({
     },
     // The server refuses a blackout day, a non-work day or a date inside a
     // hold on this client, and says which.
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const pendingLink = ticket ? bookedUnlinked[ticket.ticketId] : undefined;

@@ -23,6 +23,7 @@ import { SaveStatus, useSaveStatus } from "@/components/SaveStatus";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
 
 // QuickBooks Online sync (Xero was dropped on 2026-10-09).
 //
@@ -99,7 +100,7 @@ function AccountingSettings() {
       const { url } = await startOAuth({ data: { provider: "quickbooks", origin: window.location.origin } });
       window.location.href = url;
     } catch (err: any) {
-      setMsg(err?.message ?? "Couldn't start connecting QuickBooks.");
+      setMsg(readableError(err, "Couldn't start connecting QuickBooks."));
       setBusy(false);
     }
   }
@@ -174,7 +175,7 @@ function AccountingSettings() {
       setDeposit(null);
       markSaved();
     } catch (err: any) {
-      setMsg(err?.message ?? "Couldn't save.");
+      setMsg(readableError(err, "Couldn't save."));
     } finally {
       setBusy(false);
     }

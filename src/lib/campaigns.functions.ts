@@ -24,6 +24,7 @@ import {
   type CampaignAudience,
   type CampaignContent,
 } from "@/lib/campaigns";
+import { writeRefused } from "@/lib/error-tag";
 
 export type CampaignStatus = "draft" | "sending" | "sent";
 
@@ -242,7 +243,7 @@ export const saveCampaignDraft = createServerFn({ method: "POST" })
         .eq("status", "draft")
         .select("id")
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "saveCampaignDraft");
       // RLS only lets a draft be updated, so no row means it has been sent.
       if (!row) throw new Error("This campaign has already been sent and can no longer be edited.");
       return { id: row.id as string };
@@ -252,7 +253,7 @@ export const saveCampaignDraft = createServerFn({ method: "POST" })
       .insert({ ...patch, organization_id: orgId, created_by: userId, status: "draft" })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "saveCampaignDraft");
     return { id: row.id as string };
   });
 
@@ -269,7 +270,7 @@ export const deleteCampaignDraft = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .eq("status", "draft")
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteCampaignDraft");
     if (!gone?.length) throw new Error("Only a draft can be deleted.");
     return { ok: true };
   });

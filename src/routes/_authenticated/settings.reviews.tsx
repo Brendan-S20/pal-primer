@@ -21,6 +21,8 @@ import {
   revealField,
   reviewUrlProblem,
 } from "@/lib/review-settings-form";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/settings/reviews")({
   head: () => titleHead("Reviews & referrals", "Settings"),
@@ -91,7 +93,7 @@ function ReviewsSettings() {
       toast.error(
         e.message.trim().startsWith("[")
           ? "Couldn't save. Check the fields above and try again."
-          : e.message,
+          : readableError(e, i18n.t("common.notSaved")),
       ),
   });
 

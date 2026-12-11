@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { qboRedirectUri, newOAuthState, OAUTH_STATE_TTL_MS } from "@/lib/qbo-redirect";
+import { writeRefused } from "@/lib/error-tag";
 
 /**
  * Start connecting QuickBooks Online. Returns Intuit's authorize URL for the
@@ -55,7 +56,7 @@ export const startAccountingOAuth = createServerFn({ method: "POST" })
       redirect_to: new URL(redirectUri).origin + "/settings/accounting",
       expires_at: new Date(Date.now() + OAUTH_STATE_TTL_MS).toISOString(),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "startAccountingOAuth");
 
     return { url: qboAuthorizeUrl(discovery, { clientId: credentials.clientId, redirectUri, state }) };
   });

@@ -28,6 +28,7 @@ import {
   mileageAmountCents,
   monthBounds,
 } from "@/lib/expenses";
+import { writeRefused } from "@/lib/error-tag";
 
 type Db = any;
 
@@ -250,7 +251,7 @@ export const createExpense = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("expenses")
       .upsert(row, { onConflict: "id", ignoreDuplicates: true });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createExpense");
     return { id: data.id };
   });
 
@@ -287,7 +288,7 @@ export const updateExpense = createServerFn({ method: "POST" })
       .update(patch)
       .eq("id", data.id)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateExpense");
     if (!updated?.length) throw new Error("You can only change your own expenses.");
 
     // A replaced receipt leaves nothing behind. Best effort: the row is right
@@ -312,7 +313,7 @@ export const deleteExpense = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .select("id, receipt_path");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteExpense");
     if (!gone?.length) throw new Error("You can only delete your own expenses.");
     const path = gone[0].receipt_path as string | null;
     if (path) await supabase.storage.from("expense-receipts").remove([path]);
@@ -334,6 +335,6 @@ export const setMileageRate = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ mileage_rate_cents: rateCents })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setMileageRate");
     return { rateCents };
   });

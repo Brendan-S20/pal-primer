@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Send an SMS asking the client to leave a Google review. Idempotent (90-day window). */
 export const sendReviewRequest = createServerFn({ method: "POST" })
@@ -205,7 +206,7 @@ export const updateReviewSettings = createServerFn({ method: "POST" })
         review_ask_template: data.reviewAskTemplate,
       })
       .eq("id", data.organizationId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateReviewSettings");
     return { ok: true };
   });
 

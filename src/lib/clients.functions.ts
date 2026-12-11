@@ -1768,7 +1768,7 @@ export const onboardClient = createServerFn({ method: "POST" })
       })
       .select("id, portal_token")
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "onboardClient");
     const clientId = cRow.id as string;
 
     // All-or-nothing for the RECORD. The four writes below are separate
@@ -1870,7 +1870,7 @@ export const onboardClient = createServerFn({ method: "POST" })
       .single();
     if (pErr) {
       await undoClient();
-      throw new Error(pErr.message);
+      throw writeRefused(pErr, "onboardClient");
     }
     const propertyId = pRow.id as string;
 
@@ -1891,7 +1891,7 @@ export const onboardClient = createServerFn({ method: "POST" })
       );
       if (wsErr) {
         await undoClient();
-        throw new Error(wsErr.message);
+        throw writeRefused(wsErr, "onboardClient");
       }
     }
 
@@ -1911,7 +1911,7 @@ export const onboardClient = createServerFn({ method: "POST" })
       const { error: dErr } = await supabase.from("dogs").insert(rows);
       if (dErr) {
         await undoClient();
-        throw new Error(dErr.message);
+        throw writeRefused(dErr, "onboardClient");
       }
     }
 
@@ -1975,7 +1975,7 @@ export const onboardClient = createServerFn({ method: "POST" })
         : await supabase.from("subscriptions").insert(planRow).select("id").single();
       if (sErr) {
         await undoClient();
-        throw new Error(sErr.message);
+        throw writeRefused(sErr, "onboardClient");
       }
 
       // An active service must have visits (QA follow-up 1.6): generate the
@@ -2206,12 +2206,12 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
         .from("properties")
         .delete()
         .eq("client_id", data.clientId);
-      if (pDelErr) throw new Error(pDelErr.message);
+      if (pDelErr) throw writeRefused(pDelErr, "deleteClientIfNoHistory");
     }
     const nDel = await supabase.from("client_notes").delete().eq("client_id", data.clientId);
     if (nDel.error) throw new Error(nDel.error.message);
     const { error } = await supabase.from("clients").delete().eq("id", data.clientId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteClientIfNoHistory");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {

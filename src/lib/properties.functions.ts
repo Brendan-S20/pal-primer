@@ -195,7 +195,7 @@ export const createProperty = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createProperty");
 
     if (data.boundary) {
       // Boundary drives yard size (DB trigger) and the time estimate.
@@ -361,7 +361,7 @@ export const updateProperty = createServerFn({ method: "POST" })
         ...geoPatch,
       })
       .eq("id", data.propertyId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateProperty");
 
     // A tech going there TODAY hears that the gate code, the do-not-enter
     // rule or the hazard notes changed (never the code itself: a push is on
@@ -737,7 +737,7 @@ export const updatePropertyBoundary = createServerFn({ method: "POST" })
       } as any)
       .eq("id", data.propertyId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updatePropertyBoundary");
 
     // Boundary drives the derived yard size (DB trigger) and the estimated
     // time; keep the estimate in sync unless a manual override is in place.
@@ -893,7 +893,7 @@ export const setPropertyZoneOverride = createServerFn({ method: "POST" })
             zone_override_by: userId,
           };
     const { error } = await supabase.from("properties").update(patch).eq("id", prop.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPropertyZoneOverride");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {
@@ -955,7 +955,7 @@ export const setPropertyEstimateOverride = createServerFn({ method: "POST" })
       )
       .eq("id", data.propertyId)
       .select("id, organization_id, client_id, street");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPropertyEstimateOverride");
     const row = rows?.[0];
     if (!row) throw new Error("Property not found");
 

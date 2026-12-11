@@ -607,7 +607,7 @@ export const markQuoteConverted = createServerFn({ method: "POST" })
       .eq("status", "accepted")
       .is("converted_at", null)
       .select("id, number");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "markQuoteConverted");
     const q = rows?.[0];
     if (q) {
       const { logActivity } = await import("@/lib/activity.server");
@@ -689,7 +689,7 @@ export const invoiceQuoteOneTimeCharges = createServerFn({ method: "POST" })
       // Somebody else's press got there first, or the stamp failed. Either
       // way this invoice must not stand beside theirs.
       await supabase.from("invoices").delete().eq("id", inv.invoiceId);
-      if (wErr) throw new Error(wErr.message);
+      if (wErr) throw writeRefused(wErr, "invoiceQuoteOneTimeCharges");
       const { data: again } = await supabase
         .from("quotes")
         .select("one_time_invoice_id")

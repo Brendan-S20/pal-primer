@@ -155,7 +155,7 @@ export const linkRecleanVisit = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "linkRecleanVisit");
     // An UPDATE that matched nothing is a success to Postgres; see
     // org-write.server.ts for why that is not allowed to read as one here.
     if (!updated || updated.length === 0)
@@ -217,7 +217,7 @@ export const linkOneOffBooking = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "linkOneOffBooking");
     // An UPDATE that matched nothing is a success to Postgres; see
     // org-write.server.ts for why that is not allowed to read as one here.
     if (!updated || updated.length === 0)

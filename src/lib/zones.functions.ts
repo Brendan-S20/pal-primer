@@ -516,7 +516,7 @@ export const createZone = createServerFn({ method: "POST" })
       .insert(insertRow)
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createZone");
 
     // A new zone can capture existing properties immediately.
     const propertiesUpdated = await redetectBestEffort(supabase, orgId, userId);
@@ -868,7 +868,7 @@ export const updateZone = createServerFn({ method: "POST" })
       .update(patch as any)
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateZone");
 
     // Changed coverage can re-assign existing properties. (Priority is not
     // written here: reorderZones is its only writer, #927.)
@@ -957,7 +957,7 @@ export const deleteZone = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteZone");
 
     // Properties in the deleted zone can fall to another zone (or none).
     const propertiesUpdated = await redetectBestEffort(supabase, orgId, userId);

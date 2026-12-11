@@ -1714,7 +1714,7 @@ async function markSuperseded(supabase: SupabaseClient<Database>, batchId: strin
     .eq("id", batchId)
     .eq("status", "previewing")
     .is("commit_started_at", null);
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "markSuperseded");
 }
 
 // ---------- Server functions ----------
@@ -1958,7 +1958,7 @@ export const previewImport = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (bErr) throw new Error(bErr.message);
+    if (bErr) throw writeRefused(bErr, "previewImport");
     const batchId = batch.id as string;
 
     // A dog's client: the old system's id, then the client's email, phone,
@@ -2126,7 +2126,7 @@ export const previewImport = createServerFn({ method: "POST" })
     for (let i = 0; i < rowsToInsert.length; i += 500) {
       const chunk = rowsToInsert.slice(i, i + 500);
       const { error: iErr } = await supabase.from("import_rows").insert(chunk);
-      if (iErr) throw new Error(iErr.message);
+      if (iErr) throw writeRefused(iErr, "previewImport");
     }
 
     const stats = { total: data.rows.length, create, update, skip, errors };

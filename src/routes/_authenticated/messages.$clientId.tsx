@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { formatDateTime } from "@/lib/format";
 import { pageTitle, titleHead, useDocumentTitle } from "@/lib/page-title";
 import { useClientTexting } from "@/hooks/useClientTexting";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/messages/$clientId")({
   head: () => titleHead("Conversation", "Messages"),
@@ -47,7 +49,7 @@ function Thread() {
       qc.invalidateQueries({ queryKey: ["messages", clientId] });
       qc.invalidateQueries({ queryKey: ["message-threads"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (isLoading) return <p className="text-muted-foreground">Loading…</p>;

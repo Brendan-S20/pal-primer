@@ -543,7 +543,7 @@ function StaffCardSetup({ clientId, onDone }: { clientId: string; onDone: () => 
 
   if (q.isLoading)
     return <p className="text-sm text-muted-foreground">Loading secure card form…</p>;
-  if (q.error) return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
+  if (q.error) return <p className="text-sm text-destructive">{readableError(q.error, "Couldn't open the secure card form.")}</p>;
   if (!q.data || !stripePromise) return null;
 
   return (

@@ -399,7 +399,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
           .eq("id", invite.id)
           .eq("organization_id", orgId)
           .eq("status", "pending");
-        if (nameError && !isMissingInviteeName(nameError)) throw new Error(nameError.message);
+        if (nameError && !isMissingInviteeName(nameError)) throw writeRefused(nameError, "createOrgInvite");
       }
       const r = await renewAndResend(context.supabase, orgId, invite);
       return { id: invite.id as string, resent: true, ...r };
@@ -421,7 +421,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
         .eq("id", old.id)
         .eq("organization_id", orgId)
         .eq("status", "pending");
-      if (revokeError) throw new Error(revokeError.message);
+      if (revokeError) throw writeRefused(revokeError, "createOrgInvite");
     }
 
     const invite = {
@@ -586,7 +586,7 @@ export const setStaffRouting = createServerFn({ method: "POST" })
       .eq("id", data.staffId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStaffRouting");
     refuseUnwrittenStaff(rows);
     return { ok: true };
   });

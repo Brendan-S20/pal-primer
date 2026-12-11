@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { z } from "zod";
+import { writeRefused } from "@/lib/error-tag";
 
 async function requireOwnerOrManager(supabase: any, userId: string): Promise<string> {
   return (await requirePermission(supabase, userId, "view_financials")).orgId;
@@ -79,7 +80,7 @@ export const updateDigestSettings = createServerFn({ method: "POST" })
       .from("organizations")
       .update(patch as any)
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateDigestSettings");
     return { ok: true };
   });
 

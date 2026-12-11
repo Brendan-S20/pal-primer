@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
 import { COAT_TYPES, PET_SIZES, type GroomRule } from "@/lib/groom";
 import { newServiceSizeRule } from "@/lib/db-insert";
+import { writeRefused } from "@/lib/error-tag";
 
 export type ServiceSizeRule = GroomRule & {
   id: string;
@@ -90,6 +91,6 @@ export const deleteServiceSizeRule = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("service_id", data.serviceId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteServiceSizeRule");
     return { ok: true };
   });

@@ -43,7 +43,7 @@ export const addBlackout = createServerFn({ method: "POST" })
       blackout_on: data.blackoutOn,
       reason: data.reason || null,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addBlackout");
     return { ok: true };
   });
 
