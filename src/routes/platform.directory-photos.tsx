@@ -7,6 +7,7 @@ import { Check, X } from "lucide-react";
 import {
   listDirectoryPhotoQueue,
   moderateDirectoryPhoto,
+  PHOTO_NOT_UPDATED,
   type QueuedDirectoryPhoto,
 } from "@/lib/directory-photos.functions";
 import { DIRECTORY_PHOTO_STATUSES, type DirectoryPhotoStatus } from "@/lib/directory";
@@ -16,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { titleHead } from "@/lib/page-title";
 import { formatDateTime } from "@/lib/format";
 import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { readableError } from "@/lib/readable-error";
 
 // The directory's photo moderation queue (#630; directory v2 step 5b). The same
 // model as /platform/directory-reviews: no photo is public until a HoundStack
@@ -56,7 +58,9 @@ function DirectoryPhotosPage() {
       toast.success(v.approve ? "Approved: the photo is public" : "Rejected: it will not show");
       qc.invalidateQueries({ queryKey: ["platform", "directory-photos"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
+    // The server already says one plain sentence by case (#1481); a dropped
+    // connection or anything else falls back to this one.
+    onError: (e: unknown) => toast.error(readableError(e, PHOTO_NOT_UPDATED)),
   });
 
   const rows = q.data?.photos ?? [];

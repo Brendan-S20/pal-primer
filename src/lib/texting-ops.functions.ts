@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RegistrationStatus } from "@/lib/texting-registration";
 import { QUEUE_STATUSES, sortTextingQueue } from "@/lib/texting-rejection";
 import { canSubmit } from "@/lib/texting-registration";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 // site-r2-05: the admin/ops half of "Under review". A business that has
 // added Managed texting and submitted its details waits here until a
@@ -23,7 +24,7 @@ import { canSubmit } from "@/lib/texting-registration";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "texting-ops");
   if (!data) throw new Error("Forbidden");
 }
 

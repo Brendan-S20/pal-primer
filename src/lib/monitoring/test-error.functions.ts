@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 // The "send a test error" button on /platform/health, server half. Platform
 // admins only: checked here, not just by the route, because a server function
@@ -14,7 +15,7 @@ export const sendMonitoringTestError = createServerFn({ method: "POST" })
     const { data, error } = await context.supabase.rpc("is_platform_admin", {
       _user_id: context.userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw accessNotChecked(error, "test-error");
     if (!data) throw new Error("Forbidden");
 
     const [{ sendServerTestError }, { getRequest }] = await Promise.all([

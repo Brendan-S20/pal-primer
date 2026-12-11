@@ -251,7 +251,7 @@ describe("photo moderation in /platform/directory-photos", () => {
         data: { id: PHOTO, approve: true },
         context: { supabase: sb, userId: "mod" },
       }),
-    ).rejects.toThrow("boom");
+    ).rejects.toThrow("That photo could not be updated. Try again.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

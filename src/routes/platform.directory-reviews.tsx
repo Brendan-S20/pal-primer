@@ -7,6 +7,7 @@ import { Check, X } from "lucide-react";
 import {
   listDirectoryReviewQueue,
   moderateDirectoryReview,
+  REVIEW_NOT_UPDATED,
 } from "@/lib/directory-reviews.functions";
 import {
   REVIEW_REJECTION_LABEL,
@@ -22,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { titleHead } from "@/lib/page-title";
 import { formatDateTime } from "@/lib/format";
 import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { readableError } from "@/lib/readable-error";
 
 // The directory's review moderation queue (#630). Brendan, 2026-11-09:
 // "a review is never public until a moderator approves it", and Brendan is
@@ -61,7 +63,9 @@ function DirectoryReviewsPage() {
       toast.success(v.approve ? "Approved: the review is public" : "Rejected: it will not show");
       qc.invalidateQueries({ queryKey: ["platform", "directory-reviews"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
+    // The server already says one plain sentence by case (#1481); a dropped
+    // connection or anything else falls back to this one.
+    onError: (e: unknown) => toast.error(readableError(e, REVIEW_NOT_UPDATED)),
   });
 
   const rows = q.data?.reviews ?? [];

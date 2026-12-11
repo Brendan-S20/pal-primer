@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 // One row per custom email domain shared by 2+ organizations — the tell-tale
 // that separate signups are really one multi-location operator (BUILD-6).
@@ -28,7 +28,7 @@ export type FranchiseSignalRow = {
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-signals");
   if (!data) throw new Error("Forbidden");
 }
 

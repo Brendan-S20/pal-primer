@@ -5,11 +5,11 @@ import {
   USER_LOG_FILTERS, adminRow, authActionsFor, authRow, inviteRows, mergeLog, roleWords, rowMatches, stripeRow,
   type AuthLogEntry, type UserLogRow, type UserLogSource,
 } from "@/lib/platform-user-log";
-import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-user-log");
   if (!data) throw new Error("Forbidden");
 }
 

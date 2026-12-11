@@ -13,6 +13,7 @@ import {
   updatePlatformPlan,
 } from "@/lib/platform.functions";
 import { reassignAllBillingTiers } from "@/lib/platform-billing.functions";
+import { TIERS_NOT_UPDATED } from "@/lib/admin-load-error";
 import {
   normalizePlanSlug,
   planMirrorState,
@@ -212,7 +213,7 @@ function PlansPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform"] });
     },
-    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
+    onError: (e: Error) => toast.error(readableError(e, TIERS_NOT_UPDATED)),
   });
 
   // ── WHY is_active NEEDS ITS OWN ACTION ──────────────────────────────────

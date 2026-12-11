@@ -139,9 +139,19 @@ describe("the server functions", () => {
   it.each([
     ["a business owner", false],
     ["an unknown answer", null],
-    ["a failed check", true, { message: "boom" }],
-  ] as const)("refuse %s", async (_l, answer, error = null) => {
-    await expect(assertModerator(rpcClient(answer, error), "u1")).rejects.toThrow(ONLY_A_MODERATOR);
+  ] as const)("refuse %s", async (_l, answer) => {
+    await expect(assertModerator(rpcClient(answer, null), "u1")).rejects.toThrow(ONLY_A_MODERATOR);
+  });
+
+  // A check that could not run is not a refusal (#1481): it says so, and the
+  // RPC's own text goes to the log.
+  it("refuse a failed check, saying the access could not be checked", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(assertModerator(rpcClient(true, { message: "boom" }), "u1")).rejects.toThrow(
+      new Error("Your access could not be checked. Try again."),
+    );
+    expect(log).toHaveBeenCalledWith("assertModerator: admin check failed", "boom");
+    log.mockRestore();
   });
 
   it("ask before every other call, on the caller's own client", () => {

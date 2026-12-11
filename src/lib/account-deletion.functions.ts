@@ -1,16 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { accessNotChecked, DELETION_PREVIEW_FAILED, plainOnFailure } from "@/lib/admin-load-error";
 
 // The production dry run the owner reads before switching the deletion job on
 // (NP-12). Platform admins only. Counts; never deletes, whatever the switches
 // in src/lib/account-deletion.server.ts say.
 export const previewAccountDeletion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) =>
+    plainOnFailure("previewAccountDeletion", DELETION_PREVIEW_FAILED, async () => {
     const { data, error } = await (context.supabase as any).rpc("is_platform_admin", {
       _user_id: context.userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw accessNotChecked(error, "account-deletion");
     if (!data) throw new Error("Forbidden");
     const { runAccountDeletion } = await import("@/lib/account-deletion.server");
     const report = await runAccountDeletion({ forceDryRun: true });
@@ -33,4 +35,4 @@ export const previewAccountDeletion = createServerFn({ method: "POST" })
         .limit(20),
     ]);
     return { report, recentPurges: purges ?? [], keptConsents: consents ?? [] };
-  });
+    }));

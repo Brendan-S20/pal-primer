@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TextingReadiness } from "@/lib/texting-readiness";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 // #1003: Platform > Add-ons "Texting readiness". Platform admins only, checked
 // against is_platform_admin like every other /platform function. Returns
@@ -15,7 +16,7 @@ type RpcClient = {
 
 async function assertPlatformAdmin(supabase: RpcClient, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "texting-readiness");
   if (!data) throw new Error("Forbidden");
 }
 
