@@ -8,6 +8,7 @@
 
 import { missedMedNotice } from "@/lib/sit-report";
 import { myDayLink, routeThreadId, visitThreadId } from "@/lib/field-notify";
+import { errorTag } from "@/lib/error-tag";
 
 /** Who hears it: the people who run the day, as for a skipped stop. */
 const OFFICE = ["owner", "office_manager", "dispatcher"] as const;
@@ -75,7 +76,7 @@ export async function notifyMissedMed(input: {
     });
     return { told: r.inserted.length };
   } catch (err) {
-    console.warn("[sit-notify] missed medication not told", input.entryId, err);
+    console.warn("[sit-notify] missed medication not told", input.entryId, errorTag(err));
     return { told: 0 };
   }
 }

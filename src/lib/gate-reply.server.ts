@@ -1,5 +1,6 @@
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { textsTo, type SentText } from "@/lib/platform-replies";
+import { errorTag } from "@/lib/error-tag";
 
 /** The dogs-secured handshake: a client answers "on my way" with ENT (the dogs
  *  are in, come in) or DNE (do not enter).
@@ -71,7 +72,7 @@ export async function answerGateReply(p: {
         link: "/my-day",
       });
     } catch (e) {
-      console.error("DNE notification failed", (e as Error).message);
+      console.error("DNE notification failed", errorTag(e));
     }
     return `${p.brand}: Got it, we will not enter today. We'll be in touch about rescheduling.`;
   }

@@ -37,6 +37,7 @@ import {
   quoteRespondErrorMessage,
   quoteTotals,
 } from "@/lib/quotes";
+import { errorTag } from "@/lib/error-tag";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -915,7 +916,7 @@ export const respondToPublicQuote = createServerFn({ method: "POST" })
           link: `/quotes/${r.quote_id}`,
         });
       } catch (e) {
-        console.error("quote response notification failed", (e as Error).message);
+        console.error("quote response notification failed", errorTag(e));
       }
       try {
         const { logActivity } = await import("@/lib/activity.server");
@@ -930,7 +931,7 @@ export const respondToPublicQuote = createServerFn({ method: "POST" })
           meta: { quoteId: r.quote_id },
         });
       } catch (e) {
-        console.error("quote response activity failed", (e as Error).message);
+        console.error("quote response activity failed", errorTag(e));
       }
     }
 

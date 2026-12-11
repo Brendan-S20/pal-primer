@@ -20,6 +20,7 @@
 
 import type { ReceptionistStore } from "@/lib/receptionist-booking.types";
 import { RECEPTIONIST_ACTOR } from "@/lib/receptionist-booking.types";
+import { errorTag } from "@/lib/error-tag";
 
 const OFFERS = "ai_receptionist_offers";
 
@@ -309,7 +310,7 @@ export function supabaseReceptionistStore(
           eventKey: a.eventKey,
         });
       } catch (e) {
-        console.error("[receptionist] office notification failed", (e as Error).message);
+        console.error("[receptionist] office notification failed", errorTag(e));
       }
     },
   };

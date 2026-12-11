@@ -21,6 +21,7 @@
 // reminder behind it until then.
 import { enqueueAppEmail } from "@/lib/email/enqueue.server";
 import { campaignIdempotencyKey, normalizeEmail, type AudienceClient } from "@/lib/campaigns";
+import { errorTag } from "@/lib/error-tag";
 
 async function admin() {
   // The service role, because email_campaign_recipients and the functions
@@ -147,7 +148,7 @@ export async function feedCampaignLane(
       if (uErr)
         console.error("campaign recipient update failed", {
           id: r.recipient_id,
-          error: uErr.message,
+          error: errorTag(uErr),
         });
       if (outcome.ok) queued++;
       else skipped++;

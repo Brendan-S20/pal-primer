@@ -1,5 +1,6 @@
 // Stay emails use the existing queue, opt-outs and once-per-key send log.
 import { addDays, stayDatesLabel } from "@/lib/stays";
+import { errorTag } from "@/lib/error-tag";
 
 async function sendStayNotice(stayId: string, kind: "confirmed" | "ending") {
   const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
@@ -47,7 +48,7 @@ export async function notifyStayConfirmed(stayId: string): Promise<void> {
       console.error("stay confirmation email failed", stayId, result.reason);
     }
   } catch (error) {
-    console.error("stay confirmation email failed", stayId, error);
+    console.error("stay confirmation email failed", stayId, errorTag(error));
   }
 }
 
@@ -74,7 +75,7 @@ export async function notifyStaysEnding(orgId: string, today: string): Promise<n
     try {
       if ((await sendStayNotice(stay.id, "ending"))?.ok) queued++;
     } catch (error) {
-      console.error("stay ending email failed", stay.id, error);
+      console.error("stay ending email failed", stay.id, errorTag(error));
     }
   }
   return queued;

@@ -9,6 +9,7 @@ import { shareCallerLookups } from "@/lib/caller-lookup.server";
 import { buildClientNamePatch } from "@/lib/client-name";
 import { optedOutByStop } from "@/lib/sms-keywords";
 import { needsANamedDog, SERVER_NEEDS_A_NAMED_DOG, storedDogBreed } from "@/lib/new-client-dogs";
+import { errorTag } from "@/lib/error-tag";
 
 /**
  * Whether a new client is sent the welcome email: only when the person
@@ -2018,7 +2019,7 @@ export const onboardClient = createServerFn({ method: "POST" })
         created_by: userId,
       });
       if (nErr) {
-        console.error("office note on new client failed", nErr);
+        console.error("office note on new client failed", errorTag(nErr));
         officeNoteSaved = false;
       }
     }
@@ -2109,7 +2110,7 @@ export const onboardClient = createServerFn({ method: "POST" })
           );
         }
       } catch (e) {
-        console.error("welcome email failed", e);
+        console.error("welcome email failed", errorTag(e));
       }
     }
 

@@ -1,4 +1,5 @@
 import { clientSmsConsentWording, type ClientSmsConsentWording } from "@/lib/client-sms-consent";
+import { errorTag } from "@/lib/error-tag";
 
 /** The consent wording for one business, read with the service role: its
  *  name, and the Terms and Privacy pages from its texting registration. Not
@@ -66,6 +67,6 @@ export async function sendOptInConfirmation(orgId: string, clientId: string): Pr
       status: res.status || "sent",
     });
   } catch (e) {
-    console.warn("opt-in confirmation text not sent", (e as Error).message);
+    console.warn("opt-in confirmation text not sent", errorTag(e));
   }
 }

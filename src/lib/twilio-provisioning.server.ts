@@ -68,6 +68,7 @@ import {
   type RegistrationDetails,
   type RegistrationStatus,
 } from "@/lib/texting-registration";
+import { errorTag } from "@/lib/error-tag";
 
 const API = "https://api.twilio.com/2010-04-01";
 const TRUST_HUB = "https://trusthub.twilio.com/v1";
@@ -1021,7 +1022,7 @@ export async function activateTexting(orgId: string, reg: any): Promise<void> {
       link: "/settings/sms",
     });
   } catch (e) {
-    console.warn("texting approval notice failed", (e as Error).message);
+    console.warn("texting approval notice failed", errorTag(e));
   }
 }
 
@@ -1142,7 +1143,7 @@ async function alertRejection(
       });
     }
   } catch (e) {
-    console.error("texting rejection email failed", (e as Error).message);
+    console.error("texting rejection email failed", errorTag(e));
   }
 
   try {
@@ -1155,7 +1156,7 @@ async function alertRejection(
       link: "/settings/sms",
     });
   } catch (e) {
-    console.warn("texting rejection notice failed", (e as Error).message);
+    console.warn("texting rejection notice failed", errorTag(e));
   }
 }
 

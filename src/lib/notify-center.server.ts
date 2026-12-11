@@ -1,3 +1,4 @@
+import { errorTag } from "@/lib/error-tag";
 // Server-only helpers to emit in-app notifications. Rows are fanned out one per
 // recipient user so RLS stays trivial. Call from webhooks / RPCs / server fns
 // (best-effort — a notification failure must never block the triggering action).
@@ -220,20 +221,20 @@ async function insertRows(admin: any, ids: string[], n: NotifyInput): Promise<st
       // Not pushed: without the row there is no way to know whether this
       // event was already told, and a push repeated on every retry or GPS
       // ping is the noise this key exists to stop.
-      console.error("notifyUsers insert failed", error.message);
+      console.error("notifyUsers insert failed", errorTag(error));
       return [];
     }
     const { error: oldErr } = await admin.from("app_notifications").insert(base);
-    if (oldErr) console.error("notifyUsers insert failed", oldErr.message);
+    if (oldErr) console.error("notifyUsers insert failed", errorTag(oldErr));
     return ids;
   }
 
   const { error } = await admin.from("app_notifications").insert(withKeys);
   if (error && n.threadId && isSchemaBehind(error)) {
     const { error: oldErr } = await admin.from("app_notifications").insert(base);
-    if (oldErr) console.error("notifyUsers insert failed", oldErr.message);
+    if (oldErr) console.error("notifyUsers insert failed", errorTag(oldErr));
   } else if (error) {
-    console.error("notifyUsers insert failed", error.message);
+    console.error("notifyUsers insert failed", errorTag(error));
   }
   // As it always has: the push is the half that matters on a phone, and a
   // failed centre row does not stop it.
@@ -271,7 +272,7 @@ async function pushToUsers(ids: string[], n: NotifyInput): Promise<string[]> {
     );
     return ids;
   } catch (e) {
-    console.error("notifyUsers push failed", e);
+    console.error("notifyUsers push failed", errorTag(e));
     return [];
   }
 }

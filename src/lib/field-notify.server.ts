@@ -48,6 +48,7 @@ import {
 import { DEFAULT_ORG_TIMEZONE, orgLocalMinutes, orgLocalTime, orgToday } from "@/lib/org-day";
 import { orgHasStartPoint } from "@/lib/start-point.server";
 import { statableWindow } from "@/lib/start-point-eta";
+import { errorTag } from "@/lib/error-tag";
 
 type Admin = { from: (table: string) => any };
 
@@ -326,7 +327,7 @@ export async function startRouteWatch(input: {
           await notifyRouteChanges(db, clock, changes, input.actorUserId, input.push);
           return changes.map((c) => ({ staffId: c.staffId, day: c.day }));
         } catch (e) {
-          console.warn("[field-notify] route change not told", e);
+          console.warn("[field-notify] route change not told", errorTag(e));
           return [];
         }
       },
@@ -435,7 +436,7 @@ export async function notifyAccessChanged(input: {
       });
     }
   } catch (e) {
-    console.warn("[field-notify] access change not told", e);
+    console.warn("[field-notify] access change not told", errorTag(e));
   }
 }
 
@@ -521,7 +522,7 @@ export async function notifyVisitSkipped(input: {
       exceptUserId: input.actorUserId,
     });
   } catch (e) {
-    console.warn("[field-notify] skip not told", e);
+    console.warn("[field-notify] skip not told", errorTag(e));
   }
   await afterStopResolved(input);
 }
@@ -991,6 +992,6 @@ export async function notifyFieldCollection(input: {
       exceptUserId: input.actorUserId,
     });
   } catch (e) {
-    console.warn("[field-notify] collection not told", e);
+    console.warn("[field-notify] collection not told", errorTag(e));
   }
 }

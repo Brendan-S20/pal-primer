@@ -79,6 +79,7 @@ import {
   type ExistingRecords,
 } from "@/lib/import-commit-guard";
 import { reportNotForImport } from "@/lib/import-file-table";
+import { errorTag } from "@/lib/error-tag";
 
 // Bulk import creates/overwrites client data — every function in this file
 // is gated on manage_imports, matching the /imports route boundary.
@@ -2461,7 +2462,7 @@ export const commitImport = createServerFn({ method: "POST" })
           } catch (ge) {
             console.error(
               "import: batch geocode failed; geocoding row by row",
-              (ge as Error).message,
+              errorTag(ge),
             );
           }
         }
@@ -2681,7 +2682,7 @@ export const commitImport = createServerFn({ method: "POST" })
             // Non-fatal: the client is created; a failed property shouldn't
             // roll back the client. Logged for follow-up.
             if (oneErr) {
-              console.error("import: property create failed", oneErr.message);
+              console.error("import: property create failed", errorTag(oneErr));
               continue;
             }
             if (p.latitude == null) unpinned += 1;
@@ -2702,7 +2703,7 @@ export const commitImport = createServerFn({ method: "POST" })
           }
           for (const d of chunk) {
             const { error: oneErr } = await supabase.from("dogs").insert(d);
-            if (oneErr) console.error("import: pet create failed", oneErr.message);
+            if (oneErr) console.error("import: pet create failed", errorTag(oneErr));
             else pets += 1;
           }
         }
@@ -3106,7 +3107,7 @@ export const commitImport = createServerFn({ method: "POST" })
                     created_by: userId,
                   })),
                 );
-                if (nErr) console.error("import: plan note failed", nErr.message);
+                if (nErr) console.error("import: plan note failed", errorTag(nErr));
               }
             }
           } else if (entity === "balances") {

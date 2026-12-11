@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
+import { errorTag } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -269,7 +270,7 @@ export const resyncMySeats = createServerFn({ method: "POST" })
           link: "/settings/users",
         });
       } catch (e) {
-        console.error("teammate-joined notification failed", (e as Error).message);
+        console.error("teammate-joined notification failed", errorTag(e));
       }
     } catch (e) {
       seats = { state: "failed" };

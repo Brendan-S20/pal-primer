@@ -35,6 +35,7 @@ import type { AppRole } from "@/hooks/useMyRole";
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 import { LEAD_SOURCE } from "@/lib/new-customer-form";
 import { frequencyLabel } from "@/lib/frequency-request";
+import { errorTag } from "@/lib/error-tag";
 
 export const LEAD_NOTICE_TYPE = "lead";
 
@@ -102,7 +103,7 @@ export async function notifyOfficeOfNewLead(lead: NewLead): Promise<void> {
       eventKey: `lead:${lead.leadId}`,
     });
   } catch (e) {
-    console.error("new lead notification failed", lead.orgId, lead.leadId, e);
+    console.error("new lead notification failed", lead.orgId, lead.leadId, errorTag(e));
   }
 }
 
@@ -151,6 +152,6 @@ export async function notifyOfficeOfRepeatLead(lead: RepeatLead): Promise<void> 
       eventKey: repeatLeadEventKey(lead.leadId, lead.requestId),
     });
   } catch (e) {
-    console.error("repeat lead notification failed", lead.orgId, lead.leadId, e);
+    console.error("repeat lead notification failed", lead.orgId, lead.leadId, errorTag(e));
   }
 }

@@ -10,6 +10,7 @@ import { platformFeeCents } from "@/lib/platform-fee";
 import { withPassThroughFees } from "@/lib/radar-fee";
 import { passedThroughFeeCents } from "@/lib/tap-to-pay";
 import { tipFromMetadata, tipMetadata } from "@/lib/tips";
+import { errorTag } from "@/lib/error-tag";
 
 type MarkPaidArgs = {
   invoiceId: string;
@@ -197,7 +198,7 @@ export async function markInvoicePaidFromStripe(
         },
       });
     } catch (e) {
-      console.error("receipt email failed", args.invoiceId, e);
+      console.error("receipt email failed", args.invoiceId, errorTag(e));
     }
   }
   return true;

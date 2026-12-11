@@ -59,6 +59,7 @@
 
 import type { SetupWaivedReason } from "@/lib/done-for-you-setup";
 import { systemFooterHtml, systemFooterText } from "@/lib/email-templates/_brand";
+import { errorTag } from "@/lib/error-tag";
 
 /** `app_notifications.type`. Not in NOTIFICATION_TYPES: that list is what a
  *  TENANT can mute in Settings, and this is never sent to a tenant. */
@@ -391,13 +392,19 @@ export async function notifyTeamOfSetup(e: SetupAddedEvent): Promise<SetupNotify
     result.email = await emailTheTeam(admin, key, message);
   } catch (err) {
     result.errors.push(`email: ${(err as Error).message}`);
-    console.error(`setup notification email failed for org ${e.orgId}; the purchase stands`, err);
+    console.error(
+      `setup notification email failed for org ${e.orgId}; the purchase stands`,
+      errorTag(err),
+    );
   }
   try {
     result.inApp = await notifyPlatformAdmins(admin, e, key, facts, message.headline);
   } catch (err) {
     result.errors.push(`in-app: ${(err as Error).message}`);
-    console.error(`setup notification in-app failed for org ${e.orgId}; the purchase stands`, err);
+    console.error(
+      `setup notification in-app failed for org ${e.orgId}; the purchase stands`,
+      errorTag(err),
+    );
   }
   return result;
 }
