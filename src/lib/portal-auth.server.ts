@@ -5,6 +5,7 @@ import { portalFailure } from "@/lib/portal-error";
 // on file, which mints a 30-day session. See QA finding #4.
 //
 // Import inside server-function handlers only (uses service_role + cookies).
+import { errorTag } from "@/lib/error-tag";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 // @tanstack/react-start/server is server-only and denied in the client bundle.
@@ -493,7 +494,10 @@ export async function issuePortalOtp(
           body: JSON.stringify(emailBody),
         });
         const bodyText = await res.text();
-        if (!res.ok) throw new Error(`Resend ${res.status}: ${bodyText.slice(0, 300)}`);
+        if (!res.ok)
+          throw Object.assign(new Error(`Resend ${res.status}: ${bodyText.slice(0, 300)}`), {
+            status: res.status,
+          });
         let providerId: string | null = null;
         try {
           providerId = JSON.parse(bodyText)?.id ?? null;
@@ -522,7 +526,7 @@ export async function issuePortalOtp(
             () => {},
             () => {},
           );
-        console.error("portal OTP email send failed", msg);
+        console.error("portal OTP email send failed", errorTag(sendErr));
         throw new Error(
           "We couldn't email your code right now. Try again in a minute, or ask us to read it to you.",
         );
@@ -532,7 +536,7 @@ export async function issuePortalOtp(
     // Delivery failed — remove the pending OTP so it doesn't count against
     // the client's hourly rate limit and lock them out of retrying.
     await rollbackOtp();
-    console.error("portal OTP delivery failed", (e as Error).message);
+    console.error("portal OTP delivery failed", errorTag(e));
     const raw = (e as Error).message ?? "";
     // Never surface provider/config internals (e.g. "TWILIO_API_KEY is not
     // configured") to a customer on the login page.
@@ -1018,7 +1022,7 @@ async function releaseOtp(otpId: string): Promise<void> {
     const supabaseAdmin = await sbAdmin();
     await supabaseAdmin.from("portal_otps").update({ consumed_at: null }).eq("id", otpId);
   } catch (e) {
-    console.error("portal: could not put a sign-in code back", e);
+    console.error("portal: could not put a sign-in code back", errorTag(e));
   }
 }
 

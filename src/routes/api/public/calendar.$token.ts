@@ -17,6 +17,7 @@
 //   4. Build the .ics from what came back (src/lib/calendar-feed.ts), with
 //      access codes only where the SQL chose to send them.
 
+import { errorTag } from "@/lib/error-tag";
 import { createFileRoute } from "@tanstack/react-router";
 
 const notFound = () =>
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/api/public/calendar/$token")({
           _token_hash: tokenHash,
         });
         if (error) {
-          console.error("calendar feed lookup failed", error.message);
+          console.error("calendar feed lookup failed", errorTag(error));
           return unavailable();
         }
         if (!data) return notFound();
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/api/public/calendar/$token")({
           const db = supabaseAdmin as unknown as import("@/lib/start-point.server").Db;
           feed = await statableFeed(db, tokenHash, data);
         } catch (e) {
-          console.error("calendar feed start point check failed", (e as Error).message);
+          console.error("calendar feed start point check failed", errorTag(e));
           return unavailable();
         }
 

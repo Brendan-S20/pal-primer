@@ -1,4 +1,5 @@
 import { portalFailure, portalRefusal } from "@/lib/portal-error";
+import { errorTag } from "@/lib/error-tag";
 import { addonPurchasable } from "@/lib/addon-launch";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -627,7 +628,7 @@ async function requestVisitChange(
     // Never fails the change, which is already applied; see the module.
     const { chargePortalChangeFee } = await import("@/lib/portal-change-fees.server");
     await chargePortalChangeFee(r.request_id).catch((e) =>
-      console.error("portal change fee attempt failed", r.request_id, (e as Error).message),
+      console.error("portal change fee attempt failed", r.request_id, errorTag(e)),
     );
   }
   return {
@@ -928,7 +929,7 @@ export const portalSubscribeAddon = createServerFn({ method: "POST" })
         });
       }
     } catch (e) {
-      console.error("addon request in-app notification failed", (e as Error).message);
+      console.error("addon request in-app notification failed", errorTag(e));
     }
     return { id: id as string };
   });
@@ -1211,7 +1212,7 @@ export const portalPayInvoiceWithSavedCard = createServerFn({ method: "POST" })
       }
     } catch (e) {
       if (e instanceof Error && e.message.startsWith("Your account credit")) throw e;
-      console.error("portal credit application failed", invoice.id, e);
+      console.error("portal credit application failed", invoice.id, errorTag(e));
     }
     if (dueCents <= 0) throw new Error("Nothing due on this invoice");
     // Stale-open guard: if a prior session/intent already paid this invoice
@@ -1368,7 +1369,7 @@ async function serviceLinesOf(
       out.set(v.id, (svc?.service_line as string | null | undefined) ?? null);
     }
   } catch (e) {
-    console.warn("portal could not read visit service lines", (e as Error).message);
+    console.warn("portal could not read visit service lines", errorTag(e));
   }
   return out;
 }
@@ -1524,7 +1525,7 @@ export const portalReportConcern = createServerFn({ method: "POST" })
     try {
       await notifyOfficeOfConcern(sb, data.token, data.category, data.message);
     } catch (e) {
-      console.error("concern office notification failed", (e as Error).message);
+      console.error("concern office notification failed", errorTag(e));
     }
     // In-app notification to owners/managers (concern could be a safety issue).
     try {
@@ -1544,7 +1545,7 @@ export const portalReportConcern = createServerFn({ method: "POST" })
         });
       }
     } catch (e) {
-      console.error("concern in-app notification failed", (e as Error).message);
+      console.error("concern in-app notification failed", errorTag(e));
     }
     return { ticketId: id as string };
   });
@@ -1622,7 +1623,7 @@ export const portalRequestReclean = createServerFn({ method: "POST" })
     try {
       await notifyOfficeOfConcern(sb, data.token, "reclean_request", data.message, visitDay);
     } catch (e) {
-      console.error("reclean office notification failed", (e as Error).message);
+      console.error("reclean office notification failed", errorTag(e));
     }
     try {
       const { data: cl } = await sb
@@ -1643,7 +1644,7 @@ export const portalRequestReclean = createServerFn({ method: "POST" })
         });
       }
     } catch (e) {
-      console.error("reclean in-app notification failed", (e as Error).message);
+      console.error("reclean in-app notification failed", errorTag(e));
     }
     return { ticketId, alreadyAsked };
   });
@@ -1914,7 +1915,7 @@ export const portalRequestOneOff = createServerFn({ method: "POST" })
       } catch (e) {
         // Not the customer's problem: the request is saved and the office
         // will book it by hand.
-        console.error("one-off auto-accept failed; left for the office", (e as Error).message);
+        console.error("one-off auto-accept failed; left for the office", errorTag(e));
       }
     }
 
@@ -1931,7 +1932,7 @@ export const portalRequestOneOff = createServerFn({ method: "POST" })
         word,
       );
     } catch (e) {
-      console.error("one-off office notification failed", (e as Error).message);
+      console.error("one-off office notification failed", errorTag(e));
     }
     try {
       const { data: cl } = await sb
@@ -1948,7 +1949,7 @@ export const portalRequestOneOff = createServerFn({ method: "POST" })
         link: "/concerns",
       });
     } catch (e) {
-      console.error("one-off in-app notification failed", (e as Error).message);
+      console.error("one-off in-app notification failed", errorTag(e));
     }
     return { ticketId, alreadyAsked: false, bookedOn };
   });
@@ -2321,7 +2322,7 @@ export const portalCreateInvoicePaymentIntent = createServerFn({ method: "POST" 
       }
     } catch (e) {
       if (e instanceof Error && e.message.startsWith("Your account credit")) throw e;
-      console.error("portal credit application failed", invoice.id, e);
+      console.error("portal credit application failed", invoice.id, errorTag(e));
     }
     if (dueCents <= 0) throw new Error("Nothing due on this invoice");
     // The tip is decided here, against the amount due as it stands AFTER the
@@ -2459,7 +2460,7 @@ export const portalCreateInvoicePaymentIntent = createServerFn({ method: "POST" 
         // retrieve hiccup — let it surface instead of minting a new intent.
         if ((e as Error).message?.startsWith("A payment for this invoice is already processing"))
           throw e;
-        console.warn("retrieve existing PI failed, creating new", e);
+        console.warn("retrieve existing PI failed, creating new", errorTag(e));
       }
     }
 
