@@ -235,7 +235,7 @@ describe("the screen", () => {
   });
   it("still shows a reset failure as an error", () => {
     expect(src).toMatch(
-      /mutationFn: \(\) => resetFn\(\{ data: \{ userId: userId! \} \}\),[\s\S]{0,400}onError: \(e: Error\) => toast\.error\(e\.message\)/,
+      /mutationFn: \(\) => resetFn\(\{ data: \{ userId: userId! \} \}\),[\s\S]{0,400}onError: \(e: Error\) => toast\.error\(readableError\(e, USER_MESSAGES\.resetNotSent\)\)/,
     );
   });
 });

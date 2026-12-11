@@ -43,6 +43,7 @@ import { formatDateTime, formatDay } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
 import i18n from "@/lib/i18n";
 import { readableError } from "@/lib/readable-error";
+import { USER_MESSAGES } from "@/lib/platform-user-messages";
 
 export const Route = createFileRoute("/platform/users")({
   head: () => titleHead("Users", "Platform admin"),
@@ -163,7 +164,7 @@ function UsersPage() {
       sel.clear();
       qc.invalidateQueries({ queryKey: ["platform", "users"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, USER_MESSAGES.resetNotSent)),
   });
 
   return (
@@ -244,9 +245,9 @@ function UsersPage() {
                 onRetry={() => q.refetch()}
                 retrying={q.isFetching}
               />
-              {q.error instanceof Error && q.error.message ? (
-                <p className="break-words text-xs text-muted-foreground">{q.error.message}</p>
-              ) : null}
+              <p className="break-words text-xs text-muted-foreground">
+                {USER_MESSAGES.pageNotLoaded}
+              </p>
             </div>
           ) : null}
 
@@ -483,7 +484,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
         toast.info("Email isn't configured — copy the reset link and share it securely.");
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, USER_MESSAGES.resetNotSent)),
   });
 
   const updateEmail = useMutation({

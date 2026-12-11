@@ -1,5 +1,6 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { writeNotSaved } from "@/lib/error-tag";
+import { USER_MESSAGES, userActionFailed } from "@/lib/platform-user-messages";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -150,7 +151,7 @@ export const startImpersonation = createServerFn({ method: "POST" })
     const { data: userRes, error: userErr } = await supabaseAdmin.auth.admin.getUserById(
       data.target_user_id,
     );
-    if (userErr) throw new Error(userErr.message);
+    if (userErr) throw userActionFailed("startImpersonation", userErr, USER_MESSAGES.accountNotOpened);
     const email = userRes.user?.email;
     if (!email) throw new Error("Target user has no email.");
 

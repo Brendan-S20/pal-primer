@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { writeNotSaved } from "@/lib/error-tag";
+import { USER_MESSAGES, userActionFailed, emailChangeFailed, phoneChangeFailed } from "@/lib/platform-user-messages";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw writeNotSaved(error, "assertAdmin");
   if (!data) throw new Error("Forbidden");
 }
 
@@ -818,7 +819,7 @@ export const sendPasswordReset = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: userRes, error: userErr } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    if (userErr) throw new Error(userErr.message);
+    if (userErr) throw userActionFailed("sendPasswordReset", userErr, USER_MESSAGES.resetNotSent);
     const email = userRes.user?.email;
     if (!email) throw new Error("This user has no email on file.");
 
@@ -828,9 +829,9 @@ export const sendPasswordReset = createServerFn({ method: "POST" })
     });
     // No organization is looked up on this path, on purpose (#765): an account
     // with no business is the one most likely to need a reset from support.
-    if (linkErr) throw new Error(`Couldn't create a reset link: ${linkErr.message}`);
+    if (linkErr) throw userActionFailed("sendPasswordReset", linkErr, USER_MESSAGES.resetNotSent);
     const actionLink = linkData.properties?.action_link;
-    if (!actionLink) throw new Error("Couldn't create a reset link. Try again.");
+    if (!actionLink) throw new Error(USER_MESSAGES.resetNotSent);
 
     let delivered = false;
     const resendApiKey = process.env.RESEND_API_KEY;
@@ -850,8 +851,8 @@ export const sendPasswordReset = createServerFn({ method: "POST" })
         }),
       });
       if (!res.ok) {
-        const b = await res.text().catch(() => "");
-        throw new Error(`Couldn't send the reset email${b ? `: ${b.slice(0, 140)}` : ""}`);
+        // The provider's body can quote the address; only the status is logged.
+        throw userActionFailed("sendPasswordReset", { status: res.status }, USER_MESSAGES.resetNotSent);
       }
       delivered = true;
     }
@@ -881,7 +882,7 @@ export const updatePlatformUserEmail = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: beforeRes, error: beforeErr } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    if (beforeErr) throw new Error(beforeErr.message);
+    if (beforeErr) throw userActionFailed("updatePlatformUserEmail", beforeErr, USER_MESSAGES.emailNotChanged);
     if (!beforeRes.user) throw new Error("User not found");
     const oldEmail = beforeRes.user.email ?? null;
 
@@ -889,7 +890,7 @@ export const updatePlatformUserEmail = createServerFn({ method: "POST" })
       email: data.email,
       email_confirm: true,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw emailChangeFailed(error);
 
     await audit(
       supabaseAdmin,
@@ -920,7 +921,7 @@ export const updatePlatformUserPhone = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: beforeRes, error: beforeErr } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    if (beforeErr) throw new Error(beforeErr.message);
+    if (beforeErr) throw userActionFailed("updatePlatformUserPhone", beforeErr, USER_MESSAGES.phoneNotChanged);
     if (!beforeRes.user) throw new Error("User not found");
     const oldPhone = beforeRes.user.phone || null;
 
@@ -928,7 +929,7 @@ export const updatePlatformUserPhone = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       phone: data.phone ?? "",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw phoneChangeFailed(error);
 
     await audit(
       supabaseAdmin,
@@ -951,7 +952,7 @@ export const removePlatformUserMfa = createServerFn({ method: "POST" })
     const { data: factorsData, error: listErr } = await supabaseAdmin.auth.admin.mfa.listFactors({
       userId: data.userId,
     });
-    if (listErr) throw new Error(listErr.message);
+    if (listErr) throw userActionFailed("removePlatformUserMfa", listErr, USER_MESSAGES.mfaNotRemoved);
     const factors = factorsData?.factors ?? [];
 
     // Attempt every factor even if one fails, then audit what ACTUALLY
@@ -977,9 +978,8 @@ export const removePlatformUserMfa = createServerFn({ method: "POST" })
       { target_user_id: data.userId, factor_count: factors.length - removed, removed, failures },
     );
     if (failures.length) {
-      throw new Error(
-        `Removed ${removed} of ${factors.length} factors; ${failures.length} failed: ${failures[0]}`,
-      );
+      console.error("removePlatformUserMfa: factors not removed", removed, "of", factors.length);
+      throw new Error(USER_MESSAGES.mfaNotRemoved);
     }
     return { ok: true, removed };
   });
