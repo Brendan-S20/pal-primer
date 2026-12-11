@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { feeReversalCents } from "@/lib/platform-fee";
 import {
@@ -37,7 +38,7 @@ async function provisionSignup(
     .eq("id", signupRequestId)
     .single();
   if (error || !sr) {
-    console.error("provisionSignup: signup_request not found", signupRequestId, error);
+    console.error("provisionSignup: signup_request not found", signupRequestId, errorTag(error));
     return;
   }
   if (sr.status === "provisioned" && sr.provisioned_client_id) return;
@@ -170,7 +171,7 @@ async function provisionSignup(
         );
         if (dErr) throw dErr;
       } catch (e) {
-        console.error("signup pets write failed", signupRequestId, e);
+        console.error("signup pets write failed", signupRequestId, errorTag(e));
       }
     }
 
@@ -353,7 +354,7 @@ async function provisionSignup(
       const { generateVisitHorizonAsService } = await import("@/lib/visit-generation.server");
       if (weeks) await generateVisitHorizonAsService(supabaseAdmin, sr.organization_id);
     } catch (e) {
-      console.error("signup visit generation failed", signupRequestId, e);
+      console.error("signup visit generation failed", signupRequestId, errorTag(e));
     }
     // One visit (#574): its own plan only, through its one day, as the
     // office's one-off is, never the org-wide weekly horizon. A package has
@@ -368,7 +369,7 @@ async function provisionSignup(
         });
         if (gErr) throw gErr;
       } catch (e) {
-        console.error("signup visit generation failed", signupRequestId, e);
+        console.error("signup visit generation failed", signupRequestId, errorTag(e));
       }
     }
 
@@ -418,14 +419,14 @@ async function provisionSignup(
         });
         invoiceId = billed.invoiceId;
       } catch (e) {
-        console.error("signup invoice failed", signupRequestId, e);
+        console.error("signup invoice failed", signupRequestId, errorTag(e));
       }
       if (packageInvoiceSale && invoiceId) {
         const { error: linkErr } = await supabaseAdmin
           .from("client_packages")
           .update({ invoice_id: invoiceId })
           .eq("id", packageInvoiceSale.clientPackageId);
-        if (linkErr) console.error("signup package invoice link failed", signupRequestId, linkErr);
+        if (linkErr) console.error("signup package invoice link failed", signupRequestId, errorTag(linkErr));
       }
     } else if ((sr.initial_cleanup_cents ?? 0) > 0) {
       try {
@@ -441,7 +442,7 @@ async function provisionSignup(
           stripeRef: paid.stripeRef,
         });
       } catch (e) {
-        console.error("signup first-cleanup invoice failed", signupRequestId, e);
+        console.error("signup first-cleanup invoice failed", signupRequestId, errorTag(e));
       }
     }
 
@@ -486,7 +487,7 @@ async function provisionSignup(
             _text: sr.sms_consent_text,
             _source: sr.sms_consent_source === "host_page" ? "host_page" : "booking",
           });
-          if (consentErr) console.error("booking texting consent not recorded", signupRequestId, consentErr.message);
+          if (consentErr) console.error("booking texting consent not recorded", signupRequestId, errorTag(consentErr));
           // A website's box records consent only; it sends nothing.
           else if (sr.sms_consent_source !== "host_page") {
             const { sendOptInConfirmation } = await import("@/lib/client-sms-consent.server");
@@ -494,7 +495,7 @@ async function provisionSignup(
           }
         }
       } catch (e) {
-        console.error("booking texting consent not recorded", signupRequestId, (e as Error).message);
+        console.error("booking texting consent not recorded", signupRequestId, errorTag(e));
       }
     }
 
@@ -510,7 +511,7 @@ async function provisionSignup(
         const { markLeadConverted } = await import("@/lib/lead-conversion.server");
         await markLeadConverted(supabaseAdmin, sr.lead_id as string, client.id);
       } catch (e) {
-        console.error("signup lead conversion failed", signupRequestId, e);
+        console.error("signup lead conversion failed", signupRequestId, errorTag(e));
       }
     }
 
@@ -535,7 +536,7 @@ async function provisionSignup(
         );
         firstVisitDate = formatStartDate(iso, today);
       } catch (e) {
-        console.error("signup first visit date failed", signupRequestId, e);
+        console.error("signup first visit date failed", signupRequestId, errorTag(e));
       }
       await enqueueAppEmail({
         organizationId: sr.organization_id,
@@ -561,10 +562,10 @@ async function provisionSignup(
         },
       });
     } catch (e) {
-      console.error("signup welcome email failed", e);
+      console.error("signup welcome email failed", errorTag(e));
     }
   } catch (e) {
-    console.error("provisionSignup failed", e);
+    console.error("provisionSignup failed", errorTag(e));
 
     // Give the money back.
     //
@@ -629,7 +630,7 @@ async function provisionSignup(
         // so in the row the office reads, and keep the original cause: the
         // success page reads `refunded_at`, so it will correctly NOT promise a
         // refund that did not happen.
-        console.error("provisionSignup refund failed", signupRequestId, refundErr);
+        console.error("provisionSignup refund failed", signupRequestId, errorTag(refundErr));
         refundPatch.error_message =
           `${(e as Error).message}, AND the automatic refund failed ` +
           `(${(refundErr as Error).message}). This customer has been charged and has no account; ` +
@@ -700,7 +701,7 @@ async function recordFeeReversalForReview(
     });
     if (error) throw new Error(error.message);
   } catch (e) {
-    console.error("fee reversal audit row failed", { action, organizationId, detail }, e);
+    console.error("fee reversal audit row failed", { action, organizationId, detail }, errorTag(e));
   }
 }
 
@@ -747,7 +748,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
         try {
           event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
         } catch (e) {
-          console.error("Webhook signature verification failed", e);
+          console.error("Webhook signature verification failed", errorTag(e));
           return new Response("Invalid signature", { status: 401 });
         }
 
@@ -793,7 +794,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                   // customer id that points at it.
                 })
                 .eq("stripe_connect_account_id", event.account);
-              if (error) console.error("deauthorize update failed", event.account, error);
+              if (error) console.error("deauthorize update failed", event.account, errorTag(error));
               else console.warn("connected account deauthorized by tenant", event.account);
             }
             return new Response("ok", { status: 200 });
@@ -878,7 +879,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                       .eq("id", clientId);
                   }
                 } catch (e) {
-                  console.error("setup_intent.succeeded finalize failed", si.id, e);
+                  console.error("setup_intent.succeeded finalize failed", si.id, errorTag(e));
                 }
               }
             }
@@ -948,7 +949,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                       .eq("id", clientId);
                   }
                 } catch (e) {
-                  console.error("portal_setup finalize failed", e);
+                  console.error("portal_setup finalize failed", errorTag(e));
                 }
               }
               return new Response("ok", { status: 200 });
@@ -1226,7 +1227,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                       console.info("payment-failed email not sent", res.reason, invoiceId);
                     }
                   } catch (e) {
-                    console.error("payment-failed email failed", e);
+                    console.error("payment-failed email failed", errorTag(e));
                   }
                 }
 
@@ -1331,7 +1332,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                       }
                     }
                   } catch (e) {
-                    console.error("payment-failed SMS failed", e);
+                    console.error("payment-failed SMS failed", errorTag(e));
                   }
 
                   // In-app notification to owners/managers.
@@ -1346,7 +1347,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                       link: "/invoices",
                     });
                   } catch (e) {
-                    console.error("payment-failed in-app notification failed", e);
+                    console.error("payment-failed in-app notification failed", errorTag(e));
                   }
                 }
               }
@@ -1428,7 +1429,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                 _authoritative: true,
               });
             } catch (e) {
-              console.error("refund reconcile failed", { chargeId, piId }, e);
+              console.error("refund reconcile failed", { chargeId, piId }, errorTag(e));
             }
 
             // What went back, re-read from Stripe, so it REPLACES the stored
@@ -1490,7 +1491,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                     `Contact them before they chase it.`,
                 });
               } catch (e) {
-                console.error("refund-failed notification failed", e);
+                console.error("refund-failed notification failed", errorTag(e));
               }
             }
           } else if (event.type === "payout.paid" || event.type === "payout.failed") {
@@ -1517,7 +1518,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                 ...payoutAlert(payout, failed),
               });
             } catch (e) {
-              console.error("payout notification failed", e);
+              console.error("payout notification failed", errorTag(e));
             }
           } else if (event.type === "radar.early_fraud_warning.created") {
             // The card network telling us, before the customer does, that this
@@ -1543,7 +1544,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                   `Refunding it now usually avoids a chargeback and its fee. Open Payments to review.`,
               });
             } catch (e) {
-              console.error("fraud warning notification failed", e);
+              console.error("fraud warning notification failed", errorTag(e));
             }
           } else if (
             event.type === "charge.refunded" ||
@@ -1717,8 +1718,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                     {
                       feeId,
                       paymentIntentId,
-                    },
-                    e,
+                    }, errorTag(e),
                   );
                   await recordFeeReversalForReview(
                     supabaseAdmin,
@@ -1871,8 +1871,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                   } catch (e) {
                     console.error(
                       "application fee reversal on dispute failed",
-                      { chargeId, paymentIntentId, disputeRef },
-                      e,
+                      { chargeId, paymentIntentId, disputeRef }, errorTag(e),
                     );
                     await recordFeeReversalForReview(
                       supabaseAdmin,
@@ -1939,7 +1938,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                   _dispute_ref: disputeRef,
                 });
               } catch (e) {
-                console.error("reversal review item failed", e);
+                console.error("reversal review item failed", errorTag(e));
               }
 
               // A refunded PREPAID TOP-UP has to give the credit back too.
@@ -1960,7 +1959,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                     _refunded_cents: amount,
                   });
                 } catch (e) {
-                  console.error("prepaid credit reversal failed", { paymentId: pay.id }, e);
+                  console.error("prepaid credit reversal failed", { paymentId: pay.id }, errorTag(e));
                 }
               }
 
@@ -2000,7 +1999,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
                     );
                     refundId = list?.data?.[0]?.id ?? null;
                   } catch (e) {
-                    console.error("refund id lookup failed", { chargeId: obj.id }, e);
+                    console.error("refund id lookup failed", { chargeId: obj.id }, errorTag(e));
                   }
                 }
                 await recordRefundOnSignup(
@@ -2078,7 +2077,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe")({
           // account and reconciled by /api/public/hooks/platform-stripe. Handling
           // it here would let tenant-account events corrupt org billing state.
         } catch (e) {
-          console.error("Webhook handler error", e);
+          console.error("Webhook handler error", errorTag(e));
           // The 500 alone would reach monitoring as "stripe answered 500" (see
           // src/start.ts); this sends the exception behind it, once.
           const { reportServerError } = await import("@/lib/monitoring/report.server");
