@@ -156,7 +156,7 @@ export const addVaccination = createServerFn({ method: "POST" })
           const refused = writeRefused(error, "addVaccination");
           // Database text is already the not-saved marker; own text keeps the
           // existing "could not be removed" sentence after it.
-          if (refused.message === WRITE_NOT_SAVED) throw refused;
+          if (refused.message.includes(WRITE_NOT_SAVED)) throw refused;
           throw new Error(`${refused.message}. The uploaded file could not be removed.`);
         }
       }

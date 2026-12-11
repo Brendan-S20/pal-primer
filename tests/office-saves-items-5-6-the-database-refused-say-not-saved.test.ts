@@ -3,7 +3,7 @@
 // so the page says "That did not save. Try again.". Push and stations use
 // their existing sentences.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
@@ -201,4 +201,23 @@ describe("callers do not print the raw message", () => {
       expect(readFileSync(`src/${file}`, "utf8")).toMatch(re);
     });
   }
+});
+
+describe("nothing compares the not-saved marker exactly", () => {
+  // writeRefused may add ": timeout" after it (a database timeout the offline
+  // queue retries), so a caller must look for it with includes.
+  it("no source file uses === or !== against WRITE_NOT_SAVED or its text", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = `${dir}/${name}`;
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(name)) files.push(path);
+      }
+    };
+    walk("src");
+    const exact =
+      /[=!]==\s*(?:WRITE_NOT_SAVED|"write_not_saved")|(?:WRITE_NOT_SAVED|"write_not_saved")\s*[=!]==/;
+    expect(files.filter((p) => exact.test(readFileSync(p, "utf8")))).toEqual([]);
+  });
 });
