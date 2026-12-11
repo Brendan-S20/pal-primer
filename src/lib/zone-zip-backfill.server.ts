@@ -18,6 +18,7 @@ import {
   type ZoneBackfillPlan,
   type ZoneCentroidLookup,
 } from "@/lib/zone-zip-backfill";
+import { writeRefused } from "@/lib/error-tag";
 
 const ZONE_COLUMNS =
   "id, name, priority, account_type, postal_prefix, zip_codes, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, enabled";
@@ -56,7 +57,7 @@ export async function applyZoneZipBackfill(
       .eq("organization_id", orgId)
       .filter("zip_codes", "eq", "{}")
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "applyZoneZipBackfill");
     if ((data ?? []).length > 0) written.push(entry.zoneId);
   }
   return written;

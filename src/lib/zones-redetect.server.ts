@@ -23,7 +23,7 @@
 // on also pulls in addresses that were added while it was off.
 
 import { matchZone } from "@/lib/zone-match";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, writeRefused } from "@/lib/error-tag";
 
 export async function redetectZonesForOrg(
   supabase: any,
@@ -77,7 +77,7 @@ export async function redetectZonesForOrg(
     if (Object.keys(patch).length === 0) continue;
 
     const { error: uErr } = await supabase.from("properties").update(patch).eq("id", p.id);
-    if (uErr) throw new Error(uErr.message);
+    if (uErr) throw writeRefused(uErr, "redetectZonesForOrg");
     updated += 1;
 
     // Audit only the effective (zone_id) reassignment — auto_zone_id tracking

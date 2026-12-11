@@ -442,7 +442,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
     if (error && inviteeName && isMissingInviteeName(error)) {
       ({ data: row, error } = await insertInvite(invite));
     }
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createOrgInvite");
 
     const { data: org } = await context.supabase
       .from("organizations")

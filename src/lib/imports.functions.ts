@@ -1525,7 +1525,7 @@ async function selectAll<T>(
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await page(from, from + 999);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "selectAll");
     out.push(...(data ?? []));
     if (!data || data.length < 1000) return out;
   }
@@ -3215,7 +3215,7 @@ async function countWhereIn(
       .in(column, ids.slice(i, i + IN_CHUNK));
     const { count, error } = await (only?.notOpen ? base.neq("status", "open") : base);
     // A guard that cannot count must not read as "nothing to protect".
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "countWhereIn");
     n += count ?? 0;
   }
   return n;
@@ -3403,7 +3403,7 @@ export const undoImport = createServerFn({ method: "POST" })
       "undo_import_batch",
       { _batch_id: batch.id },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "undoImport");
     const undone = Number((result as { undone?: number } | null)?.undone ?? 0);
     return { ok: true, undone };
   });
@@ -3473,7 +3473,7 @@ export const retryImport = createServerFn({ method: "POST" })
       ? reopen.eq("commit_started_at", batch.commit_started_at)
       : reopen.is("commit_started_at", null);
     const { data: reopened, error: rErr } = await reopen.select("id").maybeSingle();
-    if (rErr) throw new Error(rErr.message);
+    if (rErr) throw writeRefused(rErr, "retryImport");
     if (!reopened) {
       throw new Error(
         "This import changed while it was being reopened. Refresh to see where it is.",

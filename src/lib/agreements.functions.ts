@@ -14,6 +14,7 @@ import {
   type Agreement,
   type SignedCopy,
 } from "@/lib/agreements";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Settings → Agreements. `available: false` until the migration has run. */
 export const listAgreements = createServerFn({ method: "GET" })
@@ -46,7 +47,7 @@ export const saveAgreement = createServerFn({ method: "POST" })
       ? table.update(row).eq("id", data.id).eq("organization_id", orgId)
       : table.insert({ ...row, organization_id: orgId });
     const { data: saved, error } = await query.select("id").maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "saveAgreement");
     // An update that matched no row is not a save.
     if (!saved) throw new Error("That agreement could not be saved. Reload and try again.");
     return { id: saved.id as string };

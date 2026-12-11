@@ -54,6 +54,7 @@ import { applyRoutePlans, planDayRoutes, type DayPlan } from "@/lib/route-plan.s
 import { changedSincePreview } from "@/lib/route-moves";
 import { LEVELS, shouldPushWhenDone, type RunStage } from "@/lib/routing-run";
 import { visitServiceMinutes } from "@/lib/visit-service";
+import { writeRefused } from "@/lib/error-tag";
 
 /** The search budget for one day, by level, before it is shared out across a
  *  multi-day run. "thorough" is what the panel sends. */
@@ -593,7 +594,7 @@ export async function startAndRunAutoRouting(deps: {
     _staff_ids: data.staffIds,
     _windows: data.windows,
   });
-  if (startError) throw new Error(startError.message);
+  if (startError) throw writeRefused(startError, "startAndRunAutoRouting");
   const s = started as {
     run_id: string;
     attached: boolean;

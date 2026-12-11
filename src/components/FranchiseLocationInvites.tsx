@@ -12,6 +12,8 @@ import {
 } from "@/lib/franchise-invites.functions";
 import { ROLE_LABEL } from "@/lib/provision-location";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // #1105 — the pending invitations at this franchise's locations.
 //
@@ -69,7 +71,7 @@ export function FranchiseLocationInvites() {
         : toast.error(
             `We couldn't email ${i.email}. The invitation is renewed; copy its link and send it yourself.`,
           ),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const invites = q.data?.invites ?? [];

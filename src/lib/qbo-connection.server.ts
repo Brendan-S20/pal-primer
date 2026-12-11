@@ -15,6 +15,7 @@ import { QboReconnectRequired, revokeQboToken, type QboOAuthDeps, type QboTokens
 import { QboClient } from "@/lib/qbo-client.server";
 import type { QboMapping } from "@/lib/accounting.server";
 import { errorLogFields, type InvoiceToSync, type QboSyncStore, type SyncLogEntry } from "@/lib/qbo-sync.server";
+import { writeRefused } from "@/lib/error-tag";
 
 const db = supabaseAdmin as any;
 
@@ -226,7 +227,7 @@ export async function disconnectQbo(orgId: string, opts: { revoke: boolean; reas
     })
     .eq("id", row.id)
     .eq("org_id", orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "disconnectQbo");
   await writeSyncLog(orgId, row.id, {
     entity_type: "connection",
     entity_id: row.id,

@@ -1166,7 +1166,7 @@ export const updateClient = createServerFn({ method: "POST" })
       write = loaded == null ? write.is("updated_at", null) : write.eq("updated_at", loaded);
     }
     const { data: rows, error } = await write.select("id, organization_id, updated_at");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateClient");
     const row = rows?.[0];
     if (!row) {
       // The row was there a moment ago, so a guarded write that touched

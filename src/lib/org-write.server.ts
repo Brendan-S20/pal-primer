@@ -1,3 +1,4 @@
+import { writeRefused } from "@/lib/error-tag";
 // Writing to your own organization, loudly.
 //
 // ── WHAT WAS ACTUALLY WRONG ────────────────────────────────────────────────
@@ -36,7 +37,7 @@ export async function updateOwnOrg(
     .update(patch)
     .eq("id", orgId)
     .select("id");
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "updateOwnOrg");
   if (!data || data.length === 0) {
     // Deliberately not "permission denied": the caller passed a permission
     // check to get here, so if this fires, the two layers disagree and the

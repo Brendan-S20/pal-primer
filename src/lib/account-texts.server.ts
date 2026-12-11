@@ -1,3 +1,4 @@
+import { writeRefused } from "@/lib/error-tag";
 // Consent for HoundStack's own texts to an account holder (#1218).
 //
 // The live consent is organizations.sms_consent_{at,phone,text}, written by
@@ -102,7 +103,7 @@ export async function withdrawAccountTextConsent(orgId: string, userId: string) 
     },
     { onConflict: "subject,subject_id,consent_at" },
   );
-  if (archiveError) throw new Error(archiveError.message);
+  if (archiveError) throw writeRefused(archiveError, "withdrawAccountTextConsent");
 
   // Who did it. No number here: the record above holds it.
   const { error: auditError } = await db.from("platform_admin_audit").insert({
@@ -111,7 +112,7 @@ export async function withdrawAccountTextConsent(orgId: string, userId: string) 
     action: "sms_consent_withdrawn",
     after_json: { consent_at: consent.sms_consent_at, withdrawn_at: now.toISOString() },
   });
-  if (auditError) throw new Error(auditError.message);
+  if (auditError) throw writeRefused(auditError, "withdrawAccountTextConsent");
 
   // Only the consent that was just recorded: one given in between stays.
   const { data: cleared, error } = await db
@@ -120,7 +121,7 @@ export async function withdrawAccountTextConsent(orgId: string, userId: string) 
     .eq("id", orgId)
     .eq("sms_consent_at", consent.sms_consent_at)
     .select("id");
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "withdrawAccountTextConsent");
   if (!cleared?.length) {
     throw new Error("Your texting consent was not withdrawn. Reload the page and try again.");
   }

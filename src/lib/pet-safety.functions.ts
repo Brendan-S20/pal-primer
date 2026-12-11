@@ -108,7 +108,7 @@ export const addPetSafetyEntry = createServerFn({ method: "POST" })
       const { error } = await db.storage
         .from(PET_SAFETY_BUCKET)
         .upload(path, data.photo, { contentType: data.photo.type, upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "addPetSafetyEntry");
     }
     const { data: row, error } = await db
       .from("pet_safety_entries")
