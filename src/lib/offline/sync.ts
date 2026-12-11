@@ -5,6 +5,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { isDefinitelyOffline } from "./connectivity";
 import type { PhotoKind } from "@/lib/photo-kinds";
+import { isVisitAlreadyResolved } from "@/lib/visit-already-resolved";
 import { isTransportFailure, withDeadline } from "@/lib/offline/run-or-queue";
 import { recordRequestOutcome } from "@/lib/offline/last-request";
 import {
@@ -343,6 +344,12 @@ export interface SyncResult {
   /** Actions the server refused MAX_ATTEMPTS times in a row while the device
    *  was online. Given up on, so the queue behind them can move. */
   deadLettered: number;
+  /** Actions on a visit the office had already canceled or skipped (or, for
+   *  a Skip, already completed). The server answered "already resolved":
+   *  nothing was applied, so they are never counted in `succeeded`, and they
+   *  are deleted at once because a retry cannot change the answer. */
+  alreadyResolved: number;
+  alreadyResolvedVisitIds: string[];
   /** WHICH visits those were, so the message that asks a person to redo
    *  physical work can name the door they have to go back to.
    *
@@ -393,6 +400,8 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
       failed: 0,
       dropped: 0,
       deadLettered: 0,
+      alreadyResolved: 0,
+      alreadyResolvedVisitIds: [],
       deadLetteredVisitIds: [],
       droppedVisitIds: [],
       alreadyRunning: true,
@@ -406,6 +415,8 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
     failed: 0,
     dropped: 0,
     deadLettered: 0,
+    alreadyResolved: 0,
+    alreadyResolvedVisitIds: [],
     deadLetteredVisitIds: [],
     droppedVisitIds: [],
   };
@@ -450,6 +461,12 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
           result.dropped++;
           droppedVisits.add(action.visitId);
           console.error("offline sync dropped an action", action, e);
+          continue;
+        }
+        if (isVisitAlreadyResolved(e)) {
+          await deleteAction(action.id);
+          result.alreadyResolved++;
+          result.alreadyResolvedVisitIds.push(action.visitId ?? "");
           continue;
         }
         // A failure with no network is not the action's fault. Only count it

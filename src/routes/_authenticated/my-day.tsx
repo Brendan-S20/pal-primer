@@ -1,4 +1,5 @@
 import { useSingleFlight } from "@/lib/single-flight";
+import { isVisitAlreadyResolved } from "@/lib/visit-already-resolved";
 import { isVaccineStartBlocked, petsMissingVaccines, type MissingVaccine } from "@/lib/pet-safety";
 import { UnsignedNotice, useUnsignedRequired } from "@/components/agreements/UnsignedNotice";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -2101,6 +2102,11 @@ function VisitCard({
     },
     onError: (e: Error) => {
       haptic("error");
+      if (isVisitAlreadyResolved(e)) {
+        toast.info(t("closeOut.alreadyResolved"));
+        invalidate();
+        return;
+      }
       // The owner's vaccine Start rule is "block" (#729).
       toast.error(
         isVaccineStartBlocked(e)
@@ -2173,6 +2179,11 @@ function VisitCard({
     },
     onError: (e: Error) => {
       haptic("error");
+      if (isVisitAlreadyResolved(e)) {
+        toast.info(t("closeOut.alreadyResolved"));
+        invalidate();
+        return;
+      }
       toast.error(readableError(e, t("common.notSaved")));
     },
   });
@@ -2186,6 +2197,12 @@ function VisitCard({
     },
     onError: (e: Error) => {
       haptic("error");
+      if (isVisitAlreadyResolved(e)) {
+        toast.info(t("closeOut.alreadyResolved"));
+        setShowSkip(false);
+        invalidate();
+        return;
+      }
       toast.error(readableError(e, t("skip.notSaved")));
     },
   });

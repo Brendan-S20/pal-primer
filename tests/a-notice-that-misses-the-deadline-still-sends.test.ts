@@ -73,6 +73,8 @@ const db = vi.hoisted(() => ({
       order: () => q,
       insert: async (row: unknown) => (state.inserts.push({ table, row }), { error: null }),
       single: async () => ({ data: visitRow(selected), error: null }),
+      // The status re-read after complete_visit (#1465).
+      maybeSingle: async () => ({ data: { status: "completed" }, error: null }),
       then: (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej),
     };
     return q;

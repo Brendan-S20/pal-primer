@@ -1,4 +1,9 @@
 import type { MissingVaccine } from "@/lib/pet-safety";
+import {
+  VISIT_ALREADY_RESOLVED,
+  visitActionRefused,
+  type VisitAction,
+} from "@/lib/visit-already-resolved";
 import { blockedCompletionMeta, blockedCompletionSummary } from "@/lib/completion-block";
 import { createServerFn } from "@tanstack/react-start";
 import { orgToday } from "@/lib/org-day";
@@ -433,6 +438,24 @@ export const listMyDayFieldStaff = createServerFn({ method: "GET" })
     };
   });
 
+/** Re-reads the visit after an action's RPC. The RPCs return quietly when no
+ *  row matches (a replay must stay a quiet success), so a visit the office
+ *  canceled or skipped would otherwise read as done. Throws when the action
+ *  did not apply; a failed read throws too, never reads as success. */
+async function refuseIfNotApplied(
+  supabase: any,
+  visitId: string,
+  action: VisitAction,
+): Promise<void> {
+  const { data: row, error } = await supabase
+    .from("visits")
+    .select("status")
+    .eq("id", visitId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (visitActionRefused(action, row?.status)) throw new Error(VISIT_ALREADY_RESOLVED);
+}
+
 export const startVisit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
@@ -450,6 +473,7 @@ export const startVisit = createServerFn({ method: "POST" })
       _started_at: data.startedAt ?? undefined,
     });
     if (error) throw new Error(error.message);
+    await refuseIfNotApplied(context.supabase, data.visitId, "start");
     // The same line the lock screen's Start writes (visit-activity.server.ts).
     const { logVisitStarted } = await import("@/lib/visit-activity.server");
     await logVisitStarted(context.supabase, { visitId: data.visitId, actorUserId: context.userId });
@@ -513,6 +537,7 @@ export const completeVisit = createServerFn({ method: "POST" })
       _checked_items: data.checkedItems ?? undefined,
     });
     if (error) throw new Error(error.message);
+    await refuseIfNotApplied(context.supabase, data.visitId, "complete");
     // Billed after each visit on a postpaid plan: the invoice now, not
     // tonight (#859, D2). Made with the service role, because a tech holds no
     // billing permission; once per visit however often a replay arrives;
@@ -884,6 +909,7 @@ export const skipVisit = createServerFn({ method: "POST" })
       _skipped_at: data.skippedAt ?? undefined,
     });
     if (error) throw new Error(error.message);
+    await refuseIfNotApplied(context.supabase, data.visitId, "skip");
     // The office hears it with the reason, once (a replayed skip is the same
     // skip), and then whatever a resolved stop means for the day: finished,
     // or the next stop late. Never throws.
