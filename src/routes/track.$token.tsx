@@ -17,6 +17,7 @@
 // Opened from a text on a phone essentially always, so it is laid out for
 // 320px first; the map is the only wide thing and it is as wide as its card.
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -51,7 +52,13 @@ type Found = Extract<PublicTracking, { found: true }>;
 function PublicTrackingPage() {
   const { token } = Route.useParams();
   const getFn = useServerFn(getPublicTracking);
+  // getPublicTracking refuses a token that isn't a UUID unread, every time
+  // (live-tracking.functions.ts). A link cut short or mistyped can never be found, so it
+  // is the "isn't valid" page at once, not a failed load whose Try again
+  // can never work (#1429). The same as the pay link (#1209).
+  const tokenCanExist = z.string().uuid().safeParse(token).success;
   const q = useQuery({
+    enabled: tokenCanExist,
     queryKey: ["public-tracking", token],
     queryFn: () => getFn({ data: { token } }),
     retry: 1,
