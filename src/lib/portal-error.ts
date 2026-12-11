@@ -4,14 +4,17 @@
 // portal path that used to `throw new Error(error.message)` throws this
 // sentence instead and writes the real error to the server log.
 
+import { errorTag } from "@/lib/error-tag";
+
 export const PORTAL_FALLBACK_MESSAGE =
   "We couldn't finish that. Try again in a minute, or reply to any of our texts or emails.";
 
 type DbErrorLike = { message?: string } | null | undefined;
 
-/** The Error to throw for a database failure. The real text goes to the log only. */
+/** The Error to throw for a database failure. Only its code goes to the log:
+ *  a database message can quote the address a portal read filtered on. */
 export function portalFailure(error: DbErrorLike): Error {
-  console.error("portal database error", error?.message ?? error);
+  console.error("portal database error", errorTag(error));
   return new Error(PORTAL_FALLBACK_MESSAGE);
 }
 

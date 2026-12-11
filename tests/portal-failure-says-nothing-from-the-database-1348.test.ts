@@ -24,12 +24,12 @@ describe("portal failure sentence", () => {
     );
   });
 
-  it("hides the database text from the customer and logs it", () => {
+  it("hides the database text from the customer and logs only its code", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const e = portalFailure({ message: RAW });
+    const e = portalFailure({ code: "42501", message: RAW });
     expect(e.message).toBe(PORTAL_FALLBACK_MESSAGE);
     expect(e.message).not.toContain("row-level");
-    expect(log).toHaveBeenCalledWith("portal database error", RAW);
+    expect(log).toHaveBeenCalledWith("portal database error", "42501");
   });
 
   it("hides the text a shared paging helper throws", async () => {

@@ -65,6 +65,7 @@ import {
   bookingDetailsProblem,
   normalizeBookingDetails,
 } from "@/lib/booking-details";
+import { errorTag } from "@/lib/error-tag";
 import { DIRECTORY_LEAD_SOURCE, DIRECTORY_QUOTE_MERGE_HOURS, cleanZip } from "@/lib/directory";
 import {
   OPEN_LEAD_STATUS,
@@ -152,7 +153,7 @@ export async function handlePublicLeadPost(
   // A failed read is our fault, not an unknown business or bad input (#1439).
   // Same body and sentence as the insert failure below; the form shows it.
   const leadReadFailed = (what: string, error: { message?: string }) => {
-    console.error("public lead read failed", what, error?.message);
+    console.error("public lead read failed", what, errorTag(error));
     return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
       status: 500,
       headers: jsonHeaders,
