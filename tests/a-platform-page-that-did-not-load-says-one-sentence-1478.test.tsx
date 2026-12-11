@@ -131,9 +131,7 @@ describe("the server half", () => {
     await expect(plainOnFailure("x", PAGE_LOAD_FAILED, async () => 7)).resolves.toBe(7);
   });
 
-  // Every loader behind the pages above runs through plainOnFailure. The
-  // directory queues are in platform-directory.functions.ts, which is outside
-  // this change; their pages show the sentence regardless.
+  // Every loader behind the pages above runs through plainOnFailure.
   const loaders: Array<[string, string]> = [
     ["src/lib/platform.functions.ts", "getPlatformAudit"],
     ["src/lib/platform.functions.ts", "getPlatformHealth"],
@@ -148,6 +146,8 @@ describe("the server half", () => {
     ["src/lib/platform-tenant-texting.functions.ts", "getTenantTexting"],
     ["src/lib/platform-tenant-stripe.functions.ts", "getTenantStripe"],
     ["src/lib/platform-owners.functions.ts", "getOrgsWithoutOwner"],
+    ["src/lib/directory-photos.functions.ts", "listDirectoryPhotoQueue"],
+    ["src/lib/directory-reviews.functions.ts", "listDirectoryReviewQueue"],
   ];
   for (const [file, name] of loaders) {
     it(`${name} logs and throws a sentence`, () => {

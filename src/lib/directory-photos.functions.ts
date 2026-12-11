@@ -42,6 +42,7 @@ import {
 } from "@/lib/directory";
 import { assertModerator } from "@/lib/directory-reviews.functions";
 import { stripImageMetadata } from "@/lib/image-metadata";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 /** The request's own client, untyped (see the note above). */
 const db = (supabase: unknown) => supabase as SupabaseClient;
@@ -354,7 +355,8 @@ export const listDirectoryPhotoQueue = createServerFn({ method: "GET" })
   .inputValidator((d) =>
     z.object({ status: z.enum(DIRECTORY_PHOTO_STATUSES).default("pending") }).parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    plainOnFailure("listDirectoryPhotoQueue", PAGE_LOAD_FAILED, async () => {
     await assertModerator(context.supabase, context.userId);
     const sb = db(context.supabase);
     const { data: rows, error } = await sb.rpc("directory_photo_queue", { _status: data.status });
@@ -372,7 +374,7 @@ export const listDirectoryPhotoQueue = createServerFn({ method: "GET" })
         imageUrl: signed.get(path) ?? null,
       })) as QueuedDirectoryPhoto[],
     };
-  });
+    }));
 
 export const moderateDirectoryPhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
