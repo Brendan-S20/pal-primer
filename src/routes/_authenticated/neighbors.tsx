@@ -153,6 +153,7 @@ function NeighborsPage() {
   const del = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => refetch(),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = data?.rows ?? [];
@@ -190,10 +191,18 @@ function NeighborsPage() {
   // Answering a door removes it from the queue, so the next one slides into
   // this position and the index must NOT move. Skip is the only thing that
   // advances past a door still waiting for an answer.
+  // A door whose answer was not saved goes back into the queue (#1459).
+  const unanswer = (id: string) =>
+    setAnswered((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
   const answer = (status: NeighborLead["status"]) => {
     if (!current) return;
-    update.mutate({ id: current.id, status });
-    setAnswered((prev) => new Set(prev).add(current.id));
+    const id = current.id;
+    update.mutate({ id, status }, { onError: () => unanswer(id) });
+    setAnswered((prev) => new Set(prev).add(id));
   };
 
   // ── Sign them up at the door ─────────────────────────────────────────────
@@ -213,7 +222,7 @@ function NeighborsPage() {
   });
   const [signupDoor, setSignupDoor] = useState<NeighborLead | null>(null);
   const convertDoor = (door: NeighborLead) => {
-    update.mutate({ id: door.id, status: "converted" });
+    update.mutate({ id: door.id, status: "converted" }, { onError: () => unanswer(door.id) });
     setAnswered((prev) => new Set(prev).add(door.id));
     setSignupDoor(null);
   };
@@ -333,11 +342,7 @@ function NeighborsPage() {
                     convertDoor(signupDoor);
                   }}
                 />
-                <Button
-                  variant="ghost"
-                  className="w-full"
-                  onClick={() => convertDoor(signupDoor)}
-                >
+                <Button variant="ghost" className="w-full" onClick={() => convertDoor(signupDoor)}>
                   They signed up another way, just mark the door
                 </Button>
               </div>
@@ -513,7 +518,9 @@ function NeighborsPage() {
         // the initial fetch, so refetches after a mutation stay on whichever
         // page is already up instead of bouncing through this card.
         <Card>
-          <CardContent className="p-(--card-pad) text-center text-muted-foreground">Loading…</CardContent>
+          <CardContent className="p-(--card-pad) text-center text-muted-foreground">
+            Loading…
+          </CardContent>
         </Card>
       ) : firstRun ? (
         // ── First run: the pitch and the two ways in, nothing else. ────────
@@ -630,15 +637,17 @@ function NeighborsPage() {
                   <tbody>
                     {isLoading ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-muted-foreground"><span className="sticky left-0 block w-[100cqw] px-3">
-                          Loading…
-                        </span></td>
+                        <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                          <span className="sticky left-0 block w-[100cqw] px-3">Loading…</span>
+                        </td>
                       </tr>
                     ) : rows.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-muted-foreground"><span className="sticky left-0 block w-[100cqw] px-3">
-                          No leads yet. Seed from a happy client to get going.
-                        </span></td>
+                        <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                          <span className="sticky left-0 block w-[100cqw] px-3">
+                            No leads yet. Seed from a happy client to get going.
+                          </span>
+                        </td>
                       </tr>
                     ) : (
                       rows.map((r) => (
