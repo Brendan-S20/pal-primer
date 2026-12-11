@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -186,7 +187,7 @@ export const addNeighborLead = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addNeighborLead");
     return { id: row.id as string };
   });
 
@@ -345,7 +346,7 @@ export const seedNeighborsForClient = createServerFn({ method: "POST" })
 
     if (rows.length === 0) return { added: 0, unresolved, duplicates, geocoded: !!provider };
     const { error } = await context.supabase.from("neighbor_leads").insert(rows);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "seedNeighborsForClient");
     return { added: rows.length, unresolved, duplicates, geocoded: !!provider };
   });
 
@@ -371,7 +372,7 @@ export const updateNeighborLead = createServerFn({ method: "POST" })
       .update(patch)
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateNeighborLead");
     return { ok: true };
   });
 
@@ -385,7 +386,7 @@ export const deleteNeighborLead = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteNeighborLead");
     return { ok: true };
   });
 

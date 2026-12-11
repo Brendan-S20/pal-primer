@@ -17,6 +17,7 @@
 // reading needs the client directory, as the client's dogs do.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -267,7 +268,7 @@ export const createStay = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (stErr) throw new Error(stErr.message);
+    if (stErr) throw writeRefused(stErr, "createStay");
     const stayId = stay.id as string;
 
     // Without manage_pricing, confirm_stay works the price out itself from
@@ -546,7 +547,7 @@ export const setStaySitter = createServerFn({ method: "POST" })
       .update({ assigned_staff_id: data.sitterId })
       .eq("id", data.stayId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStaySitter");
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {
       orgId,
@@ -625,6 +626,6 @@ export const setPetCare = createServerFn({ method: "POST" })
       },
       { onConflict: "pet_id" },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPetCare");
     return { ok: true };
   });

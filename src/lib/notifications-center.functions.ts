@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -32,7 +33,7 @@ export const markNotificationRead = createServerFn({ method: "POST" })
       .update({ read_at: new Date().toISOString() })
       .eq("id", data.id)
       .is("read_at", null);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "markNotificationRead");
     return { ok: true };
   });
 
@@ -44,7 +45,7 @@ export const deleteNotification = createServerFn({ method: "POST" })
       .from("app_notifications")
       .delete()
       .eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteNotification");
     return { ok: true };
   });
 
@@ -55,7 +56,7 @@ export const markAllNotificationsRead = createServerFn({ method: "POST" })
       .from("app_notifications")
       .update({ read_at: new Date().toISOString() })
       .is("read_at", null);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "markAllNotificationsRead");
     return { ok: true };
   });
 
@@ -160,7 +161,7 @@ export const setNotificationPrefs = createServerFn({ method: "POST" })
         { user_id: context.userId, muted_types: muted, updated_at: new Date().toISOString() },
         { onConflict: "user_id" },
       );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setNotificationPrefs");
     return { ok: true };
   });
 
@@ -177,6 +178,6 @@ export const setMyNotificationLanguage = createServerFn({ method: "POST" })
     const { error } = await (context.supabase as any)
       .from("app_notification_prefs")
       .upsert({ user_id: context.userId, language: data.language }, { onConflict: "user_id" });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setMyNotificationLanguage");
     return { ok: true };
   });

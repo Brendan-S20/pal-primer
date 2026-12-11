@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -108,7 +109,7 @@ export const updateAiReceptionistSettings = createServerFn({ method: "POST" })
       .from("organizations")
       .update(patch)
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateAiReceptionistSettings");
     return { ok: true };
   });
 

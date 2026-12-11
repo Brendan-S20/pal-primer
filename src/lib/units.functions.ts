@@ -6,6 +6,7 @@
 // mirrored here server-side because RLS alone would surface as an opaque
 // policy error instead of a clear message.
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller, type CallerContext } from "@/lib/authz.server";
@@ -167,7 +168,7 @@ export const updateUnit = createServerFn({ method: "POST" })
     if (error) {
       if (String(error.message).includes("duplicate"))
         throw new Error("Another unit on this property already uses that label");
-      throw new Error(error.message);
+      throw writeRefused(error, "updateUnit");
     }
     if (!rows?.length) throw new Error("Unit not found");
     return { ok: true };

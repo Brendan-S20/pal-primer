@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import i18n from "@/lib/i18n";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -300,6 +301,6 @@ export const upsertSkipRule = createServerFn({ method: "POST" })
       },
       { onConflict: "organization_id,reason_code" },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertSkipRule");
     return { ok: true };
   });

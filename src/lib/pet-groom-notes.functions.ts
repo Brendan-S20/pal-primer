@@ -6,6 +6,7 @@
 // decide: the office, or the groomer the visit is assigned to.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { newPetGroomNote } from "@/lib/db-insert";
@@ -41,6 +42,6 @@ export const savePetGroomNote = createServerFn({ method: "POST" })
       }),
       { onConflict: "visit_id,dog_id" },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "savePetGroomNote");
     return { ok: true };
   });

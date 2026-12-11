@@ -32,7 +32,7 @@ describe("saving a draft", () => {
 
   it("throws on a failed insert before reaching the delete", () => {
     const failed = save.slice(save.indexOf("if (lErr) {"), save.indexOf("if (oldLineIds.length)"));
-    expect(failed).toMatch(/throw new Error\(lErr\.message\)/);
+    expect(failed).toMatch(/throw writeRefused\(lErr, "saveQuoteDraft"\)/);
   });
 
   it("takes the new lines back out if the old ones could not be removed", () => {

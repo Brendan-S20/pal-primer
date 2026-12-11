@@ -10,6 +10,7 @@
 // changes that tech's day (src/lib/push-liveactivity.server.ts).
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -57,7 +58,7 @@ export const saveLiveActivityToken = createServerFn({ method: "POST" })
       },
       { onConflict: "user_id,activity_id" },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "saveLiveActivityToken");
 
     // The plugin keeps one activity per phone and ends the others, so any
     // other live row of this user's is an activity that is gone. Without this
@@ -143,7 +144,7 @@ export const mintLiveActivityActionToken = createServerFn({ method: "POST" })
       expires_at: expiresAt.toISOString(),
       created_at: now.toISOString(),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "mintLiveActivityActionToken");
     return { minted: true as const, token, expiresAt: expiresAt.toISOString() };
   });
 
@@ -165,7 +166,7 @@ export const endLiveActivityToken = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("activity_id", data.activityId)
       .is("ended_at", null);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "endLiveActivityToken");
     // The route is off the lock screen, so its Start button is gone, and so
     // is anything that could press it: revoke the caller's action tokens.
     const { revokeActionTokens } = await import("@/lib/live-activity-action.server");

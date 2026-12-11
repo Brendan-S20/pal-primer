@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -157,7 +158,7 @@ export const resolveReviewItem = createServerFn({ method: "POST" })
       .eq("status", "open")
       .select("id, kind, subject_id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "resolveReviewItem");
     if (!updated) return { ok: true as const, alreadyDecided: true };
 
     // The decision is itself auditable. Someone asking later why a visit with

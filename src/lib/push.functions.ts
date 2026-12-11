@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -54,7 +55,7 @@ export const unsubscribeStaffPush = createServerFn({ method: "POST" })
       .delete()
       .eq("user_id", userId)
       .eq("endpoint", data.endpoint);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "unsubscribeStaffPush");
     return { ok: true };
   });
 

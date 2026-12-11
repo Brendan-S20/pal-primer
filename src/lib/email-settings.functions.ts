@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -87,6 +88,6 @@ export const updateEmailSettings = createServerFn({ method: "POST" })
       .from("organizations")
       .update(data)
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateEmailSettings");
     return { ok: true };
   });

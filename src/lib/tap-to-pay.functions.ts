@@ -20,6 +20,7 @@
 // on the web cannot take one by tapping either. The Stripe logic lives in
 // tap-to-pay.server.ts so it can be tested without a request.
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -210,7 +211,7 @@ export const createTapToPayPaymentIntent = createServerFn({ method: "POST" })
       .from("invoices")
       .update({ stripe_payment_intent_id: pi.id, status: "open" })
       .eq("id", invoice.id);
-    if (upErr) throw new Error(upErr.message);
+    if (upErr) throw writeRefused(upErr, "createTapToPayPaymentIntent");
     return {
       clientSecret: pi.client_secret as string,
       amountCents: dueCents,

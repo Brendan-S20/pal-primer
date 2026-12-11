@@ -1,4 +1,5 @@
 import { COAT_TYPES } from "@/lib/groom";
+import { writeRefused } from "@/lib/error-tag";
 import { agreementsNotSetUp } from "@/lib/agreements";
 import { createServerFn } from "@tanstack/react-start";
 import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
@@ -2303,7 +2304,7 @@ export const createClientHold = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createClientHold");
 
     const removed = count ?? 0;
     const { logActivity } = await import("@/lib/activity.server");
@@ -2343,7 +2344,7 @@ export const endClientHold = createServerFn({ method: "POST" })
     if (hold.starts_on >= today) {
       // Not started yet (or starts today): remove it entirely.
       const { error } = await (supabase as any).from("client_holds").delete().eq("id", data.holdId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "endClientHold");
       summary = `Removed the vacation hold ${hold.starts_on} to ${hold.ends_on}`;
     } else {
       // In progress: close it as of yesterday so today is serviceable again.
@@ -2354,7 +2355,7 @@ export const endClientHold = createServerFn({ method: "POST" })
         .from("client_holds")
         .update({ ends_on: yesterday })
         .eq("id", data.holdId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "endClientHold");
       summary = `Ended the vacation hold early (was ${hold.starts_on} to ${hold.ends_on})`;
     }
 

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidLabel } from "@/lib/dna-linkage";
@@ -91,11 +92,11 @@ export const upsertStation = createServerFn({ method: "POST" })
     };
     if (data.id) {
       const { error } = await context.supabase.from("waste_stations").update(payload).eq("id", data.id);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "upsertStation");
       return { id: data.id };
     }
     const { data: row, error } = await context.supabase.from("waste_stations").insert(payload).select("id").single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertStation");
     return { id: row!.id as string };
   });
 
@@ -104,7 +105,7 @@ export const deleteStation = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("waste_stations").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteStation");
     return { ok: true };
   });
 
@@ -222,11 +223,11 @@ export const upsertFacility = createServerFn({ method: "POST" })
     }
     if (data.id) {
       const { error } = await context.supabase.from("waste_disposal_facilities").update(payload).eq("id", data.id);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "upsertFacility");
       return { id: data.id };
     }
     const { data: row, error } = await context.supabase.from("waste_disposal_facilities").insert(payload).select("id").single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertFacility");
     return { id: row!.id as string };
   });
 
@@ -275,7 +276,7 @@ export const createManifest = createServerFn({ method: "POST" })
       notes: data.notes ?? null,
       photo_url: data.photoUrl ?? null,
     }).select("id").single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createManifest");
     return { id: row!.id as string };
   });
 
@@ -284,6 +285,6 @@ export const deleteManifest = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("waste_disposal_manifests").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteManifest");
     return { ok: true };
   });

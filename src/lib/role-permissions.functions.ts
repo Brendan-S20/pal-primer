@@ -15,6 +15,7 @@
 // trigger writes activity_log for every change, with the actor.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -152,7 +153,7 @@ export const setRolePermission = createServerFn({ method: "POST" })
         .eq("organization_id", orgId)
         .eq("role", data.role)
         .eq("permission", data.permission);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "setRolePermission");
     } else {
       const { error } = await db.from("role_permission_overrides").upsert(
         {
@@ -165,7 +166,7 @@ export const setRolePermission = createServerFn({ method: "POST" })
         },
         { onConflict: "organization_id,role,permission" },
       );
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "setRolePermission");
     }
     return { ok: true as const, allowed: data.allowed, byDefault };
   });
@@ -182,6 +183,6 @@ export const resetRolePermissions = createServerFn({ method: "POST" })
       .delete()
       .eq("organization_id", orgId)
       .eq("role", data.role);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "resetRolePermissions");
     return { ok: true as const };
   });

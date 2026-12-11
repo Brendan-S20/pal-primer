@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -520,7 +521,7 @@ export const setRoyaltyInvoiceStatus = createServerFn({ method: "POST" })
       .eq("id", data.invoiceId)
       .eq("parent_organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setRoyaltyInvoiceStatus");
     if (!rows?.length) {
       throw new Error("That royalty invoice is not yours to change, or no longer exists.");
     }
@@ -645,6 +646,6 @@ export const revokeFranchiseLinkCode = createServerFn({ method: "POST" })
       .is("revoked_at", null)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "revokeFranchiseLinkCode");
     return { ok: true as const, alreadyClosed: !updated };
   });

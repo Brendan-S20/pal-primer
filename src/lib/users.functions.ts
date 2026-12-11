@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -545,7 +546,7 @@ export const revokeOrgInvite = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .eq("status", "pending");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "revokeOrgInvite");
     return { ok: true };
   });
 
@@ -651,7 +652,7 @@ export const setStaffAddresses = createServerFn({ method: "POST" })
       .eq("id", data.staffId)
       .eq("organization_id", orgId)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStaffAddresses");
     refuseUnwrittenStaff(rows);
     return { ok: true };
   });
@@ -746,7 +747,7 @@ export const addTimeOff = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "addTimeOff");
     // Deliberately does NOT move existing work. Recording leave and silently
     // reassigning forty visits are different decisions; Cover is where the
     // second one happens, with the list shown first.
@@ -763,6 +764,6 @@ export const removeTimeOff = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "removeTimeOff");
     return { ok: true };
   });

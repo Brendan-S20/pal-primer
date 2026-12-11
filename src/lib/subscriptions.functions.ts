@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { isZonePriced } from "@/lib/services";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -770,7 +771,7 @@ export const applyFrequencyChangeRequest = createServerFn({ method: "POST" })
           weekdays: null,
         })
         .eq("id", data.subscriptionId);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "applyFrequencyChangeRequest");
 
       // Mirror the RPC's apply branch: clear future uninvoiced scheduled
       // visits at the old cadence, then regenerate. The horizon generator only
@@ -787,7 +788,7 @@ export const applyFrequencyChangeRequest = createServerFn({ method: "POST" })
         .map((v: any) => v.id);
       if (removable.length) {
         const { error: delErr } = await supabase.from("visits").delete().in("id", removable);
-        if (delErr) throw new Error(delErr.message);
+        if (delErr) throw writeRefused(delErr, "applyFrequencyChangeRequest");
       }
 
       const { recomputePropertyEstimate } = await import("@/lib/estimate.server");
@@ -824,7 +825,7 @@ export const applyFrequencyChangeRequest = createServerFn({ method: "POST" })
         })
         .eq("id", data.ticketId)
         .eq("organization_id", orgId);
-      if (tErr) throw new Error(tErr.message);
+      if (tErr) throw writeRefused(tErr, "applyFrequencyChangeRequest");
     }
 
     return { ok: true, changed, fromFrequency: before.frequency };

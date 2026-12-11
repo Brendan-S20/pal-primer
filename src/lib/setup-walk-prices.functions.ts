@@ -13,6 +13,7 @@
 // pet-waste service, a stay or another business's walk.
 
 import { createServerFn } from "@tanstack/react-start";
+import { writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -47,7 +48,7 @@ export const setSetupWalkPrices = createServerFn({ method: "POST" })
         .eq("service_line", "dog_walking")
         .eq("active", true)
         .select("id");
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "setSetupWalkPrices");
       if (!rows || rows.length === 0) throw new Error("That walk was not found.");
     }
     return { ok: true };
