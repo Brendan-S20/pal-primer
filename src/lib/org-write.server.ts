@@ -1,4 +1,5 @@
 import { writeRefused } from "@/lib/error-tag";
+import { isMissingCountryColumn } from "@/lib/org-country-column";
 // Writing to your own organization, loudly.
 //
 // ── WHAT WAS ACTUALLY WRONG ────────────────────────────────────────────────
@@ -37,7 +38,13 @@ export async function updateOwnOrg(
     .update(patch)
     .eq("id", orgId)
     .select("id");
-  if (error) throw writeRefused(error, "updateOwnOrg");
+  if (error) {
+    // The one database text a caller reads: updateWithCountryFallback looks for
+    // the missing organizations.country column (#496) in this message, so a
+    // write naming country passes it through. Anything else is write_not_saved.
+    if ("country" in patch && isMissingCountryColumn(error)) throw new Error(error.message);
+    throw writeRefused(error, "updateOwnOrg");
+  }
   if (!data || data.length === 0) {
     // Deliberately not "permission denied": the caller passed a permission
     // check to get here, so if this fires, the two layers disagree and the

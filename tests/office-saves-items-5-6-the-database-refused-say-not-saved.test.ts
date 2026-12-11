@@ -77,6 +77,7 @@ type Call = (a: { data: unknown }) => Promise<unknown>;
 
 const { STATIONS_COULD_NOT_LOAD, listStations } = await import("@/lib/stations.functions");
 const { updateOwnOrg } = await import("@/lib/org-write.server");
+const { updateWithCountryFallback } = await import("@/lib/org-country-column");
 const SECRET = 'new row violates row-level security policy for table "office_secret_table"';
 
 describe("office saves (#1484 items 5 and 6) say they did not save", () => {
@@ -219,5 +220,59 @@ describe("nothing compares the not-saved marker exactly", () => {
     const exact =
       /[=!]==\s*(?:WRITE_NOT_SAVED|"write_not_saved")|(?:WRITE_NOT_SAVED|"write_not_saved")\s*[=!]==/;
     expect(files.filter((p) => exact.test(readFileSync(p, "utf8")))).toEqual([]);
+  });
+});
+
+describe("updateOwnOrg keeps the missing-country-column fallback working (#496)", () => {
+  function dbFor(results: Array<{ data: unknown; error: unknown }>) {
+    const patches: Array<Record<string, unknown>> = [];
+    const db = {
+      from: () => ({
+        update: (p: Record<string, unknown>) => {
+          patches.push(p);
+          return {
+            eq: () => ({
+              select: async () =>
+                results[patches.length - 1] ?? { data: [{ id: ID }], error: null },
+            }),
+          };
+        },
+      }),
+    };
+    return { db, patches };
+  }
+  const MISSING = {
+    message: "Could not find the 'country' column of 'organizations' in the schema cache",
+    code: "PGRST204",
+  };
+
+  it("saves the rest and reports the country as not saved yet", async () => {
+    const { db, patches } = dbFor([{ data: null, error: MISSING }]);
+    const r = await updateWithCountryFallback({ name: "A", country: "CA" }, (p) =>
+      updateOwnOrg(db, ID, p),
+    );
+    expect(r).toEqual({ countryColumnMissing: true });
+    expect(patches).toEqual([{ name: "A", country: "CA" }, { name: "A" }]);
+  });
+
+  it("any other database text is still the not-saved marker", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const patch of [{ name: "A", country: "CA" }, { name: "A" }]) {
+        const { db } = dbFor([{ data: null, error: { message: SECRET, code: "42501" } }]);
+        const e = await updateWithCountryFallback(patch, (p) => updateOwnOrg(db, ID, p)).catch(
+          (x: unknown) => x,
+        );
+        expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      }
+      // a missing column that is not country is database text too
+      const { db } = dbFor([
+        { data: null, error: { message: 'column "colour" does not exist', code: "42703" } },
+      ]);
+      const e = await updateOwnOrg(db, ID, { country: "CA", colour: "x" }).catch((x: unknown) => x);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
