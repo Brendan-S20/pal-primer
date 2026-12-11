@@ -10,7 +10,7 @@
 
 import { RATE_LIMIT } from "@/lib/public-form-guard";
 
-export type TurnVerdict = { ok: true } | { ok: false; reason: "address" | "business" };
+export type TurnVerdict = { ok: true } | { ok: false; reason: "address" | "business" | "unavailable" };
 
 /**
  * A salted SHA-256 of the address. The salt is in this file, so this is not
@@ -30,12 +30,12 @@ export async function hashAddress(ip: string): Promise<string> {
  * that is granted is counted; one that is refused is not, so a refusal writes
  * nothing at all.
  *
- * A limiter that ERRORS is not a limiter that says no. The migration may not
- * be applied yet (the app deploys on merge, the migration after it), or the
- * database may be having a bad minute; either way a real customer's quote
- * request must not be the casualty, so an error lets the submission through
- * and says so in the log. The same rule as the entitlement gate in
- * createSignupPaymentIntent.
+ * A limiter that ERRORS fails CLOSED: the caller gets `unavailable` and must
+ * block the request with the form's "Something went wrong. Please try again."
+ * (Brendan decided, Dec 11, #1453.) The migration may not be applied yet or
+ * the database may be having a bad minute; either way, a form that cannot
+ * count is not allowed to be an unlimited writer of leads and office
+ * notifications. The real error is still logged.
  */
 export async function takePublicFormTurn(
   admin: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> },
@@ -54,7 +54,7 @@ export async function takePublicFormTurn(
     if (data === "address" || data === "business") return { ok: false, reason: data };
     return { ok: true };
   } catch (e) {
-    console.error("public form rate limit unavailable; letting the submission through", orgId, e);
-    return { ok: true };
+    console.error("public form rate limit unavailable; blocking the submission", orgId, e);
+    return { ok: false, reason: "unavailable" };
   }
 }

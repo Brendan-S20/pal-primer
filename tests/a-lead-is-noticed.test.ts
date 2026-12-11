@@ -113,6 +113,7 @@ const admin = {
   },
   rpc: async (fn: string, args: Row) => {
     h.rpcs.push({ fn, args });
+    if (fn === "directory_org_for_quote") return { data: ORG, error: null };
     return { data: h.turnError ? null : h.turn, error: h.turnError };
   },
 };
@@ -494,9 +495,12 @@ describe("the rate limit", () => {
     expect(await takePublicFormTurn(admin, ORG, "203.0.113.9")).toEqual({ ok: false, reason: "business" });
   });
 
-  it("an error is not a no: a real customer is not the casualty of a bad minute", async () => {
+  it("an error fails closed, and the real error is still logged", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     h.turnError = { message: "function take_public_form_turn does not exist" };
-    expect(await takePublicFormTurn(admin, ORG, "203.0.113.9")).toEqual({ ok: true });
+    expect(await takePublicFormTurn(admin, ORG, "203.0.113.9")).toEqual({ ok: false, reason: "unavailable" });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });
 
@@ -578,6 +582,45 @@ describe("a quote request, through the shipped endpoint", () => {
       expect(h.notifications).toEqual([]);
     },
   );
+
+  it("fails closed when the rate-limit rpc errors: the form's own sentence, no lead, no notification", async () => {
+    staff();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.turnError = { message: "function take_public_form_turn does not exist" };
+    const r = await postLead(QUOTE);
+    expect(r).toEqual({ status: 503, body: { error: "Something went wrong. Please try again." } });
+    expect(JSON.stringify(r.body)).not.toMatch(/take_public_form_turn|function|exist/);
+    expect(h.leads).toEqual([]);
+    expect(h.notifications).toEqual([]);
+    expect(h.pushed).toEqual([]);
+    log.mockRestore();
+  });
+
+  it("fails closed on the directory quotes route too: no lead, no notification", async () => {
+    staff();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.turnError = { message: "relation public_form_attempts does not exist" };
+    const mod = await import("@/routes/api/public/directory/quotes");
+    const POST = (
+      mod.Route as unknown as {
+        options: { server: { handlers: { POST: (ctx: { request: Request }) => Promise<Response> } } };
+      }
+    ).options.server.handlers.POST;
+    const { slug: _s, ...rest } = QUOTE;
+    const res = await POST({
+      request: new Request("https://app.houndstack.com/api/public/directory/quotes", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://mypets.services" },
+        body: JSON.stringify({ ...rest, directory_slug: "whitfield", location: "48037", source: "directory" }),
+      }),
+    });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Something went wrong. Please try again." });
+    expect(h.leads).toEqual([]);
+    expect(h.notifications).toEqual([]);
+    expect(h.pushed).toEqual([]);
+    log.mockRestore();
+  });
 
   it("the refusal names no filter", () => {
     expect(CALM_REFUSAL).not.toMatch(/honeypot|bot|spam|fast|rate|limit|address|IP/i);
