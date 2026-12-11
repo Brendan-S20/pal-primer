@@ -287,10 +287,17 @@ export async function handlePublicLeadPost(
     const wanted = cleanAddOnIds(data.add_on_ids);
     let names: string[] = [];
     if (wanted.length) {
-      const { data: rows } = await (supabaseAdmin.from("addon_services") as any)
+      const { data: rows, error: addOnErr } = await (supabaseAdmin.from("addon_services") as any)
         .select("id, name, service_line, unit_price_cents, active")
         .eq("organization_id", orgId)
         .in("id", wanted);
+      if (addOnErr) {
+        console.error("public lead add-on lookup failed", orgId, addOnErr);
+        return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
+          status: 500,
+          headers: { "Content-Type": "application/json", ...cors },
+        });
+      }
       names = bookingExtrasFromRows(rows, [], [service.line as ServiceLine], []).addOns.map(
         (a) => a.name,
       );
@@ -311,10 +318,17 @@ export async function handlePublicLeadPost(
   // booking link itself enforces required in the browser.
   let detailsConfig = normalizeBookingDetails(null);
   try {
-    const { data: org } = await (supabaseAdmin.from("organizations") as any)
+    const { data: org, error: cfgErr } = await (supabaseAdmin.from("organizations") as any)
       .select("lead_form_config")
       .eq("id", orgId)
       .maybeSingle();
+    if (cfgErr) {
+      console.error("public lead booking details lookup failed", orgId, cfgErr);
+      return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...cors },
+      });
+    }
     const cfg = org?.lead_form_config;
     detailsConfig = normalizeBookingDetails(
       cfg && typeof cfg === "object" ? (cfg as any).details : null,
@@ -370,7 +384,7 @@ export async function handlePublicLeadPost(
   // rate limited.
   if (fromDirectory) {
     const since = new Date(Date.now() - DIRECTORY_QUOTE_MERGE_HOURS * 3_600_000).toISOString();
-    const { data: earlier } = await (supabaseAdmin.from("leads") as any)
+    const { data: earlier, error: earlierErr } = await (supabaseAdmin.from("leads") as any)
       // The first ask's columns (LeadAskColumns), written out so the select
       // scanners (an-embed-names-its-foreign-key) can read it.
       .select(
@@ -384,6 +398,13 @@ export async function handlePublicLeadPost(
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (earlierErr) {
+      console.error("public directory quote repeat lookup failed", orgId, earlierErr);
+      return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...cors },
+      });
+    }
     if (earlier?.id) {
       const outcome = await mergeRepeatDirectoryQuote(supabaseAdmin, {
         orgId,
