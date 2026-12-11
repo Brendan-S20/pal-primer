@@ -36,6 +36,28 @@ describe("masking", () => {
     expect(why).toContain("2026-12-08");
   });
 
+  it("removes an email address a provider quoted back", () => {
+    expect(safeReason("Mailbox pat.smith+dog@example.test does not exist")).toBe(
+      "Mailbox [removed] does not exist",
+    );
+    expect(safeReason("550 <pat@mail.example.test>: rejected, cc o'neil@x.test")).toBe(
+      "550 <[removed]>: rejected, cc [removed]",
+    );
+    expect(safeReason("https://user@host.test/a failed for a@b.test")).toBe(
+      "https://host.test failed for [removed]",
+    );
+  });
+
+  it("takes no longer on 200k characters with no @ than a linear scan does", () => {
+    // "a%" repeated: every position starts a possible local part, so an
+    // unbounded quantifier rescans the rest each time (about 4s at 50k).
+    const long = "a%".repeat(100_000);
+    const before = process.cpuUsage();
+    safeReason(long);
+    const used = process.cpuUsage(before);
+    expect((used.user + used.system) / 1000).toBeLessThan(1000);
+  });
+
   it("removes keys, tokens and the path of a web address", () => {
     const why = safeReason(
       "Bearer abc.def sk_live_51Habcdefgh eyJhbGciOi.eyJzdWIi.c2ln whsec_abcdefgh123 " +
