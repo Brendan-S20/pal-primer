@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { bootstrapOrganization, recordSmsConsent, validateSignupCode } from "@/lib/org.functions";
 import { registerAccount, sendEmailVerification } from "@/lib/auth-entry.functions";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
+import { inviteTokenCanExist } from "@/lib/invite-copy";
 import {
   acceptPendingInvite,
   pendingInviteToken,
@@ -653,6 +654,18 @@ function JoinTeamPage({ token }: { token: string }) {
           />
         ) : q.isLoading ? (
           <p className="text-sm text-muted-foreground">Checking your invitation…</p>
+        ) : q.isError && !q.data && inviteTokenCanExist(token) ? (
+          // The lookup itself failed (offline, server down, a failed read on
+          // the server since #1433). That says nothing about the invite, so it
+          // must not read "We couldn't find it." Same card as /invite/:token
+          // (#1432). A token that can't exist is refused by the validator and
+          // still reads "We couldn't find it."
+          <div role="alert" className="space-y-3">
+            <h1 className="text-lg font-semibold">Couldn't check this invite</h1>
+            <p className="text-sm text-muted-foreground">
+              We couldn't reach HoundStack. Check your connection and reload this page to try again.
+            </p>
+          </div>
         ) : !invite ? (
           <div className="space-y-3">
             <h1 className="text-lg font-semibold">This invitation can't be used</h1>
