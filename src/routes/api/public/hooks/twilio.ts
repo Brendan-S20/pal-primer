@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { verifyTwilioInbound } from "@/lib/twilio-inbound-auth.server";
 import { classifyReply } from "@/lib/platform-replies";
@@ -317,7 +318,7 @@ export const Route = createFileRoute("/api/public/hooks/twilio")({
               link: "/messages",
             });
           } catch (e) {
-            console.error("inbound in-app notification failed", (e as Error).message);
+            console.error("inbound in-app notification failed", errorTag(e));
           }
         }
 

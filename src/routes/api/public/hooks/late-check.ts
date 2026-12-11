@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 
 // POST /api/public/hooks/late-check
 //
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/api/public/hooks/late-check")({
           const summary = await checkStuckTrucks();
           return json({ ok: true, ran_at: new Date().toISOString(), ...summary });
         } catch (e) {
-          console.error("late-check failed", (e as Error).message);
+          console.error("late-check failed", errorTag(e));
           return json({ ok: false, error: (e as Error).message }, 500);
         }
       },

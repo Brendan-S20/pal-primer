@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 import { makeStripe, warnOnApiVersionMismatch } from "@/lib/stripe-client.server";
 
 // Platform-side Stripe webhook. Handles SaaS subscription and invoice events for
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
         try {
           event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
         } catch (e) {
-          console.error("Platform webhook signature failed", e);
+          console.error("Platform webhook signature failed", errorTag(e));
           return new Response("Invalid signature", { status: 401 });
         }
 
@@ -133,7 +134,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
           } catch (e) {
             // Not fatal: the refund handler still has its own fallback. Loud
             // because a silent miss here is a refund that cannot be linked.
-            console.error(`platform invoice ${inv.id}: could not expand payments`, e);
+            console.error(`platform invoice ${inv.id}: could not expand payments`, errorTag(e));
             return null;
           }
         }
@@ -282,7 +283,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
                   link: "/settings/billing",
                 });
               } catch (e) {
-                console.error("trial-ending notification failed", (e as Error).message);
+                console.error("trial-ending notification failed", errorTag(e));
               }
               break;
             }
@@ -371,7 +372,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
                   const { recordFoundingPayment } = await import("@/lib/founding-offer.server");
                   await recordFoundingPayment({ admin: supabaseAdmin, stripe, orgId, sub });
                 } catch (e) {
-                  console.error("founding place on subscription event failed", (e as Error).message);
+                  console.error("founding place on subscription event failed", errorTag(e));
                 }
                 // A dead subscription takes its bolt-on add-ons with it: mark
                 // them canceled and switch their feature flags off, so the org
@@ -384,7 +385,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
                   } catch (e) {
                     console.error(
                       "addon deactivation on subscription end failed",
-                      (e as Error).message,
+                      errorTag(e),
                     );
                   }
                 }
@@ -461,7 +462,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
                   } catch (e) {
                     console.error(
                       `platform charge.refunded ${charge.id}: invoice lookup for ${pi} failed`,
-                      (e as Error).message,
+                      errorTag(e),
                     );
                   }
                 }
@@ -514,7 +515,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-stripe")({
           return new Response("ok", { status: 200 });
         } catch (e) {
           const msg = (e as Error).message;
-          console.error("platform-stripe handler failed", event.type, msg);
+          console.error("platform-stripe handler failed", event.type, errorTag(e));
           // See the same call in hooks/stripe.ts.
           const { reportServerError } = await import("@/lib/monitoring/report.server");
           await reportServerError(e, {
