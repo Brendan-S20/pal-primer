@@ -55,14 +55,19 @@ const maskPhonesIn = (text: string) =>
     )
     .join("");
 
+/** An email address, wherever a provider quoted one back. Done after the web
+ *  addresses, whose own user@ part is already cut. */
+const EMAIL_IN_TEXT = /[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+/g;
+
 /** An error as an admin may read it. Provider errors quote what they were
  *  sent, so web addresses are cut to the host, keys and long ids are removed,
- *  and phone numbers are masked. */
+ *  email addresses are removed and phone numbers are masked. */
 export function safeReason(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const text = maskPhonesIn(
     raw
       .replace(URL_IN_TEXT, "$1$2")
+      .replace(EMAIL_IN_TEXT, "[removed]")
       .replace(/\bBearer\s+\S+/gi, "Bearer [removed]")
       .replace(/\b(Authorization["']?\s*[:=]\s*["']?Basic)\s+[^\s"',;]+/gi, "$1 [removed]")
       .replace(
