@@ -37,6 +37,7 @@ let audits: Audit[];
 let insertError: { message: string } | null;
 let planUpdateError: { message: string } | null;
 let planRow: Record<string, any> | null;
+let planReadError: { message: string } | null;
 
 const admin = {
   from(table: string) {
@@ -51,7 +52,7 @@ const admin = {
     }
     // platform_plans: select().eq().maybeSingle(), update().eq()
     return {
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: planRow, error: null }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: planReadError ? null : planRow, error: planReadError }) }) }),
       update: () => ({ eq: async () => ({ error: planUpdateError }) }),
     };
   },
@@ -87,6 +88,7 @@ beforeEach(() => {
   audits = [];
   insertError = null;
   planUpdateError = null;
+  planReadError = null;
   planRow = { id: PLAN, slug: "pro", stripe_product_id: null };
   mirrorOutcome = {
     productId: "prod_1",
@@ -168,6 +170,33 @@ describe("mirrorPlatformPlan failure rows", () => {
     await expect(run()).rejects.toThrow("saving their ids failed");
     expect(failed()[0].after_json).toMatchObject({ product_id: "prod_1", created: ["product", "price"] });
     expect(audits.some((a) => a.action === "mirror_plan_to_stripe")).toBe(false);
+  });
+
+  // #1480: database text goes to the log only; Stripe's own text stays on screen.
+  it("a failed plan read shows one sentence and logs the database's text", async () => {
+    planReadError = { message: 'relation "public.platform_plans" does not exist' };
+    await expect(run()).rejects.toThrow(new Error("The plan could not be saved. Try again."));
+    expect(console.error).toHaveBeenCalledWith(
+      "plan mirror: plan read failed",
+      'relation "public.platform_plans" does not exist',
+    );
+  });
+
+  it("ids not saved: the sentence carries none of the database's text", async () => {
+    planUpdateError = { message: 'new row violates row-level security policy for table "platform_plans"' };
+    const err: Error = await run().catch((e: Error) => e);
+    expect(err.message).toContain("saving their ids failed.");
+    expect(err.message).not.toContain("platform_plans");
+    expect(err.message).not.toContain("row-level security");
+    expect(console.error).toHaveBeenCalledWith(
+      "plan pro: stripe objects created but ids not saved",
+      'new row violates row-level security policy for table "platform_plans"',
+    );
+  });
+
+  it("Stripe's own text stays on screen", async () => {
+    mirrorOutcome = new Error("No such price: 'price_123'; a similar object exists in test mode");
+    await expect(run()).rejects.toThrow("No such price: 'price_123'");
   });
 
   it("a failed audit insert is logged and the original problem still surfaces", async () => {

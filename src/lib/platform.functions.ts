@@ -734,6 +734,10 @@ const createPlatformPlanSchema = z.object({
   aiOverageCentsPerAction: z.number().int().min(0).nullable().optional(),
 });
 
+/** What the Plans page says when the database refused or failed a plan read
+ *  or write. Its own text goes to the log (#1480). */
+export const PLAN_NOT_SAVED = "The plan could not be saved. Try again.";
+
 export type PlanMirrorReport = {
   mirrored: boolean;
   /** Present when mirroring could not run or refused. Never thrown past the
@@ -813,7 +817,11 @@ async function mirrorPlanAndRecordInner(
     )
     .eq("id", planId)
     .maybeSingle();
-  if (planErr) return { ...empty, problem: planErr.message };
+  if (planErr) {
+    // The database's text is for the log; the screen gets one sentence (#1480).
+    console.error("plan mirror: plan read failed", planErr.message);
+    return { ...empty, problem: PLAN_NOT_SAVED };
+  }
   if (!plan) return { ...empty, problem: "Plan not found." };
 
   const { makeStripe } = await import("@/lib/stripe-client.server");
@@ -826,7 +834,8 @@ async function mirrorPlanAndRecordInner(
     outcome = await mirrorPlanToStripe(await makeStripe(secret), plan);
   } catch (e: any) {
     // A refusal is a sentence written for the person reading it; anything else
-    // is Stripe's own message, which is still better than "something failed".
+    // is Stripe's own message. Brendan kept Stripe's text on screen here (Dec 11,
+    // #1480): only HoundStack staff see it, and it helps fix a price.
     const problem = e instanceof PlanMirrorRefusal ? e.message : (e?.message ?? String(e));
     console.error(`plan mirror failed for ${plan.slug}`, problem);
     return { ...empty, problem };
@@ -848,6 +857,7 @@ async function mirrorPlanAndRecordInner(
       // The Stripe half stands and the database half did not. Say exactly that:
       // the objects exist, they carry their lookup keys, and running this again
       // adopts them by name instead of minting a second set.
+      // The database's text goes to the log only (#1480).
       console.error(`plan ${plan.slug}: stripe objects created but ids not saved`, error.message);
       return {
         ...empty,
@@ -856,9 +866,9 @@ async function mirrorPlanAndRecordInner(
         reused: outcome.reused,
         skipped: outcome.skipped,
         problem:
-          `The Stripe product and prices for ${plan.slug} were created, but saving their ids failed ` +
-          `(${error.message}). Nothing is billing from them. Use “Mirror to Stripe” again — the ` +
-          `prices carry their lookup keys, so the retry adopts the same ones rather than making more.`,
+          `The Stripe product and prices for ${plan.slug} were created, but saving their ids failed. ` +
+          `Nothing is billing from them. Use “Mirror to Stripe” again. The prices carry their ` +
+          `lookup keys, so the retry adopts the same ones rather than making more.`,
       };
     }
   }
