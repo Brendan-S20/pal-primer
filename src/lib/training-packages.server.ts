@@ -231,7 +231,10 @@ export async function createPackageSale(
     .eq("id", input.clientId)
     .eq("organization_id", orgId)
     .single();
-  if (clientError || !client) throw new Error(clientError?.message ?? "That client was not found.");
+  // .single() finding no row is PGRST116: that is "not found", not a failed read.
+  if (clientError && clientError.code !== "PGRST116")
+    throw saveNotFinished("package sale: client not read", clientError);
+  if (clientError || !client) throw new Error("That client was not found.");
   if (!input.dogId) {
     // Progress and homework are kept per dog, so a household with two dogs
     // has to say which one the package is for.
@@ -241,7 +244,7 @@ export async function createPackageSale(
       .eq("properties.client_id", input.clientId)
       .eq("organization_id", orgId)
       .eq("active", true);
-    if (dogsError) throw new Error(dogsError.message);
+    if (dogsError) throw saveNotFinished("package sale: dogs not read", dogsError);
     if ((count ?? 0) > 1) throw new Error(CHOOSE_DOG);
   }
   const { data: previous, error: requestError } = await db
@@ -250,7 +253,7 @@ export async function createPackageSale(
     .eq("client_id", input.clientId)
     .eq("request_id", input.requestId)
     .maybeSingle();
-  if (requestError) throw new Error(requestError.message);
+  if (requestError) throw saveNotFinished("package sale: request not read", requestError);
   if (previous) throw new Error("This package sale was already submitted. Refresh the packages.");
   const { data: pack, error: packError } = await db
     .from("service_packages")
@@ -258,7 +261,7 @@ export async function createPackageSale(
     .eq("id", input.servicePackageId)
     .eq("organization_id", orgId)
     .single();
-  if (packError) throw new Error(packError.message);
+  if (packError) throw saveNotFinished("package sale: package not read", packError);
   if (!pack.active) throw new Error("This package is not available for sale.");
   if (pack.price_cents <= 0) throw new Error("Set a price on this package before selling it.");
   const service = Array.isArray(pack.services) ? pack.services[0] : pack.services;
