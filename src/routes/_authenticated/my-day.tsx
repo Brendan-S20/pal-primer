@@ -114,6 +114,7 @@ import { PushToggle } from "@/components/PushToggle";
 import { FOCUS_MY_DAY_SCHEDULE_EVENT } from "@/components/MobileTabBar";
 // LanguageToggle moved to Settings → Preferences
 import { useTranslation } from "react-i18next";
+import { AddonEmptyNote } from "@/components/my-day/AddonEmptyNote";
 import type { TFunction } from "i18next";
 import { useIntlLocale } from "@/lib/i18n";
 import { formatClock, formatDay } from "@/lib/format";
@@ -1894,7 +1895,11 @@ function VisitCard({
   const [addonQty, setAddonQty] = useState("1");
   const addonListFn = useServerFn(listAddonServices);
   const addonChargeFn = useServerFn(createAddonCharge);
-  const { data: addonSvcData } = useQuery({
+  const {
+    data: addonSvcData,
+    isPending: addonListPending,
+    isError: addonListFailed,
+  } = useQuery({
     queryKey: ["addon-services"],
     queryFn: () => addonListFn({ data: {} }),
     staleTime: 5 * 60_000,
@@ -3350,18 +3355,14 @@ function VisitCard({
               const totalCents = svc ? svc.unit_price_cents * qtyNum : 0;
               if (!addonServices.length) {
                 // An empty catalog used to leave a permanently-disabled Bill
-                // button with no explanation — say why instead. Two different
-                // reasons produce an empty list and they need different
-                // sentences: the price list is deliberately NOT persisted to
-                // the device (see read-cache-policy), so offline it is empty
-                // even when the office has a full catalog. Telling a tech at a
-                // fence with no bars that the office never set add-ons up
-                // sends them to complain about a setting that is already
-                // correct.
+                // button with no explanation. Why it is empty decides the
+                // sentence; see AddonEmptyNote.
                 return (
-                  <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-                    {cardOnline ? t("addon.noneSetUp") : t("addon.offlineNoList")}
-                  </div>
+                  <AddonEmptyNote
+                    pending={addonListPending}
+                    failed={addonListFailed}
+                    online={cardOnline}
+                  />
                 );
               }
               return (
