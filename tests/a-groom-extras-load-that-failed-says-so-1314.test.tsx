@@ -75,6 +75,17 @@ describe("a groom visit whose extras failed to load", () => {
     );
   });
 
+  it("logs the failure once, not on every render", async () => {
+    await mount();
+    const logged = () =>
+      (console.error as any).mock.calls.filter((c: unknown[]) =>
+        String(c[0]).includes("groom visit extras failed to load"),
+      ).length;
+    expect(logged()).toBe(1);
+    await flush();
+    expect(logged()).toBe(1);
+  });
+
   it("Retry shows the van info and add-ons once the server answers", async () => {
     await mount();
     h.get.mockResolvedValueOnce({

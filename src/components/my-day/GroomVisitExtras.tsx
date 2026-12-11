@@ -34,11 +34,15 @@ export function GroomVisitExtras({ visitId, canWrite }: { visitId: string; canWr
     staleTime: 30_000,
   });
   const extras = q.data;
+  const loadFailed = !extras && q.isError;
+  // Logged once per failure, not on every render while the query stays failed.
+  useEffect(() => {
+    if (loadFailed) console.error("groom visit extras failed to load", errorTag(q.error));
+  }, [loadFailed, q.error]);
   // A failed load with nothing held is said, with Retry. Drawing nothing reads
   // the same as "no add-ons booked" and the van having nothing (#1314). A
   // null answer from the server (nothing to show) still draws nothing.
-  if (!extras && q.isError) {
-    console.error("groom visit extras failed to load", errorTag(q.error));
+  if (loadFailed) {
     return (
       <LoadError
         what="this visit's add-ons"
