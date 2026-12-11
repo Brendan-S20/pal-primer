@@ -276,3 +276,32 @@ describe("updateOwnOrg keeps the missing-country-column fallback working (#496)"
     }
   });
 });
+
+describe("a role the database refuses at settings.users still gets the role sentence", () => {
+  // createOrgInvite's writes throw writeRefused; settings.users reads the
+  // error with toastServerError and the fallback below.
+  it("an invite the policy refuses reads as the not-allowed sentence, not the fallback", async () => {
+    const { serverErrorMessage, NOT_ALLOWED_MESSAGE } = await import("@/lib/server-outcome");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = writeRefused(
+        {
+          message: 'new row violates row-level security policy for table "org_invites"',
+          code: "42501",
+        },
+        "createOrgInvite",
+      );
+      const fallback = "Couldn't send the invite. Try again.";
+      expect(serverErrorMessage(e, { fallback })).toBe(NOT_ALLOWED_MESSAGE);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("org_invites");
+      // and every refused write in createOrgInvite goes through that helper
+      const src = readFileSync("src/lib/users.functions.ts", "utf8");
+      const start = src.indexOf("export const createOrgInvite");
+      const body = src.slice(start, src.indexOf("\nexport ", start + 10));
+      expect(body.match(/writeRefused\(/g)?.length).toBe(3);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
