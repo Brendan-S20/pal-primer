@@ -1,4 +1,5 @@
 import { portalFailure } from "@/lib/portal-error";
+import { errorTag } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ACCESS_CODE_MAX, ACCESS_METHODS } from "@/lib/walk-access";
@@ -199,7 +200,7 @@ export const portalUpdateAccess = createServerFn({ method: "POST" })
         meta: { fields: Object.keys(patch) },
       });
     } catch (e) {
-      console.error("access activity line failed", (e as Error).message);
+      console.error("access activity line failed", errorTag(e));
     }
     const { openPropertyCodes } = await import("@/lib/property-codes.server");
     const [opened] = await openPropertyCodes(sb, [row]);

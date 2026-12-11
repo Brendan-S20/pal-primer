@@ -17,6 +17,7 @@
 //
 // Notification email goes to WEBSITE_SUBMISSIONS_NOTIFY_EMAIL, falling back to
 // support@houndstack.com when the variable is unset or blank.
+import { errorTag } from "@/lib/error-tag";
 import { createFileRoute } from "@tanstack/react-router";
 import { callerAddress } from "@/lib/public-form-guard";
 import {
@@ -245,7 +246,7 @@ export const Route = createFileRoute("/api/public/website-submissions")({
         rateQuery = ipHash ? rateQuery.eq("ip_hash", ipHash) : rateQuery.is("ip_hash", null);
         const { count, error: rateError } = await rateQuery;
         if (rateError) {
-          console.error("website submission rate limit failed", rateError.message);
+          console.error("website submission rate limit failed", errorTag(rateError));
           return json({ error: "Something went wrong. Please try again." }, 500, cors);
         }
         if ((count ?? 0) >= WEBSITE_SUBMISSION_RATE_LIMIT.max) {
@@ -265,14 +266,14 @@ export const Route = createFileRoute("/api/public/website-submissions")({
           .single()) as DbResult<{ id: string }>;
         const { data: inserted, error: insertError } = insertResult;
         if (insertError || !inserted?.id) {
-          console.error("website submission insert failed", insertError?.message);
+          console.error("website submission insert failed", errorTag(insertError));
           return json({ error: "Something went wrong. Please try again." }, 500, cors);
         }
 
         try {
           await enqueueNotificationEmail(admin, { id: inserted.id as string, ...validated.data });
         } catch (error) {
-          console.error("website submission notification failed", inserted.id, error);
+          console.error("website submission notification failed", inserted.id, errorTag(error));
         }
 
         return json({ ok: true }, 201, cors);

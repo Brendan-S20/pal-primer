@@ -4,6 +4,7 @@
 // office's Concerns inbox and the office books it with the start time and
 // groomer it chooses.
 
+import { errorTag } from "@/lib/error-tag";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PortalSession } from "@/lib/portal-auth.server";
@@ -253,7 +254,7 @@ export async function requestGroomFromPortal(
       `Groom (${what})`,
     );
   } catch (e) {
-    console.error("groom request office email failed", (e as Error).message);
+    console.error("groom request office email failed", errorTag(e));
   }
   try {
     const { data: cl } = await db
@@ -271,7 +272,7 @@ export async function requestGroomFromPortal(
       eventKey: `groom-request:${row.ticket_id}`,
     });
   } catch (e) {
-    console.error("groom request in-app notification failed", (e as Error).message);
+    console.error("groom request in-app notification failed", errorTag(e));
   }
   return { ...result, alreadyAsked: false };
 }

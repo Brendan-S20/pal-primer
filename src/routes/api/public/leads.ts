@@ -347,7 +347,7 @@ export async function handlePublicLeadPost(
       cfg && typeof cfg === "object" ? (cfg as any).details : null,
     );
   } catch (e) {
-    console.error("public lead booking details lookup failed", orgId, e);
+    console.error("public lead booking details lookup failed", orgId, errorTag(e));
   }
   const detailsAnswer = {
     pets: data.pets,
@@ -489,7 +489,7 @@ export async function handlePublicLeadPost(
   }
   if (error || !lead?.id) {
     // Postgres's words are for us, not for a homeowner.
-    console.error("public lead insert failed", orgId, error?.message);
+    console.error("public lead insert failed", orgId, errorTag(error));
     return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
       status: 500,
       headers: jsonHeaders,
@@ -518,7 +518,7 @@ export async function handlePublicLeadPost(
     const { leadServiceAreas } = await import("@/lib/lead-service-area.server");
     [serviceArea] = await leadServiceAreas(supabaseAdmin, orgId, [location]);
   } catch (e) {
-    console.error("public lead service area check failed", orgId, e);
+    console.error("public lead service area check failed", orgId, errorTag(e));
   }
 
   return new Response(JSON.stringify({ ok: true, serviceArea }), {
@@ -571,7 +571,7 @@ async function mergeRepeatDirectoryQuote(
       last = { fingerprint: fp, at: latest.created_at };
     }
   } catch (e) {
-    console.error("repeat quote: last ask lookup failed", orgId, lead.id, e);
+    console.error("repeat quote: last ask lookup failed", orgId, lead.id, errorTag(e));
   }
   const doubleTap = isDoubleTap({ ask, last, now });
 
@@ -589,7 +589,7 @@ async function mergeRepeatDirectoryQuote(
     .select("id")
     .maybeSingle();
   if (error) {
-    console.error("repeat quote: lead update failed", orgId, lead.id, error.message);
+    console.error("repeat quote: lead update failed", orgId, lead.id, errorTag(error));
     return "failed";
   }
   if (!updated?.id) return "closed";

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { errorTag } from "@/lib/error-tag";
 import { z } from "zod";
 import { formatDay } from "@/lib/format";
 
@@ -116,7 +117,7 @@ export const portalRequestTrainingLesson = createServerFn({ method: "POST" })
         "Training lesson",
       );
     } catch (e) {
-      console.error("lesson request office email failed", (e as Error).message);
+      console.error("lesson request office email failed", errorTag(e));
     }
     try {
       const { data: cl } = await sb
@@ -134,7 +135,7 @@ export const portalRequestTrainingLesson = createServerFn({ method: "POST" })
         eventKey: `training-request:${row.ticket_id}`,
       });
     } catch (e) {
-      console.error("lesson request in-app notification failed", (e as Error).message);
+      console.error("lesson request in-app notification failed", errorTag(e));
     }
     return { ticketId: row.ticket_id, alreadyAsked: false };
   });

@@ -34,6 +34,7 @@
 //     (record_portal_change_fee_event, deduplicated by event id and matched to
 //     the connected account the event came from).
 
+import { errorTag } from "@/lib/error-tag";
 import type { Stripe } from "stripe";
 
 /** The PaymentIntent metadata `source` the Connect webhook routes on. */
@@ -109,7 +110,8 @@ async function note(
     _reason: extra.reason ?? null,
     _livemode: extra.livemode ?? null,
   });
-  if (error) console.error("portal change fee: could not record attempt", charge.id, error.message);
+  if (error)
+    console.error("portal change fee: could not record attempt", charge.id, errorTag(error));
 }
 
 export type FeeOutcome =
@@ -136,7 +138,7 @@ export async function chargePortalChangeFee(
     _request_id: requestId,
   });
   if (error) {
-    console.error("portal change fee: could not begin", requestId, error.message);
+    console.error("portal change fee: could not begin", requestId, errorTag(error));
     return { outcome: "failed", reason: error.message };
   }
   const charge = (begun as { charge: Charge | null } | null)?.charge ?? null;
@@ -206,7 +208,7 @@ export async function chargePortalChangeFee(
       _account: stripeAccount,
     });
     if (prepErr) {
-      console.error("portal change fee: could not prepare", charge.id, prepErr.message);
+      console.error("portal change fee: could not prepare", charge.id, errorTag(prepErr));
       return { outcome: "failed", reason: prepErr.message };
     }
 
