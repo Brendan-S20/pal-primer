@@ -59,10 +59,10 @@ export const createPlatformCoupon = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     if (!data.percent_off && !data.amount_off_cents) {
-      throw new Error("Provide percent_off or amount_off_cents");
+      throw new Error("Enter a percent off or an amount off.");
     }
     if (data.duration === "repeating" && !data.duration_in_months) {
-      throw new Error("duration_in_months required when duration is repeating");
+      throw new Error("Enter how many months the discount repeats.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

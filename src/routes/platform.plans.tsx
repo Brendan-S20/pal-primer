@@ -9,6 +9,7 @@ import {
   getPlatformContext,
   getPlatformStripeConfig,
   mirrorPlatformPlan,
+  PLAN_NOT_SAVED,
   updatePlatformPlan,
 } from "@/lib/platform.functions";
 import { reassignAllBillingTiers } from "@/lib/platform-billing.functions";
@@ -329,7 +330,9 @@ function PlansPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform", "plans"] });
     },
-    onError: (e: Error) => toast.error(e.message, { duration: 12000 }),
+    // Stripe's own text stays on screen here (Brendan, Dec 11, #1480). A
+    // dropped connection or a validator's issue list does not.
+    onError: (e: Error) => toast.error(readableError(e, PLAN_NOT_SAVED), { duration: 12000 }),
   });
 
   const existingSlugs = (q.data ?? []).map((p) => p.slug);
