@@ -31,7 +31,9 @@ export const Route = createFileRoute("/api/public/hooks/late-check")({
           return json({ ok: true, ran_at: new Date().toISOString(), ...summary });
         } catch (e) {
           console.error("late-check failed", errorTag(e));
-          return json({ ok: false, error: (e as Error).message }, 500);
+          // A fixed body and a code: the error's text can quote a tech or an
+          // address, and this response lands in net._http_response too.
+          return json({ ok: false, error: "late-check failed", code: errorTag(e) }, 500);
         }
       },
     },
