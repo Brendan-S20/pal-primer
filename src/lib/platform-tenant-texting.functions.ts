@@ -10,6 +10,7 @@ import {
   type ManagedTextingState,
 } from "@/lib/managed-texting";
 import type { RegistrationStatus } from "@/lib/texting-registration";
+import { plainOnFailure, TEXTING_LOAD_FAILED } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -40,7 +41,8 @@ const DAY_MS = 86_400_000;
 export const getTenantTexting = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ organization_id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<TenantTexting> => {
+  .handler(async ({ data, context }): Promise<TenantTexting> =>
+    plainOnFailure("getTenantTexting", TEXTING_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
@@ -124,4 +126,4 @@ export const getTenantTexting = createServerFn({ method: "GET" })
         : null,
       sms_30d: { sent: sent.count ?? 0, failed: failed.count ?? 0 },
     };
-  });
+    }));

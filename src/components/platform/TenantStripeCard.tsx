@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getTenantStripe, type StripeSection } from "@/lib/platform-tenant-stripe.functions";
+import { STRIPE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -46,7 +47,7 @@ export function TenantStripeCard({ orgId }: { orgId: string }) {
     retry: false,
   });
   if (q.isLoading) return <Card><CardContent className="pt-(--card-pad) text-sm text-muted-foreground">Loading Stripe details…</CardContent></Card>;
-  if (q.isError) return <Card><CardContent className="pt-(--card-pad) text-sm text-destructive">{(q.error as Error).message}</CardContent></Card>;
+  if (q.isError) return <Card><CardContent className="pt-(--card-pad) text-sm text-destructive">{STRIPE_LOAD_FAILED}</CardContent></Card>;
   const d = q.data;
   if (!d) return <Card><CardContent className="pt-(--card-pad) text-sm text-muted-foreground">No Stripe details came back for this organization.</CardContent></Card>;
   const s = d.stored;

@@ -112,6 +112,7 @@ export const updatePlatformPlan = createServerFn({ method: "POST" })
 // never read or written. Every start/exchange is written to platform_admin_audit.
 
 import { createHash, randomBytes } from "node:crypto";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 const GRANT_TTL_MS = 2 * 60_000;
 
@@ -360,7 +361,8 @@ type RevenueBucket = { month: string; revenue_cents: number; payment_count: numb
 
 export const getPlatformRevenueTrend = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) =>
+    plainOnFailure("getPlatformRevenueTrend", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -471,11 +473,12 @@ export const getPlatformRevenueTrend = createServerFn({ method: "GET" })
       payingOrgs: paying_orgs,
       byTier: saas.byTier.map((t) => ({ tier: t.tier_name, revenue_cents: t.mrr_cents })),
     };
-  });
+    }));
 
 export const getPlatformHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) =>
+    plainOnFailure("getPlatformHealth", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -649,7 +652,7 @@ export const getPlatformHealth = createServerFn({ method: "GET" })
       ai_calls_24h,
       admin_actions_24h,
     };
-  });
+    }));
 
 export type { PlatformAuditRow } from "@/lib/platform-audit-read.server";
 
@@ -665,12 +668,13 @@ const auditPageSchema = z.object({
 export const getPlatformAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => auditPageSchema.parse(d ?? {}))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    plainOnFailure("getPlatformAudit", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { readAuditPage } = await import("@/lib/platform-audit-read.server");
     return readAuditPage(supabaseAdmin, data);
-  });
+    }));
 
 // ---------- Plan creation + Stripe mirroring (platform admin → Plans page) ----------
 //

@@ -16,6 +16,7 @@ import { humanizeAuditAction } from "@/lib/humanize";
 // row contains (BUG-14).
 import { auditActorLabel, auditDayRange, impersonationDetail } from "@/lib/platform-audit";
 import { pageTitle } from "@/lib/page-title";
+import { MORE_LOAD_FAILED, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/audit")({
   head: () => ({ meta: [{ title: pageTitle("Audit", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -102,7 +103,7 @@ function AuditPage() {
         ) : q.isLoading ? (
           <div className="text-sm text-muted-foreground">Loading audit log…</div>
         ) : q.isError && rows.length === 0 ? (
-          <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+          <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
         ) : rows.length === 0 ? (
           <div className="text-sm text-muted-foreground">
             {q.hasNextPage
@@ -117,7 +118,7 @@ function AuditPage() {
           </ul>
         )}
         {!backwards && q.isError && rows.length > 0 && (
-          <div className="mt-4 text-sm text-destructive">{(q.error as Error).message}</div>
+          <div className="mt-4 text-sm text-destructive">{MORE_LOAD_FAILED}</div>
         )}
         {!backwards && q.hasNextPage && (
           <div className="mt-4">

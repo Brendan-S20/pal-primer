@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getTenantTexting, type TenantTexting } from "@/lib/platform-tenant-texting.functions";
+import { TEXTING_LOAD_FAILED } from "@/lib/admin-load-error";
 
 const fmtDate = (iso: string | null) =>
   iso
@@ -45,7 +46,7 @@ export function TenantTextingCard({ orgId }: { orgId: string }) {
     return (
       <Card>
         <CardContent className="pt-(--card-pad) text-sm text-destructive">
-          {(q.error as Error).message}
+          {TEXTING_LOAD_FAILED}
         </CardContent>
       </Card>
     );

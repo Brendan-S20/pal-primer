@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { getPlatformUserLog } from "@/lib/platform-user-log.functions";
 import type { UserLogFilter, UserLogKind } from "@/lib/platform-user-log";
 import { pageTitle } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/users-log")({
   head: () => ({ meta: [{ title: pageTitle("User log", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -98,7 +99,7 @@ function UserLogPage() {
         {q.isLoading ? (
           <div className="text-sm text-muted-foreground">Loading the log…</div>
         ) : q.isError ? (
-          <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+          <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
         ) : rows.length === 0 ? (
           <div className="text-sm text-muted-foreground">
             {search ? "No matches for that email." : "Nothing recorded for this filter yet."}

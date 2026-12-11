@@ -4,6 +4,7 @@ import { fetchPlatformSaasMetrics } from "@/lib/platform-metrics.server";
 import { z } from "zod";
 import { loadAccounts, loadMemberships } from "@/lib/platform-directory.functions";
 import { latestSignIn, pickOwner } from "@/lib/platform-tenant-list";
+import { plainOnFailure, PAGE_LOAD_FAILED, ROUTING_HEALTH_LOAD_FAILED } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -28,7 +29,8 @@ export type PlatformOverviewKpis = {
 
 export const getPlatformOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<PlatformOverviewKpis> => {
+  .handler(async ({ context }): Promise<PlatformOverviewKpis> =>
+    plainOnFailure("getPlatformOverview", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -107,7 +109,7 @@ export const getPlatformOverview = createServerFn({ method: "GET" })
       converted_this_month: convertedIds.size,
       at_risk: (byStatus.get("past_due") ?? 0) + (byStatus.get("grace") ?? 0),
     };
-  });
+    }));
 
 /**
  * How the road-leg measurer did across every workspace, last 7 days.
@@ -133,7 +135,8 @@ export type RoutingHealth = {
 
 export const getRoutingHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<RoutingHealth> => {
+  .handler(async ({ context }): Promise<RoutingHealth> =>
+    plainOnFailure("getRoutingHealth", ROUTING_HEALTH_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -170,7 +173,7 @@ export const getRoutingHealth = createServerFn({ method: "GET" })
     }
     health.estimatedByReason.sort((a, b) => b.runs - a.runs);
     return health;
-  });
+    }));
 
 export type PlatformTenantRow = {
   id: string;

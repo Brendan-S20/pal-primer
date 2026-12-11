@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { titleHead } from "@/lib/page-title";
 import { formatDateTime } from "@/lib/format";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 // The directory's review moderation queue (#630). Brendan, 2026-11-09:
 // "a review is never public until a moderator approves it", and Brendan is
@@ -98,7 +99,7 @@ function DirectoryReviewsPage() {
           {q.isLoading ? (
             <div className="text-sm text-muted-foreground">Loading reviews...</div>
           ) : q.isError ? (
-            <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+            <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
           ) : rows.length === 0 ? (
             <div className="text-sm text-muted-foreground">Nothing here.</div>
           ) : (

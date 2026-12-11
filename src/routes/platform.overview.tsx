@@ -14,6 +14,7 @@ import {
   CalendarPlus, DollarSign, Route as RouteIcon, Database, MapPinOff,
 } from "lucide-react";
 import { titleHead } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED, ROUTING_HEALTH_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/overview")({
   head: () => titleHead("Overview", "Platform admin"),
@@ -153,7 +154,7 @@ function RoutingHealthSection() {
       ) : null}
 
       {q.error ? (
-        <div className="mt-2 text-sm text-destructive">{(q.error as Error).message}</div>
+        <div className="mt-2 text-sm text-destructive">{ROUTING_HEALTH_LOAD_FAILED}</div>
       ) : null}
     </section>
   );
@@ -289,7 +290,7 @@ function OverviewPage() {
       <RoutingHealthSection />
 
       {q.error ? (
-        <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+        <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
       ) : null}
     </div>
   );

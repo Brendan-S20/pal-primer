@@ -77,9 +77,13 @@ beforeEach(() => {
 describe("getTenantTexting", () => {
   it("rejects a signed-in non-admin before reading any data", async () => {
     as(false);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The screen gets one plain sentence; the reason goes to the log (#1478).
     await expect((getTenantTexting as any)({ data: { organization_id: ORG } })).rejects.toThrow(
-      "Forbidden",
+      "Texting settings could not load. Try again.",
     );
+    expect(log).toHaveBeenCalledWith("getTenantTexting: load failed", "Forbidden");
+    log.mockRestore();
     expect(h.touched).toEqual([]);
   });
 

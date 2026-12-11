@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 // One row per custom email domain shared by 2+ organizations — the tell-tale
 // that separate signups are really one multi-location operator (BUILD-6).
@@ -33,7 +34,8 @@ async function assertPlatformAdmin(supabase: any, userId: string) {
 
 export const getFranchiseSignals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ rows: FranchiseSignalRow[] }> => {
+  .handler(async ({ context }): Promise<{ rows: FranchiseSignalRow[] }> =>
+    plainOnFailure("getFranchiseSignals", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     // Caller's client, not supabaseAdmin: franchise_signals() re-checks
     // is_platform_admin(auth.uid()) itself, so the SQL gate stays exercised.
@@ -64,4 +66,4 @@ export const getFranchiseSignals = createServerFn({ method: "GET" })
       already_linked: Number(r.already_linked ?? 0),
     }));
     return { rows };
-  });
+    }));

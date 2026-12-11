@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getPlatformJobs } from "@/lib/platform-jobs.functions";
 import { JOB_PAGE_SIZE, JOB_SOURCES, type JobSource } from "@/lib/platform-jobs";
 import { pageTitle } from "@/lib/page-title";
+import { PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/jobs")({
   head: () => ({ meta: [{ title: pageTitle("Sends & jobs", "Platform admin") }, { name: "robots", content: "noindex" }] }),
@@ -68,7 +69,7 @@ function JobsPage() {
         {q.isLoading ? (
           <div className="text-sm text-muted-foreground">Loading…</div>
         ) : q.isError ? (
-          <div className="text-sm text-destructive">{(q.error as Error).message}</div>
+          <div className="text-sm text-destructive">{PAGE_LOAD_FAILED}</div>
         ) : rows.length === 0 ? (
           <div className="text-sm text-muted-foreground">
             {failuresOnly ? "No failures recorded." : "Nothing recorded yet."}

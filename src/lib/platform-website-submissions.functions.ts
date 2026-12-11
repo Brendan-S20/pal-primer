@@ -3,6 +3,7 @@ import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { WebsiteSubmissionForm } from "@/lib/website-submissions";
+import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export type WebsiteSubmissionStatus = "new" | "handled" | "spam";
 export type JsonValue =
@@ -57,7 +58,8 @@ const listSchema = z.object({
 export const listWebsiteSubmissions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => listSchema.parse(data ?? {}))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    plainOnFailure("listWebsiteSubmissions", PAGE_LOAD_FAILED, async () => {
     await assertPlatformAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as UntypedAdmin;
@@ -75,7 +77,7 @@ export const listWebsiteSubmissions = createServerFn({ method: "GET" })
     const { data: rows, error } = (await query) as DbResult<WebsiteSubmissionRow[]>;
     if (error) throw new Error(error.message);
     return { rows: (rows ?? []) as WebsiteSubmissionRow[] };
-  });
+    }));
 
 const markSchema = z.object({
   id: z.string().uuid(),
