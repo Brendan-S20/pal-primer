@@ -22,6 +22,7 @@ import {
 } from "@/lib/directory";
 import { DIRECTORY_BRAND, directoryOrigin } from "@/lib/directory-site";
 import { pageTitle } from "@/lib/page-title";
+import { COULDNT_REACH } from "@/lib/readable-error";
 
 // Compare up to three directory profiles side by side (#630, phase 1).
 //
@@ -92,6 +93,10 @@ function ComparePage() {
         {q.isLoading ? (
           <p className="text-muted-foreground" role="status">
             Loading…
+          </p>
+        ) : q.isError ? (
+          <p className="rounded-lg border p-6 text-center text-sm" role="alert">
+            {COULDNT_REACH}
           </p>
         ) : profiles.length === 0 ? (
           <div className="rounded-lg border p-6 text-center">
