@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 
 // POST /api/public/hooks/texting-status
 //
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/public/hooks/texting-status")({
           const counts = await refreshAllTextingStatuses();
           return json({ ok: true, ran_at: new Date().toISOString(), ...counts });
         } catch (e) {
-          console.error("texting-status failed", (e as Error).message);
+          console.error("texting-status failed", errorTag(e));
           return json({ ok: false, error: "texting status check failed" }, 500);
         }
       },
