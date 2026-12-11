@@ -56,8 +56,10 @@ const maskPhonesIn = (text: string) =>
     .join("");
 
 /** An email address, wherever a provider quoted one back. Done after the web
- *  addresses, whose own user@ part is already cut. */
-const EMAIL_IN_TEXT = /[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+/g;
+ *  addresses, whose own user@ part is already cut. Every quantifier is
+ *  bounded (RFC limits): an unbounded one rescans the rest of a long input
+ *  from every position when there is no @, which is quadratic. */
+const EMAIL_IN_TEXT = /[\w.+%'-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
 
 /** An error as an admin may read it. Provider errors quote what they were
  *  sent, so web addresses are cut to the host, keys and long ids are removed,
