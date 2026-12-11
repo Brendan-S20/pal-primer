@@ -285,3 +285,41 @@ describe("a database timeout in a queued tech write stays a transport failure", 
     }
   });
 });
+
+describe("a role the database refuses at clients.new still gets the role sentence", () => {
+  const SUBSCRIPTION_REFUSED =
+    'Your role is not allowed to set up this subscription. Tick "Skip subscription for now" to save the client without one, and ask the owner to add it.';
+
+  // onboardClient stops at a precondition a stub cannot get past, so this
+  // feeds the helper it throws through the policy's own text (#662) and reads
+  // the result the way clients.new does.
+  it("onboardClient's refused write reads as the screen's refused sentence", async () => {
+    const { writeRefused } = await import("@/lib/error-tag");
+    const { serverErrorMessage } = await import("@/lib/server-outcome");
+    const { readFileSync } = await import("node:fs");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = writeRefused(
+        {
+          message: 'new row violates row-level security policy for table "subscriptions"',
+          code: "42501",
+        },
+        "onboardClient",
+      );
+      const opts = {
+        fallback: "The client could not be saved. Try again.",
+        refused: SUBSCRIPTION_REFUSED,
+      };
+      expect(serverErrorMessage(e, opts)).toBe(SUBSCRIPTION_REFUSED);
+      expect(serverErrorMessage(e, { fallback: opts.fallback })).not.toBe(opts.fallback);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("subscriptions");
+      // and onboardClient's writes do go through that helper
+      const src = readFileSync("src/lib/clients.functions.ts", "utf8");
+      const body = src.slice(src.indexOf("export const onboardClient"));
+      expect(body.slice(0, body.indexOf("\nexport ")).match(/writeRefused\(/g)?.length).toBe(5);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
