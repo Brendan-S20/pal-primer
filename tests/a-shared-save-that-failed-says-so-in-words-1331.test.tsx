@@ -126,8 +126,9 @@ const STILL_RAW: Record<string, number> = {
   "src/routes/platform.announcements.tsx": 1,
   "src/routes/platform.coupons.tsx": 0,
   "src/routes/platform.invites.tsx": 0,
-  // Creating Stripe prices: Stripe's own error.
-  "src/routes/platform.plans.tsx": 1,
+  // Creating Stripe prices: Stripe's own error still reaches the screen, now
+  // through readableError so a dropped connection reads as words (#1480).
+  "src/routes/platform.plans.tsx": 0,
   "src/routes/platform.referrals.tsx": 0,
   "src/routes/platform.tenants.$id.tsx": 0,
   "src/routes/platform.tenants.index.tsx": 0,
