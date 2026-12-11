@@ -13,6 +13,9 @@ const VISIT = "20000000-0000-4000-8000-000000000001";
 const state = vi.hoisted(() => ({
   status: "scheduled" as string,
   readError: false,
+  /** The re-read answers with no row at all (row-level security hides the
+   *  visit from the caller, or it is gone). */
+  hidden: false,
   rpc: [] as string[],
 }));
 
@@ -38,7 +41,7 @@ const db = vi.hoisted(() => ({
       maybeSingle: async () =>
         state.readError
           ? { data: null, error: { message: "read failed" } }
-          : { data: { status: state.status }, error: null },
+          : { data: state.hidden ? null : { status: state.status }, error: null },
       single: async () => ({ data: null, error: null }),
       then: (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej),
     };
@@ -84,6 +87,7 @@ const queue = { pending: [] as any[] };
 beforeEach(() => {
   state.status = "scheduled";
   state.readError = false;
+  state.hidden = false;
   state.rpc = [];
   vi.clearAllMocks();
 });
@@ -116,6 +120,27 @@ describe("a visit the office closed is refused, not reported done", () => {
     await expect(run("complete")).rejects.toThrow("read failed");
     expect(calls.invoice).not.toHaveBeenCalled();
   });
+});
+
+// The re-read returns no row (RLS hides the visit, or it is gone). The action
+// cannot be called done when nothing confirms it, so each refuses with the
+// same code a closed visit gets: nothing after the RPC runs, the screen shows
+// closeOut.alreadyResolved, and the offline replay gives the action up.
+describe("a re-read that finds no row refuses, never reports done", () => {
+  it.each(["start", "complete", "skip"] as const)(
+    "%s throws and runs nothing after the RPC",
+    async (kind) => {
+      state.hidden = true;
+      await expect(run(kind)).rejects.toThrow(VISIT_ALREADY_RESOLVED);
+      expect(state.rpc).toContain(
+        { start: "start_visit", complete: "complete_visit", skip: "skip_visit" }[kind],
+      );
+      expect(calls.invoice).not.toHaveBeenCalled();
+      expect(calls.notifySkipped).not.toHaveBeenCalled();
+      expect(calls.walkNotDone).not.toHaveBeenCalled();
+      expect(calls.started).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("a repeat of the same action stays a quiet success", () => {
