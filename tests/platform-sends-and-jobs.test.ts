@@ -58,6 +58,17 @@ describe("masking", () => {
     expect((used.user + used.system) / 1000).toBeLessThan(1000);
   });
 
+  it("takes no longer on 100k characters of letters and dots than a linear scan does", () => {
+    // "a." repeated has a word boundary at every letter and nothing that ends
+    // a scheme, so an unbounded scheme pattern rescans the rest each time.
+    const long = "a.".repeat(50_000);
+    const before = process.cpuUsage();
+    safeReason(long);
+    const used = process.cpuUsage(before);
+    expect((used.user + used.system) / 1000).toBeLessThan(1000);
+    expect(safeReason("see https://host.test/a?token=zzz now")).toBe("see https://host.test now");
+  });
+
   it("removes keys, tokens and the path of a web address", () => {
     const why = safeReason(
       "Bearer abc.def sk_live_51Habcdefgh eyJhbGciOi.eyJzdWIi.c2ln whsec_abcdefgh123 " +
