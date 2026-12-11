@@ -34,6 +34,7 @@
 //     (record_portal_change_fee_event, deduplicated by event id and matched to
 //     the connected account the event came from).
 
+import { errorTag } from "@/lib/error-tag";
 import type { Stripe } from "stripe";
 
 /** The PaymentIntent metadata `source` the Connect webhook routes on. */
@@ -150,7 +151,7 @@ export async function chargePortalChangeFee(
     .maybeSingle();
   if (orgErr) {
     // A failed read is not "charging is off" (#1447); the row stays pending.
-    console.error("portal change fee: could not read business", charge.id, orgErr.message);
+    console.error("portal change fee: could not read business", charge.id, errorTag(orgErr));
     return { outcome: "failed", reason: orgErr.message };
   }
   if (!org?.portal_change_fees_autocharge) {
@@ -172,7 +173,7 @@ export async function chargePortalChangeFee(
     .eq("organization_id", charge.organization_id)
     .maybeSingle();
   if (clientErr) {
-    console.error("portal change fee: could not read client", charge.id, clientErr.message);
+    console.error("portal change fee: could not read client", charge.id, errorTag(clientErr));
     return { outcome: "failed", reason: clientErr.message };
   }
   if (!client?.stripe_customer_id || !client.default_payment_method_id) {
