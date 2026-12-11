@@ -100,6 +100,11 @@ test("a scheduled stop asks for one thing, and hides nothing", async ({ page, co
 
   const card = page.locator("ol > li").first();
   await expect(card.getByRole("button", { name: "Start" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  // The live-tracking chip asks for its own answer (getMyLiveShare) only once
+  // the card has mounted, so Start can paint before Stop does, and on a slow
+  // runner "networkidle" has already passed when that request starts. Wait for
+  // the state the list below asserts; the list itself is unchanged.
+  await expect(card.getByRole("button", { name: "Stop" })).toBeVisible({ timeout: FIRST_PAINT_MS });
 
   const visible = () =>
     page.evaluate(() => {
