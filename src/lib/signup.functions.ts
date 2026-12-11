@@ -12,7 +12,6 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { errorTag } from "@/lib/error-tag";
 import { platformFeeCents } from "@/lib/platform-fee";
 import { withPassThroughFees } from "@/lib/radar-fee";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
