@@ -982,6 +982,7 @@ export const createSignupPaymentIntent = createServerFn({ method: "POST" })
         }),
       );
       if (!turn.ok) {
+        if (turn.reason === "unavailable") throw new Error("Something went wrong. Please try again.");
         console.warn("public signup rate-limited", q.organization_id, turn.reason);
         throw new Error(CALM_REFUSAL);
       }

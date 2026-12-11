@@ -375,6 +375,12 @@ export async function handlePublicLeadPost(
     callerAddress((h) => request.headers.get(h)),
   );
   if (!turn.ok) {
+    if (turn.reason === "unavailable") {
+      return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
+        status: 503,
+        headers: jsonHeaders,
+      });
+    }
     console.warn("public lead rate-limited", orgId, turn.reason);
     return refused(429);
   }
