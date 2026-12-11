@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { errorTag } from "@/lib/error-tag";
 import { appOrigin } from "@/lib/app-origin";
 import { platformFeeCents } from "@/lib/platform-fee";
 import { methodTypesForRail, withPassThroughFees } from "@/lib/radar-fee";
@@ -81,7 +82,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             .delete()
             .lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
         } catch (e) {
-          console.error("notification retention sweep failed", e);
+          console.error("notification retention sweep failed", errorTag(e));
         }
 
         // BUG-14: an impersonation session ended by closing the tab left no
@@ -101,7 +102,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             ? `err: ${error.message}`
             : (n as number);
         } catch (e) {
-          console.error("impersonation grant sweep failed", e);
+          console.error("impersonation grant sweep failed", errorTag(e));
         }
 
         // BUILD-10: file anything our automated checks could not settle on
@@ -112,7 +113,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
           const { data: n, error } = await (supabaseAdmin as any).rpc("detect_review_items");
           globalSweeps.review_items_filed = error ? `err: ${error.message}` : (n as number);
         } catch (e) {
-          console.error("review item detection failed", e);
+          console.error("review item detection failed", errorTag(e));
         }
 
         const summary: Array<Record<string, unknown>> = [];
@@ -166,7 +167,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
                 } catch (e) {
                   // Best-effort: a notification that fails must not stop the
                   // rest of the nightly run for this org or any org after it.
-                  console.error("schedule horizon notice failed", org.id, e);
+                  console.error("schedule horizon notice failed", org.id, errorTag(e));
                 }
               }
             }
@@ -199,7 +200,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
               const { notifyStaysEnding } = await import("@/lib/stay-notify.server");
               perOrg.stays_ending_emailed = await notifyStaysEnding(org.id, todayStr);
             } catch (error) {
-              console.error("stay ending notices failed", org.id, error);
+              console.error("stay ending notices failed", org.id, errorTag(error));
             }
             // A stay whose last visit was skipped or just went missed (above)
             // had no completion to send its summary from (#411). Once per
@@ -208,7 +209,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
               const { sendSettledStaySummaries } = await import("@/lib/sit-report.server");
               perOrg.stay_summaries_emailed = await sendSettledStaySummaries(org.id, todayStr);
             } catch (error) {
-              console.error("settled stay summaries failed", org.id, error);
+              console.error("settled stay summaries failed", org.id, errorTag(error));
             }
           }
 
@@ -375,7 +376,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             }, {}),
           };
         } catch (e) {
-          console.error("[nightly] ai overage billing failed", e);
+          console.error("[nightly] ai overage billing failed", errorTag(e));
           aiOverage = { error: (e as Error).message };
         }
 
@@ -393,7 +394,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             skipped: r.skipped,
           };
         } catch (e) {
-          console.error("[nightly] sms overage billing failed", e);
+          console.error("[nightly] sms overage billing failed", errorTag(e));
           smsOverage = { error: (e as Error).message };
         }
 
@@ -471,7 +472,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             facilities_pending: (needFac?.length ?? 0) - facilitiesFixed,
           };
         } catch (e) {
-          console.error("[nightly] routing anchor geocoding failed", e);
+          console.error("[nightly] routing anchor geocoding failed", errorTag(e));
           anchors = { error: (e as Error).message };
         }
 
@@ -506,7 +507,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
             }, {}),
           };
         } catch (e) {
-          console.error("[nightly] trial expiry notices failed", e);
+          console.error("[nightly] trial expiry notices failed", errorTag(e));
           trialNotices = { error: (e as Error).message };
         }
 
@@ -520,7 +521,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
           const { data: n, error } = await supabaseAdmin.rpc("prune_visit_live_locations");
           liveLocations = error ? { error: error.message } : { pruned: n as number };
         } catch (e) {
-          console.error("[nightly] live location prune failed", e);
+          console.error("[nightly] live location prune failed", errorTag(e));
           liveLocations = { error: (e as Error).message };
         }
 
@@ -546,7 +547,7 @@ export const Route = createFileRoute("/api/public/hooks/nightly")({
           };
           console.log("[nightly] account deletion", JSON.stringify(accountDeletion));
         } catch (e) {
-          console.error("[nightly] account deletion failed", e);
+          console.error("[nightly] account deletion failed", errorTag(e));
           accountDeletion = { error: (e as Error).message };
         }
 
@@ -629,12 +630,12 @@ async function watchTheCrew(
           const { refreshRouteLiveActivities } = await import("@/lib/push-liveactivity.server");
           await refreshRouteLiveActivities(changed);
         } catch (e) {
-          console.error("nightly route watch failed", org.id, e);
+          console.error("nightly route watch failed", org.id, errorTag(e));
         }
       },
     };
   } catch (e) {
-    console.error("nightly route watch could not start", org.id, e);
+    console.error("nightly route watch could not start", org.id, errorTag(e));
     return { finish: async () => {} };
   }
 }
@@ -808,7 +809,7 @@ async function autoSendScheduledInvoices(
         pausedSkipped++;
       }
     } catch (e) {
-      console.error("invoice auto-send failed", inv.id, e);
+      console.error("invoice auto-send failed", inv.id, errorTag(e));
     }
   }
   // Queued, not sent: sent_at follows the provider's acceptance (#612).
@@ -937,7 +938,7 @@ async function sendOverdueReminders(
         .eq("id", inv.id);
       sent++;
     } catch (e) {
-      console.error("reminder send failed", inv.id, e);
+      console.error("reminder send failed", inv.id, errorTag(e));
     }
   }
   return pausedSkipped > 0 ? `${sent} sent; ${pausedSkipped} skipped (comms hold)` : sent;
@@ -1130,7 +1131,7 @@ async function runAutopayForOrg(supabaseAdmin: any, orgId: string): Promise<numb
             await stripe.paymentIntents.cancel(existing.id, {}, { stripeAccount: acct.accountId });
           }
         } catch (e) {
-          console.error("autopay stored-PI check failed", inv.id, e);
+          console.error("autopay stored-PI check failed", inv.id, errorTag(e));
           // Unknown intent state: skip this invoice tonight rather than risk
           // charging on top of a payment we can't see.
           continue;
@@ -1155,7 +1156,7 @@ async function runAutopayForOrg(supabaseAdmin: any, orgId: string): Promise<numb
         if ((applied as any).invoice_status === "paid" || dueCents <= 0) continue;
       }
     } catch (e) {
-      console.error("autopay credit application failed", inv.id, e);
+      console.error("autopay credit application failed", inv.id, errorTag(e));
       // Fall through and charge the last known due amount — never more.
     }
     if (dueCents <= 0) continue;
@@ -1264,7 +1265,7 @@ async function runAutopayForOrg(supabaseAdmin: any, orgId: string): Promise<numb
         const { recordNightlyAutopayFailure } = await import("@/lib/autopay-decline.server");
         await recordNightlyAutopayFailure(supabaseAdmin, { clientId: c.id, error: e });
       } catch (recordErr) {
-        console.error("autopay failure could not be recorded", inv.id, recordErr);
+        console.error("autopay failure could not be recorded", inv.id, errorTag(recordErr));
       }
     }
   }
