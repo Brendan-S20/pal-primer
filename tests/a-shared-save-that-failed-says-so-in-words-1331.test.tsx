@@ -131,8 +131,8 @@ const STILL_RAW: Record<string, number> = {
   "src/routes/platform.referrals.tsx": 0,
   "src/routes/platform.tenants.$id.tsx": 0,
   "src/routes/platform.tenants.index.tsx": 0,
-  // Bulk and single password-reset sends.
-  "src/routes/platform.users.tsx": 2,
+  // The password-reset sends say one sentence now (#1479).
+  "src/routes/platform.users.tsx": 0,
 };
 
 const RAW =
