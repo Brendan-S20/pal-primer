@@ -972,11 +972,12 @@ export const portalCreateSetupIntent = createServerFn({ method: "POST" })
     const { requirePortalSession } = await portalAuth();
     const session = await requirePortalSession(data.token);
     const supabaseAdmin = await admin();
-    const { data: cRow } = await supabaseAdmin
+    const { data: cRow, error: cErr } = await supabaseAdmin
       .from("clients")
       .select("id, stripe_customer_id, primary_email, display_name")
       .eq("id", session.clientId)
       .single();
+    if (cErr) throw portalFailure(cErr); // #1437
     if (!cRow) throw new Error("Client not found");
 
     const {
@@ -1152,11 +1153,12 @@ export const portalPayInvoiceWithSavedCard = createServerFn({ method: "POST" })
     const { requirePortalSession } = await portalAuth();
     const session = await requirePortalSession(data.token);
     const supabaseAdmin = await admin();
-    const { data: c } = await supabaseAdmin
+    const { data: c, error: cErr } = await supabaseAdmin
       .from("clients")
       .select("id, stripe_customer_id, default_payment_method_id")
       .eq("id", session.clientId)
       .single();
+    if (cErr) throw portalFailure(cErr); // #1437
     if (!c?.stripe_customer_id || !c.default_payment_method_id)
       throw new Error("No saved card on file");
 
@@ -2342,11 +2344,12 @@ export const portalCreateInvoicePaymentIntent = createServerFn({ method: "POST" 
       }
     }
 
-    const { data: cRow } = await supabaseAdmin
+    const { data: cRow, error: cErr } = await supabaseAdmin
       .from("clients")
       .select("id, stripe_customer_id, primary_email, display_name")
       .eq("id", session.clientId)
       .single();
+    if (cErr) throw portalFailure(cErr); // #1437
     if (!cRow) throw new Error("Client not found");
 
     const { requireOrgStripeAccount, connectStripe, verifyClientStripeCustomer } =

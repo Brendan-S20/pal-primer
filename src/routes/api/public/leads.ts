@@ -149,6 +149,15 @@ export async function handlePublicLeadPost(
   { cors, directoryOnly = false }: PublicLeadOptions = { cors: CORS },
 ): Promise<Response> {
   const jsonHeaders = { "Content-Type": "application/json", ...cors };
+  // A failed read is our fault, not an unknown business or bad input (#1439).
+  // Same body and sentence as the insert failure below; the form shows it.
+  const leadReadFailed = (what: string, error: { message?: string }) => {
+    console.error("public lead read failed", what, error?.message);
+    return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
+      status: 500,
+      headers: jsonHeaders,
+    });
+  };
   const refused = (status: number) =>
     new Response(JSON.stringify({ error: CALM_REFUSAL }), { status, headers: jsonHeaders });
 
@@ -226,14 +235,16 @@ export async function handlePublicLeadPost(
   let orgId: string | null = null;
   if (fromDirectory) {
     const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
-    const { data: dirOrg } = await (admin as any).rpc("directory_org_for_quote", {
+    const { data: dirOrg, error: dirErr } = await (admin as any).rpc("directory_org_for_quote", {
       _slug: data.directory_slug,
     });
+    if (dirErr) return leadReadFailed("directory_org_for_quote", dirErr);
     orgId = typeof dirOrg === "string" ? dirOrg : null;
   } else {
-    const { data: orgRows } = await supabase.rpc("public_get_org_for_lead_form", {
+    const { data: orgRows, error: orgErr } = await supabase.rpc("public_get_org_for_lead_form", {
       _slug: data.slug!,
     });
+    if (orgErr) return leadReadFailed("public_get_org_for_lead_form", orgErr);
     orgId = (orgRows as Array<{ id: string }> | null)?.[0]?.id ?? null;
   }
   if (!orgId) {
@@ -258,11 +269,12 @@ export async function handlePublicLeadPost(
   // (bookingLinkOffersLine, #560).
   let service: { id: string; name: string; stay: boolean; line: string } | null = null;
   if (data.service_id) {
-    const { data: svc } = await (supabaseAdmin.from("services") as any)
+    const { data: svc, error: svcErr } = await (supabaseAdmin.from("services") as any)
       .select("id, name, service_line, price_unit")
       .eq("id", data.service_id)
       .eq("organization_id", orgId)
       .maybeSingle();
+    if (svcErr) return leadReadFailed("services", svcErr);
     const { loadServiceLineAvailability } = await import("@/lib/service-line-availability.server");
     if (!svc?.id || !bookingLinkOffersLine(svc.service_line, await loadServiceLineAvailability())) {
       return new Response(JSON.stringify({ error: "Invalid input" }), {

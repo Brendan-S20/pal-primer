@@ -283,11 +283,13 @@ export async function getPortalSession(token: string): Promise<PortalSession | n
   const contact = await resolveContact(token);
   if (!contact) return null; // token rotated or client deactivated
 
-  const { data: sess } = await supabaseAdmin
+  const { data: sess, error: sessError } = await supabaseAdmin
     .from("portal_sessions")
     .select("id, client_id, organization_id, expires_at, revoked_at, preview_by")
     .eq("token_hash", sha256(raw))
     .maybeSingle();
+  // A failed read is not a signed-out customer (#1435).
+  if (sessError) throw portalFailure(sessError);
   if (!sess) return null;
   if (sess.client_id !== contact.client_id) return null; // token points elsewhere now
   if (sess.revoked_at) return null;
@@ -368,7 +370,7 @@ export async function issuePortalOtp(
     );
 
   // Rate limits.
-  const { data: recent } = await supabaseAdmin
+  const { data: recent, error: recentError } = await supabaseAdmin
     .from("portal_otps")
     .select("created_at")
     .eq("client_id", contact.client_id)
@@ -376,6 +378,8 @@ export async function issuePortalOtp(
     .gte("expires_at", nowIso)
     .order("created_at", { ascending: false })
     .limit(OTP_MAX_PER_CLIENT_HOUR);
+  // A failed read must not skip the limit (#1442): refuse, send nothing.
+  if (recentError) throw portalFailure(recentError);
   const recentRows = recent ?? [];
   if (
     recentRows[0] &&
@@ -910,7 +914,7 @@ export async function portalRedeemOrgCode(
   // Match the code against the org's active (unconsumed, unexpired) OTPs.
   const nowIso = new Date().toISOString();
   const submitted = sha256(code.trim());
-  const { data: candidates } = await supabaseAdmin
+  const { data: candidates, error: candidatesError } = await supabaseAdmin
     .from("portal_otps")
     .select("id, client_id, code_hash, clients!inner(organization_id, portal_token, active)")
     .is("consumed_at", null)
@@ -919,6 +923,7 @@ export async function portalRedeemOrgCode(
     .eq("clients.active", true)
     .order("created_at", { ascending: false })
     .limit(200);
+  if (candidatesError) throw portalFailure(candidatesError); // #1436
 
   let matched: { otpId: string; clientId: string; token: string } | null = null;
   for (const row of (candidates ?? []) as any[]) {
@@ -953,7 +958,7 @@ export async function portalRedeemOrgCode(
  */
 async function consumeOtpForClient(clientId: string, code: string): Promise<string> {
   const supabaseAdmin = await sbAdmin();
-  const { data: otp } = await supabaseAdmin
+  const { data: otp, error: otpError } = await supabaseAdmin
     .from("portal_otps")
     .select("id, code_hash, expires_at, consumed_at, attempts")
     .eq("client_id", clientId)
@@ -961,6 +966,7 @@ async function consumeOtpForClient(clientId: string, code: string): Promise<stri
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (otpError) throw portalFailure(otpError); // #1436
   if (!otp) throw new Error("Request a new code.");
   if (new Date(otp.expires_at).getTime() < Date.now())
     throw new Error("That code expired. Request a new one.");
@@ -1045,13 +1051,14 @@ export async function portalChooseClient(
   if (!proof) throw new Error("Your session expired. Please verify again.");
 
   const supabaseAdmin = await sbAdmin();
-  const { data: client } = await supabaseAdmin
+  const { data: client, error: clientError } = await supabaseAdmin
     .from("clients")
     .select(
       "id, organization_id, portal_token, primary_phone, primary_email, active, organizations(portal_slug)",
     )
     .eq("id", chosenClientId)
     .maybeSingle();
+  if (clientError) throw portalFailure(clientError); // #1436
   if (!client || !client.active || client.organization_id !== proof.orgId) {
     throw new Error("That account is no longer available.");
   }
