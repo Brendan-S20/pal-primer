@@ -16,7 +16,9 @@ const ID = "33333333-3333-4333-8333-333333333333";
 
 const row: object = new Proxy(
   {},
-  { get: (_t, p) => (p === "then" ? undefined : p === "length" ? 1 : ID) },
+  {
+    get: (_t, p) => (p === "then" ? undefined : p === "length" ? 1 : p === "timezone" ? "UTC" : ID),
+  },
 );
 function query(): object {
   let wrote = false;
@@ -266,5 +268,20 @@ describe("the screens that showed e.message show the page's own sentence instead
     expect(readableError(new Error(WRITE_NOT_SAVED), "Couldn't save the endpoint.")).toBe(
       "Couldn't save the endpoint.",
     );
+  });
+});
+
+describe("a database timeout in a queued tech write stays a transport failure", () => {
+  it("createExpense with a statement timeout throws an error the offline queue retries", async () => {
+    const { isTransportFailure } = await import("@/lib/offline/run-or-queue");
+    refusal = { message: "canceling statement due to statement timeout", code: "57014" };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = await thrownBy("expenses.functions", "createExpense");
+      expect(isTransportFailure(e)).toBe(true);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
