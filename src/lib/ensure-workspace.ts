@@ -436,10 +436,10 @@ export async function ensureBootstrapped(
       // The workspace exists and this runs on the way in, so it cannot hold
       // the person at a form; but it is no longer silent. They were told the
       // consent was being kept.
-      console.error("deferred sms consent record failed", err);
+      console.error("deferred sms consent record failed", errorTag(err));
       const { toast } = await import("sonner");
       toast.warning(
-        `Your texting consent from sign-up was not saved${err instanceof Error ? `: ${err.message}` : "."} Contact us so we can record it.`,
+        "Your texting consent from sign-up was not saved. Contact us so we can record it.",
         { duration: 15000 },
       );
     }
