@@ -158,7 +158,7 @@ describe("bootstrapOrganization uses it, and still works without it", () => {
   });
 
   it("throws on a contact error, but runs the service line best-effort", () => {
-    expect(handler).toMatch(/if \(r\.contact_error\)\s+throw new Error/);
+    expect(handler).toMatch(/if \(r\.contact_error\) \{[\s\S]*?throw new Error/);
     expect(handler).toMatch(/applyRequestedLine\(!r\.was_member, r\.organization_id\)/);
     const line = handler.slice(
       handler.indexOf("const applyRequestedLine"),
