@@ -8,7 +8,9 @@ import { customerTitle } from "@/lib/page-title";
 const COULD_NOT_REACH =
   "We couldn't reach HoundStack. Check your connection and reload this page to try again.";
 
-const searchSchema = z.object({ token: z.string().optional() });
+// A token the router read as a number or a list is no token: the page then says
+// the link is invalid, not the generic route error.
+const searchSchema = z.object({ token: z.string().optional().catch(undefined) });
 
 export const Route = createFileRoute("/unsubscribe")({
   validateSearch: (s) => searchSchema.parse(s),
