@@ -187,7 +187,6 @@ describe("writeRefused tells the database's text from the product's", () => {
     'new row for relation "visits" violates check constraint "visits_status_check"',
     'invalid input syntax for type uuid: "abc"',
     "value too long for type character varying(80)",
-    "permission denied for table invoices",
     "Could not find the 'colour' column of 'dogs' in the schema cache",
     "Cannot coerce the result to a single JSON object",
   ];
@@ -266,6 +265,71 @@ describe("a database timeout is not a refusal (the offline queue retries it)", (
       const e = await thrownBy("pet-groom-notes.functions", "savePetGroomNote");
       expect(isTransportFailure(e)).toBe(true);
       expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe("a role the database refuses still gets the role sentence, not the generic fallback", () => {
+  const REFUSALS: Array<[string, { message: string; code: string }]> = [
+    [
+      "a row-level security policy",
+      {
+        message: 'new row violates row-level security policy for table "role_permissions"',
+        code: "42501",
+      },
+    ],
+    [
+      "a missing table grant",
+      { message: "permission denied for table role_permissions", code: "42501" },
+    ],
+    ["the code alone", { message: "", code: "42501" }],
+  ];
+
+  it.each(REFUSALS)("%s: settings.roles shows the owner-only sentence", async (_n, refused) => {
+    const { serverErrorMessage, NOT_ALLOWED_MESSAGE } = await import("@/lib/server-outcome");
+    const { ONLY_THE_OWNER_SETS_ROLE_PERMISSIONS } =
+      await import("@/lib/role-permissions.functions");
+    refusal = refused;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = await thrownBy("role-permissions.functions", "resetRolePermissions");
+      const opts = {
+        fallback: "That role could not be reset.",
+        refused: ONLY_THE_OWNER_SETS_ROLE_PERMISSIONS,
+      };
+      expect(serverErrorMessage(e, opts)).toBe(ONLY_THE_OWNER_SETS_ROLE_PERMISSIONS);
+      expect(serverErrorMessage(e, { fallback: opts.fallback })).toBe(NOT_ALLOWED_MESSAGE);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("role_permissions");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("the marker still reads as not saved, and is not a transport failure", async () => {
+    const { writeRefused, WRITE_NOT_SAVED } = await import("@/lib/error-tag");
+    const { isTransportFailure } = await import("@/lib/offline/run-or-queue");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = writeRefused({ message: "permission denied for table x", code: "42501" }, "test");
+      expect(e.message).toBe(`${WRITE_NOT_SAVED}: not_allowed`);
+      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(isTransportFailure(e)).toBe(false);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("other database text still gets the generic fallback", async () => {
+    const { serverErrorMessage } = await import("@/lib/server-outcome");
+    refusal = { message: 'duplicate key value violates unique constraint "x"', code: "23505" };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const e = await thrownBy("role-permissions.functions", "resetRolePermissions");
+      expect(serverErrorMessage(e, { fallback: "That role could not be reset." })).toBe(
+        "That role could not be reset.",
+      );
     } finally {
       log.mockRestore();
     }

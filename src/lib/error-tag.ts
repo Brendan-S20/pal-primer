@@ -52,6 +52,15 @@ const DATABASE_OWN_TEXT: readonly RegExp[] = [
 /** Postgres's statement and lock timeouts (see writeRefused). */
 const DATABASE_TIMEOUT = /^canceling statement due to (?:statement|lock) timeout/;
 
+/** A refusal by row-level security or a missing table grant: the caller's
+ *  role may not make this change. serverErrorMessage reads it for its own
+ *  "not allowed" sentence, so it survives writeRefused as a marker. */
+const DATABASE_NOT_ALLOWED = /row-level security|^permission denied for (?:table|relation)/i;
+
+/** WRITE_NOT_SAVED plus the reason: the role is not allowed. readableError
+ *  still reads it as not saved (it matches WRITE_NOT_SAVED anywhere). */
+export const WRITE_NOT_ALLOWED = `${WRITE_NOT_SAVED}: not_allowed`;
+
 export function isDatabaseOwnText(message: string): boolean {
   return DATABASE_OWN_TEXT.some((re) => re.test(message));
 }
@@ -72,6 +81,13 @@ export function writeRefused(error: unknown, where: string): Error {
   if (typeof message === "string" && DATABASE_TIMEOUT.test(message)) {
     console.error(`${where}: write timed out`, errorTag(error));
     return new Error(`${WRITE_NOT_SAVED}: timeout`);
+  }
+  // A refusal by role: the screen has a sentence for it, which needs the
+  // reason to survive. Logged by code only, like any other refused write.
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "42501" || (typeof message === "string" && DATABASE_NOT_ALLOWED.test(message))) {
+    console.error(`${where}: write refused`, errorTag(error));
+    return new Error(WRITE_NOT_ALLOWED);
   }
   return writeNotSaved(error, where);
 }

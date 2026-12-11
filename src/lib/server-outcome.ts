@@ -16,6 +16,7 @@
 // functions are the one place they are turned into a toast.
 
 import { toast } from "sonner";
+import { WRITE_NOT_ALLOWED } from "@/lib/error-tag";
 import { readableError } from "@/lib/readable-error";
 
 /** Shown for a row-level security refusal when the caller has nothing more
@@ -51,6 +52,9 @@ export type ServerErrorOptions = {
 /** The sentence a person reads for a failed server call. */
 export function serverErrorMessage(err: unknown, opts: ServerErrorOptions): string {
   const message = rawMessage(err).trim().replace(SQLSTATE_PREFIX, "");
+  // writeRefused keeps the database's text off the screen and leaves this
+  // marker in its place, so a refused role still gets its own sentence.
+  if (message.includes(WRITE_NOT_ALLOWED)) return opts.refused ?? NOT_ALLOWED_MESSAGE;
   if (RLS.test(message) || rawCode(err) === "42501") return opts.refused ?? NOT_ALLOWED_MESSAGE;
   return readableError(message, opts.fallback);
 }
