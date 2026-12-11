@@ -16,6 +16,7 @@ import {
   weeklySessionDates,
   type TrainingPackage,
 } from "@/lib/training-packages";
+import { errorTag } from "@/lib/error-tag";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 
 export type TrainingDb = SupabaseClient<Database>;
@@ -439,7 +440,7 @@ export async function bookTrainingSessions(
       .eq("organization_id", orgId)
       .eq("client_package_id", pack.id);
     if (dropError)
-      console.error("An empty lesson plan was not removed", plan.id, dropError.message);
+      console.error("An empty lesson plan was not removed", plan.id, errorTag(dropError));
     throw new Error(LESSON_NOT_SCHEDULED);
   }
   if (input.staffId) {
