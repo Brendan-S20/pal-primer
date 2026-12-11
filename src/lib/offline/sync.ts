@@ -359,6 +359,10 @@ export interface SyncResult {
    *  again, and the least specific one in it. The action is in hand at the
    *  point of the decision; it just was not carried out. */
   deadLetteredVisitIds: string[];
+  /** True when a refused clock-out was among the discarded actions. A clock tap
+   *  belongs to no visit, so the visit ids above cannot name it, and the shift
+   *  would otherwise flip back to "On the clock" with nothing saying why. */
+  deadLetteredClockOut: boolean;
   /** Same, for a photo whose bytes are gone from this device. */
   droppedVisitIds: string[];
   /** ANOTHER replay was already in flight, so this call did nothing.
@@ -403,6 +407,7 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
       alreadyResolved: 0,
       alreadyResolvedVisitIds: [],
       deadLetteredVisitIds: [],
+      deadLetteredClockOut: false,
       droppedVisitIds: [],
       alreadyRunning: true,
     };
@@ -418,6 +423,7 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
     alreadyResolved: 0,
     alreadyResolvedVisitIds: [],
     deadLetteredVisitIds: [],
+    deadLetteredClockOut: false,
     droppedVisitIds: [],
   };
   // Sets rather than a guarded push, so the dead-letter branch stays the three
@@ -429,6 +435,7 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
   // the ids are handed back, so the flat branches below need no guard.
   const deadLetteredVisits = new Set<string | undefined>();
   const droppedVisits = new Set<string | undefined>();
+  const deadLetteredKinds = new Set<string>();
   try {
     // Only this user's actions. Replaying another tech's work under the
     // signed-in tech's identity fails every authorization check and wedges the
@@ -493,6 +500,7 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
             if (action.kind === "expense" && action.photoId) await deletePhoto(action.photoId);
             result.deadLettered++;
             deadLetteredVisits.add(action.visitId);
+            deadLetteredKinds.add(action.kind);
             console.error("offline sync gave up on an action", action, e);
             continue;
           }
@@ -510,5 +518,6 @@ export async function syncQueue(callers: SyncCallers, userId: string): Promise<S
   const isVisitId = (id: string | undefined): id is string => typeof id === "string";
   result.deadLetteredVisitIds = [...deadLetteredVisits].filter(isVisitId);
   result.droppedVisitIds = [...droppedVisits].filter(isVisitId);
+  result.deadLetteredClockOut = deadLetteredKinds.has("clock_out");
   return result;
 }
