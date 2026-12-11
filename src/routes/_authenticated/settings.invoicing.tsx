@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useMutation, useQuery, queryOptions } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getAutomationSettings, updateAutomationSettings } from "@/lib/automation.functions";
 import { NET_DAYS_MIN, NET_DAYS_MAX, GRACE_DAYS_MIN, GRACE_DAYS_MAX } from "@/lib/billing-settings";
@@ -46,11 +47,22 @@ export const Route = createFileRoute("/_authenticated/settings/invoicing")({
   component: InvoicingPage,
 });
 
+// A failed load reads the Settings load error, not the app-wide error page
+// with the server's own text (#1301).
 function InvoicingPage() {
   const load = useServerFn(getAutomationSettings);
+  const q = useQuery(queryOptions({ queryKey: key, queryFn: () => load() }));
+  return (
+    <SettingsLoadGate query={q} what="invoicing settings" fields={4}>
+      {(data) => <InvoicingForm data={data} refetch={q.refetch} />}
+    </SettingsLoadGate>
+  );
+}
+
+type InvoicingData = Awaited<ReturnType<typeof getAutomationSettings>>;
+
+function InvoicingForm({ data, refetch }: { data: InvoicingData; refetch: () => unknown }) {
   const save = useServerFn(updateAutomationSettings);
-  const opts = queryOptions({ queryKey: key, queryFn: () => load() });
-  const { data, refetch } = useSuspenseQuery(opts);
   // Until this business has its own texting number, the overdue reminder goes
   // by email only, and the line under it says so.
   const texting = useClientTexting();
@@ -317,10 +329,26 @@ function percentText(bps: number): string {
 // payment terms above, and it moves every invoice made after it is saved.
 function SalesTaxCard({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const load = useServerFn(getSalesTaxSettings);
-  const save = useServerFn(updateSalesTaxSettings);
-  const { data, refetch } = useSuspenseQuery(
-    queryOptions({ queryKey: taxKey, queryFn: () => load() }),
+  const q = useQuery(queryOptions({ queryKey: taxKey, queryFn: () => load() }));
+  return (
+    <SettingsLoadGate query={q} what="invoicing settings" fields={2}>
+      {(data) => <SalesTaxForm data={data} refetch={q.refetch} onDirtyChange={onDirtyChange} />}
+    </SettingsLoadGate>
   );
+}
+
+type SalesTaxData = Awaited<ReturnType<typeof getSalesTaxSettings>>;
+
+function SalesTaxForm({
+  data,
+  refetch,
+  onDirtyChange,
+}: {
+  data: SalesTaxData;
+  refetch: () => unknown;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const save = useServerFn(updateSalesTaxSettings);
   const [rateText, setRateText] = useState<string>(percentText(data.rateBps));
   const [label, setLabel] = useState<string>(data.label);
 

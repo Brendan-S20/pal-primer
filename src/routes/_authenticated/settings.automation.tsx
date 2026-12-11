@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { TextingNotLiveText, TextingStateBadge } from "@/components/TextingNotLive";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useMutation, useQuery, queryOptions } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   getAutomationSettings,
@@ -26,11 +27,22 @@ export const Route = createFileRoute("/_authenticated/settings/automation")({
   component: AutomationPage,
 });
 
+// A failed load reads the Settings load error, not the app-wide error page
+// with the server's own text (#1301).
 function AutomationPage() {
   const load = useServerFn(getAutomationSettings);
+  const q = useQuery(queryOptions({ queryKey: key, queryFn: () => load() }));
+  return (
+    <SettingsLoadGate query={q} what="automation settings" fields={4}>
+      {(data) => <AutomationForm data={data} refetch={q.refetch} />}
+    </SettingsLoadGate>
+  );
+}
+
+type AutomationData = Awaited<ReturnType<typeof getAutomationSettings>>;
+
+function AutomationForm({ data, refetch }: { data: AutomationData; refetch: () => unknown }) {
   const save = useServerFn(updateAutomationSettings);
-  const opts = queryOptions({ queryKey: key, queryFn: () => load() });
-  const { data, refetch } = useSuspenseQuery(opts);
   // Until this business has its own texting number, the text-only switches
   // below are a state: drawn off, locked, and badged Coming soon. Their
   // STORED values are untouched: the form state still holds what was loaded
