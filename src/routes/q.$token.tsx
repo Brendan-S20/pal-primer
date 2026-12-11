@@ -14,6 +14,7 @@
 // 320px, and every control is on the 44px floor through ui/button and
 // ui/input.
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -41,7 +42,13 @@ type Loaded = Extract<Awaited<ReturnType<typeof getPublicQuote>>, { found: true 
 function PublicQuotePage() {
   const { token } = Route.useParams();
   const getFn = useServerFn(getPublicQuote);
+  // getPublicQuote refuses a token that isn't a UUID unread, every time
+  // (quotes.functions.ts). A link cut short or mistyped can never be found, so it
+  // is the "isn't valid" page at once, not a failed load whose Try again
+  // can never work (#1428). The same as the pay link (#1209).
+  const tokenCanExist = z.string().uuid().safeParse(token).success;
   const q = useQuery({
+    enabled: tokenCanExist,
     queryKey: ["public-quote", token],
     queryFn: () => getFn({ data: { token } }),
     retry: 1,
