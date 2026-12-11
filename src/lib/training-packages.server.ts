@@ -16,6 +16,7 @@ import {
   weeklySessionDates,
   type TrainingPackage,
 } from "@/lib/training-packages";
+import { errorTag } from "@/lib/error-tag";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 
 export type TrainingDb = SupabaseClient<Database>;
@@ -425,8 +426,21 @@ export async function bookTrainingSessions(
   const visitCount = (generated.data as number) ?? 0;
   if (visitCount === 0) {
     // Every date fell on a blackout or a hold, so nothing was scheduled. The
-    // empty plan goes, as a groom that lands on no day does.
-    await db.from("subscriptions").delete().eq("id", plan.id).eq("organization_id", orgId);
+    // empty plan goes, as a groom that lands on no day does. It is removed
+    // with the server's client: book_training_package_plan wrote it past the
+    // subscriptions write policy (manage_pricing), which a dispatcher does
+    // not hold, so the caller's own delete would match no row and say
+    // nothing. Only the plan this call just made: its id, this org and this
+    // package.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: dropError } = await supabaseAdmin
+      .from("subscriptions")
+      .delete()
+      .eq("id", plan.id)
+      .eq("organization_id", orgId)
+      .eq("client_package_id", pack.id);
+    if (dropError)
+      console.error("An empty lesson plan was not removed", plan.id, errorTag(dropError));
     throw new Error(LESSON_NOT_SCHEDULED);
   }
   if (input.staffId) {

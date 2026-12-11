@@ -3,13 +3,35 @@
 // nothing was on the schedule. Nothing generated is now the existing
 // sentence, and the empty plan is removed, as a groom on no day is.
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/authz.server", () => ({
   requirePermission: vi.fn(),
   resolveCaller: vi.fn(async () => ({ orgId: "org-a" })),
 }));
 vi.mock("@/lib/manual-invoice.server", () => ({ insertManualInvoice: vi.fn() }));
+
+// The server's own client. A dispatcher's client cannot delete a plan (the
+// subscriptions write policy is manage_pricing), so the empty plan must be
+// removed with this one, and only that plan.
+const admin = vi.hoisted(() => {
+  const calls: Array<[string, ...unknown[]]> = [];
+  const supabaseAdmin = {
+    from(table: string) {
+      const q: Record<string, unknown> = {};
+      for (const m of ["delete", "eq"])
+        q[m] = (...args: unknown[]) => {
+          calls.push([`${table}.${m}`, ...args]);
+          return q;
+        };
+      q.then = (res: (v: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(res);
+      return q;
+    },
+  };
+  return { calls, supabaseAdmin };
+});
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin.supabaseAdmin }));
 
 import { bookTrainingSessions, type TrainingDb } from "@/lib/training-packages.server";
 
@@ -66,14 +88,25 @@ const oneLesson = {
 };
 
 describe("a lesson booked on a day nothing can be scheduled", () => {
+  beforeEach(() => {
+    admin.calls.length = 0;
+  });
+
   it("says it was not added, and removes the empty plan", async () => {
     const { db, calls } = fake(0);
     await expect(bookTrainingSessions(db, "user-1", oneLesson, true)).rejects.toThrow(
       "The lesson was not added to the schedule. Check the package.",
     );
-    expect(calls).toContainEqual(["subscriptions.delete"]);
-    expect(calls).toContainEqual(["subscriptions.eq", "id", PLAN]);
-    expect(calls).toContainEqual(["subscriptions.eq", "organization_id", "org-a"]);
+    // With the server's client, scoped to the plan this call made, in this
+    // org, from this package. Not with the caller's, which a dispatcher's
+    // policy turns into a delete of nothing.
+    expect(admin.calls).toEqual([
+      ["subscriptions.delete"],
+      ["subscriptions.eq", "id", PLAN],
+      ["subscriptions.eq", "organization_id", "org-a"],
+      ["subscriptions.eq", "client_package_id", PACK],
+    ]);
+    expect(calls).not.toContainEqual(["subscriptions.delete"]);
   });
 
   it("a weekly series where every date fell that way says the same", async () => {
@@ -90,5 +123,6 @@ describe("a lesson booked on a day nothing can be scheduled", () => {
       visitCount: 1,
     });
     expect(calls).not.toContainEqual(["subscriptions.delete"]);
+    expect(admin.calls).toEqual([]);
   });
 });
