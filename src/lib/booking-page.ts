@@ -12,6 +12,7 @@
  *  only, like lib/booking-copy.ts: a customer reads the business's language. */
 
 import { BOOKING_COPY, bookingMetaDescription } from "@/lib/booking-copy";
+import { PHONE_EXTENSION } from "@/lib/format";
 import type { ServiceLine } from "@/lib/service-lines";
 
 /** The link preview image for a business with no logo: a plain card with a
@@ -92,7 +93,8 @@ export function outOfAreaSentNote(businessName: string | null | undefined, zip: 
 /** A phone number as a tap-to-call link: digits and a leading +, nothing a
  *  dialer would choke on. Null when there is nothing to dial. */
 export function telHref(phone: string | null | undefined): string | null {
-  const raw = phone?.trim() ?? "";
+  // The extension is not dialled: its digits would become part of the number.
+  const raw = (phone?.trim() ?? "").replace(PHONE_EXTENSION, "");
   const digits = raw.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
   return digits.replace(/\D/g, "").length >= 3 ? `tel:${digits}` : null;
 }

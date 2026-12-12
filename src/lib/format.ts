@@ -1,9 +1,16 @@
 // Display formatting helpers (QA follow-up 3.3): store canonical values,
 // render humanized ones. Dates read "Mon, Jul 20", phones "(734) 309-3494".
 
-/** "(734) 309-3494" for 10-digit US numbers; original string otherwise. */
+/** An extension at the end of a number: "ext 5", "x12", "#3". */
+export const PHONE_EXTENSION = /(?<=\d\)?[\s,;.-]*)(?:extension|ext|x|#)[\s.:#]*\d+\s*$/i;
+
+/** "(734) 309-3494" for 10-digit US numbers; original string otherwise, so a
+ *  number with another country's code or an extension reads as typed. Empty
+ *  for a blank one. */
 export function formatPhone(raw: string | null | undefined): string {
-  if (!raw) return "";
+  const typed = raw?.trim() ?? "";
+  if (!raw || !typed) return "";
+  if (/^\(?\+(?!\s*1)/.test(typed) || PHONE_EXTENSION.test(typed)) return raw;
   const digits = raw.replace(/\D/g, "");
   const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   if (ten.length !== 10) return raw;

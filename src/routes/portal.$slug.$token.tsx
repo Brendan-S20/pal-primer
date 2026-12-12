@@ -19,6 +19,7 @@ import {
   money,
   isHex,
 } from "@/lib/portal-ui";
+import { telHref } from "@/lib/booking-page";
 import { formatPhone } from "@/lib/format";
 import { cadenceLabel } from "@/lib/frequency-request";
 import { visitServiceLabel } from "@/lib/visit-service";
@@ -168,6 +169,8 @@ function PortalShell() {
     );
   }
   const c = clientQ.data as any;
+  // Null for a blank or undialable number: no link that does nothing.
+  const tel = telHref(c.contact_phone);
   const isCommercial = c.account_type === "commercial";
   const brand = isHex(c.brand_color) ? c.brand_color : "#16a34a";
   const headerStyle: React.CSSProperties = {
@@ -312,18 +315,15 @@ function PortalShell() {
         <footer className="rounded-lg border bg-card p-4 text-center text-sm text-muted-foreground">
           <p className="font-medium text-foreground">Questions? We're here.</p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-            {c.contact_phone && (
-              <a
-                href={`tel:${c.contact_phone}`}
-                className="inline-flex items-center gap-1.5 hover:text-foreground"
-              >
+            {tel && (
+              <a href={tel} className="inline-flex items-center gap-1.5 hover:text-foreground">
                 <Phone className="h-4 w-4 shrink-0" />{" "}
                 <span dir="ltr">{formatPhone(c.contact_phone)}</span>
               </a>
             )}
-            {ctx.textsLive === true && c.contact_phone && (
+            {ctx.textsLive === true && c.contact_phone && tel && (
               <a
-                href={`sms:${c.contact_phone}`}
+                href={tel.replace(/^tel:/, "sms:")}
                 className="inline-flex items-center gap-1.5 hover:text-foreground"
               >
                 Text us
