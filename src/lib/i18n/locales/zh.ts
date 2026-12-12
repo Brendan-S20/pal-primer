@@ -991,7 +991,6 @@ const zh: TranslationsWithPlurals<"other"> = {
     deleted: "已删除",
     facilityAdded: "处理场已添加",
     orgLoading: "你的公司信息还在加载。请稍后再试。",
-    receiptUploadFailed: "收据上传失败：{{message}}",
   },
   alerts: {
     subtitle: "近期动态。提醒会在 30 天后自动删除。",

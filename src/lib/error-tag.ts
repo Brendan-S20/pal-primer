@@ -49,6 +49,20 @@ const DATABASE_OWN_TEXT: readonly RegExp[] = [
   /^Cannot coerce the result to a single JSON object/,
 ];
 
+/** Raw text from in front of or beside the database: the auth server, the
+ *  API gateway, an HTML error page, or a connection that broke (undici and
+ *  Node codes). Never a sentence of ours. */
+const SERVICE_OWN_TEXT: readonly RegExp[] = [
+  /\bJWT\b/i,
+  /Invalid API key/i,
+  // Title case on purpose: these are HTTP's reason phrases.
+  /Bad Gateway|Service Unavailable|Gateway Time-?out/,
+  /^\s*</,
+  /<html\b|<!DOCTYPE/i,
+  /\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|UND_ERR_[A-Z_]+)\b/,
+  /fetch failed/i,
+];
+
 /** Postgres's statement and lock timeouts (see writeRefused). */
 const DATABASE_TIMEOUT = /^canceling statement due to (?:statement|lock) timeout/;
 
@@ -61,8 +75,10 @@ const DATABASE_NOT_ALLOWED = /row-level security|^permission denied for (?:table
  *  still reads it as not saved (it matches WRITE_NOT_SAVED anywhere). */
 export const WRITE_NOT_ALLOWED = `${WRITE_NOT_SAVED}: not_allowed`;
 
+/** True for text that only the log may see: the database's own wording, or
+ *  SERVICE_OWN_TEXT. */
 export function isDatabaseOwnText(message: string): boolean {
-  return DATABASE_OWN_TEXT.some((re) => re.test(message));
+  return [...DATABASE_OWN_TEXT, ...SERVICE_OWN_TEXT].some((re) => re.test(message));
 }
 
 /** What an office write throws when the database refused it. The product's
@@ -78,7 +94,13 @@ export function writeRefused(error: unknown, where: string): Error {
   // the offline queue (isTransportFailure) retries on "timeout" and gives up
   // on anything else. The screen still gets the not-saved line, because
   // readableError matches WRITE_NOT_SAVED anywhere in the message.
-  if (typeof message === "string" && DATABASE_TIMEOUT.test(message)) {
+  // A gateway timeout or an aborted call is the same, and the queue already
+  // retried those when their text came through.
+  if (
+    typeof message === "string" &&
+    (DATABASE_TIMEOUT.test(message) ||
+      (SERVICE_OWN_TEXT.some((re) => re.test(message)) && /timeout|abort/i.test(message)))
+  ) {
     console.error(`${where}: write timed out`, errorTag(error));
     return new Error(`${WRITE_NOT_SAVED}: timeout`);
   }
