@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SettingsLoadGate } from "@/components/settings/SettingsLoadGate";
 import { useServerFn } from "@tanstack/react-start";
-import { queryOptions, useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getEmailSettings, updateEmailSettings } from "@/lib/email-settings.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,16 +59,26 @@ const SIT_ROWS: Array<{ key: SwitchKey; label: string; help: string }> = [
 
 type Settings = Awaited<ReturnType<typeof getEmailSettings>>;
 
+// A failed load reads the Settings load error, not the app-wide error page
+// with the server's own text (#1301).
 function EmailSettingsPage() {
+  const load = useServerFn(getEmailSettings);
+  const q = useQuery(queryOptions({ queryKey: key, queryFn: () => load() }));
+  return (
+    <SettingsLoadGate query={q} what="email preferences" fields={4}>
+      {(data) => <EmailSettingsForm data={data} refetch={q.refetch} />}
+    </SettingsLoadGate>
+  );
+}
+
+function EmailSettingsForm({ data, refetch }: { data: Settings; refetch: () => unknown }) {
   // The digest carries revenue, so its server functions ask for
   // view_financials. Drawn for the same people, so nobody gets a card that
   // answers with an error.
   const { can } = usePermissions();
   const canSeeDigest = can("view_financials");
   const { lines } = useServiceLines();
-  const load = useServerFn(getEmailSettings);
   const save = useServerFn(updateEmailSettings);
-  const { data, refetch } = useSuspenseQuery(queryOptions({ queryKey: key, queryFn: () => load() }));
   const [values, setValues] = useState<Settings>(data);
   useEffect(() => setValues(data), [data]);
   // #1122: say where the switches stand, and ask before leaving unsaved ones.
