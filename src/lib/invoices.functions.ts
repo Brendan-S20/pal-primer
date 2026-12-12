@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/authz.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { appOrigin } from "@/lib/app-origin";
+import { portalFailure } from "@/lib/portal-error";
 import { platformFeeCents } from "@/lib/platform-fee";
 import { methodTypesForRail, withPassThroughFees } from "@/lib/radar-fee";
 import { taxShareCents } from "@/lib/sales-tax";
@@ -1680,11 +1681,15 @@ export const createPublicInvoicePaymentIntent = createServerFn({ method: "POST" 
     }
 
     const supabaseAdmin = await publicAdmin();
-    const { data: cRow } = await supabaseAdmin
+    // A failed read is not a missing invoice (#1438): it throws the portal's
+    // sentence (the log gets the error tag). Only a row that is really gone
+    // keeps "Invoice not found".
+    const { data: cRow, error: cErr } = await supabaseAdmin
       .from("clients")
       .select("id, stripe_customer_id, primary_email, display_name")
       .eq("id", invoice.client_id)
-      .single();
+      .maybeSingle();
+    if (cErr) throw portalFailure(cErr);
     if (!cRow) throw new Error("Invoice not found");
 
     const { requireOrgStripeAccount, connectStripe, verifyClientStripeCustomer } =
