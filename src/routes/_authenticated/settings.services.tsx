@@ -347,7 +347,7 @@ function ServicesPage() {
       toast.success(f.id ? "Service saved" : "Service added");
       setForm(null);
     },
-    onError: (e: Error) => setFormError(e.message),
+    onError: (e: Error) => setFormError(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const toggle = useMutation({

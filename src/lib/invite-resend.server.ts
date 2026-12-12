@@ -1,3 +1,4 @@
+import { writeRefused } from "@/lib/error-tag";
 // The one renew-and-resend for a pending org invite. It lived in
 // users.functions.ts; #1105 needs the same thing for a franchise location's
 // invites, so it moved here rather than being written twice. Server only: it
@@ -32,7 +33,7 @@ export async function renewAndResend(
     .update({ expires_at: expiresAt })
     .eq("id", invite.id)
     .eq("organization_id", orgId);
-  if (renewError) throw new Error(renewError.message);
+  if (renewError) throw writeRefused(renewError, "renewAndResend");
 
   const { data: org } = await supabase
     .from("organizations")

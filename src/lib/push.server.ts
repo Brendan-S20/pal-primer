@@ -7,6 +7,7 @@
 // Each channel is opt-in via env vars. Missing keys ⇒ that channel is silently
 // skipped so the app still works with just Web Push configured.
 import webpush from "web-push";
+import { writeRefused } from "@/lib/error-tag";
 
 let webConfigured = false;
 function ensureWebConfigured() {
@@ -767,7 +768,7 @@ export async function savePushSubscription(
       .update(fields)
       .eq(key.column, key.value)
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "savePushSubscription");
     return (data ?? []).length > 0;
   };
   if (await update()) return;
@@ -779,5 +780,5 @@ export async function savePushSubscription(
   // the other one inserted between our update and our insert. Ours is now an
   // update of the row it made.
   if (error.code === "23505" && (await update())) return;
-  throw new Error(error.message);
+  throw writeRefused(error, "savePushSubscription");
 }

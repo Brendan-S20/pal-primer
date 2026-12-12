@@ -72,6 +72,6 @@ export const setStaySummaryCatchUp = createServerFn({ method: "POST" })
       _org_id: orgId,
       _on: data.on,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setStaySummaryCatchUp");
     return { on: data.on };
   });

@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 import { loadVaccineSettings } from "@/lib/vaccines.server";
-import { writeRefused } from "@/lib/error-tag";
+import { errorTag, WRITE_NOT_SAVED, writeRefused } from "@/lib/error-tag";
 
 type Db = SupabaseClient<Database>;
 const dogInput = z.object({ dogId: z.string().uuid() });
@@ -132,7 +132,7 @@ export const addVaccination = createServerFn({ method: "POST" })
       const { error } = await db.storage
         .from(VACCINE_BUCKET)
         .upload(path, data.file, { contentType: mime, upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "addVaccination");
     }
     const { error } = await db.from("pet_vaccinations").insert({
       organization_id: orgId,
@@ -151,12 +151,16 @@ export const addVaccination = createServerFn({ method: "POST" })
     if (error) {
       if (path) {
         const { error: cleanupError } = await db.storage.from(VACCINE_BUCKET).remove([path]);
-        if (cleanupError)
-          throw new Error(
-            `${error.message}. The uploaded file could not be removed: ${cleanupError.message}`,
-          );
+        if (cleanupError) {
+          console.error("addVaccination: cleanup failed", errorTag(cleanupError));
+          const refused = writeRefused(error, "addVaccination");
+          // Database text is already the not-saved marker; own text keeps the
+          // existing "could not be removed" sentence after it.
+          if (refused.message.includes(WRITE_NOT_SAVED)) throw refused;
+          throw new Error(`${refused.message}. The uploaded file could not be removed.`);
+        }
       }
-      throw new Error(error.message);
+      throw writeRefused(error, "addVaccination");
     }
     return { ok: true };
   });
@@ -297,7 +301,7 @@ export const deleteVaccination = createServerFn({ method: "POST" })
     // Keep the row if storage refuses deletion, so the office can retry it.
     if (record.storage_path) {
       const { error } = await db.storage.from(VACCINE_BUCKET).remove([record.storage_path]);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "deleteVaccination");
     }
     const { data: deleted, error } = await db
       .from("pet_vaccinations")

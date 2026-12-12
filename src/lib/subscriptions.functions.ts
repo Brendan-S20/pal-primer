@@ -907,13 +907,13 @@ async function writePlanLifecycle(
       stamped,
       onlyIfStatus,
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "writePlanLifecycle");
     return;
   }
   let q = supabase.from("subscriptions").update(stamped).eq("id", plan.sub.id);
   if (onlyIfStatus) q = q.eq("status", onlyIfStatus);
   const { error } = await q;
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "writePlanLifecycle");
 }
 
 function localTodayISO(): string {

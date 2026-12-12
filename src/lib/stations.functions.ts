@@ -1,10 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidLabel } from "@/lib/dna-linkage";
 import { lastServicedByStation } from "@/lib/stop-facts";
 import { resolveCaller } from "@/lib/authz.server";
+
+// The existing sentence (en.ts stations.couldNotLoad). The server cannot reach
+// the i18n bundle, so the text is repeated here and pinned by a test.
+export const STATIONS_COULD_NOT_LOAD =
+  "Couldn't load this property's stations. Try again in a moment.";
 
 async function orgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -25,7 +30,10 @@ export const listStations = createServerFn({ method: "GET" })
     if (data.propertyId) q = q.eq("property_id", data.propertyId);
     if (data.clientId) q = q.eq("client_id", data.clientId);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("listStations: load failed", errorTag(error));
+      throw new Error(STATIONS_COULD_NOT_LOAD);
+    }
     const stations = rows ?? [];
     // Last-serviced per station: newest visit date across its service logs.
     // Written only by log_station_service, when somebody services the

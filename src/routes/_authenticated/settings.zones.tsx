@@ -139,7 +139,8 @@ function ZonesPage() {
     },
     // Deliberately loud. The side-effect version of this swallows its failure
     // and logs it; a person who pressed a button is owed the error.
-    onError: (e: unknown) => toast.error(`Could not re-run detection: ${(e as Error).message}`),
+    onError: (e: unknown) =>
+      toast.error(`Could not re-run detection: ${readableError(e, i18n.t("common.notSaved"))}`),
   });
   const { can } = usePermissions();
   const canEdit = can("manage_pricing");
@@ -220,7 +221,8 @@ function ZonesPage() {
       qc.invalidateQueries({ queryKey: ["zones"] });
       qc.invalidateQueries({ queryKey: ["zone-coverage"] });
     },
-    onError: (e: unknown) => toast.error(`Could not fill ZIPs: ${(e as Error).message}`),
+    onError: (e: unknown) =>
+      toast.error(`Could not fill ZIPs: ${readableError(e, i18n.t("common.notSaved"))}`),
   });
 
   // Multi-select for bulk delete (Invoices-page pattern). Only offered to

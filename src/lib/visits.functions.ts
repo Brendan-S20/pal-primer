@@ -598,7 +598,7 @@ export const correctVisitTimestamps = createServerFn({ method: "POST" })
     // and this update is refused rather than overwritten.
     if (data.expectedUpdatedAt !== undefined) write = write.eq("updated_at", before.updated_at);
     const { data: written, error } = await write.select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "correctVisitTimestamps");
     if (data.expectedUpdatedAt !== undefined && !written?.length) throw new StaleWriteError();
 
     const { logActivity } = await import("@/lib/activity.server");
@@ -1058,7 +1058,7 @@ export const deleteVisitPhotoFromOffice = createServerFn({ method: "POST" })
     const { error: storageErr } = await supabaseAdmin.storage
       .from("visit-photos")
       .remove([photo.storage_path]);
-    if (storageErr) throw new Error(storageErr.message);
+    if (storageErr) throw writeRefused(storageErr, "deleteVisitPhotoFromOffice");
 
     const { error } = await supabase
       .from("visit_photos")

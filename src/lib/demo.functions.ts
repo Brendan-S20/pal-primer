@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
 import { isDemoOrganization } from "@/lib/demo-org";
+import { writeRefused } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -49,6 +50,6 @@ export const reseedDemoData = createServerFn({ method: "POST" })
     // implementations of "who is this visit assigned to", with the loser
     // decided by call order.
     const { data: result, error } = await (supabase.rpc as any)("seed_demo_org", { _org_id: orgId });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reseedDemoData");
     return result as unknown as { ok: boolean; clients: number; visits_created: number; invoices_created: number };
   });

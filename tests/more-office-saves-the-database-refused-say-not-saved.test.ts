@@ -195,7 +195,7 @@ const SITES: Array<[string, string, number]> = [
   ["units", "createUnit", 1],
   ["units", "unitIncidentAddonServiceId", 1],
   ["units", "logUnitIncident", 2],
-  ["users", "createOrgInvite", 2],
+  ["users", "createOrgInvite", 3],
   ["users", "setStaffRouting", 1],
   ["webhooks", "createWebhookEndpoint", 2],
   ["webhooks", "updateWebhookEndpoint", 1],
@@ -208,8 +208,8 @@ const SITES: Array<[string, string, number]> = [
 ];
 
 describe("every office write whose callers now show readableError throws writeRefused", () => {
-  it("covers 77 writes (75, plus the 2 RPC calls in the same functions)", () => {
-    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(77);
+  it("covers 78 writes (75, plus the 3 calls added in the same functions)", () => {
+    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(78);
   });
 
   it.each(SITES)("%s %s throws writeRefused at %i write(s)", (file, name, count) => {
