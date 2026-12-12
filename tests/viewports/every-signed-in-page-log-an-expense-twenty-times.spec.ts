@@ -3,6 +3,7 @@ import { installSignedInSession } from "./fixtures/session";
 import { installStubBackend } from "./fixtures/stub-backend";
 import { SURFACES } from "./fixtures/surfaces";
 import { settle } from "./fixtures/settle-surface";
+import { watchForFreeze } from "./fixtures/frozen-renderer";
 
 /**
  * Issue #813: in the signed-in sweep, "/my-day · log an expense" failed twice
@@ -120,7 +121,15 @@ test.describe(`${SE.label}, opened and closed`, () => {
 
       await s.open!(page);
       await expect(sheet, `run ${run}: the sheet never opened`).toBeVisible({ timeout: 10_000 });
-      await page.keyboard.press("Escape");
+      // #813: a key press waits for the renderer, and this one has hung for
+      // the full test timeout on CI. The probe asks the page a question of its
+      // own while the press is pending, so a frozen renderer fails in seconds
+      // with its evidence. The press still has to complete.
+      const freeze = await watchForFreeze(page);
+      const pressed = page.keyboard.press("Escape");
+      pressed.catch(() => {});
+      await freeze.expectAnswers(`run ${run}`, "after pressing Escape on the open sheet");
+      await pressed;
       await expect(sheet, `run ${run}: Escape did not close the sheet`).toBeHidden({
         timeout: 10_000,
       });
