@@ -1583,6 +1583,7 @@ function ServiceAreaPanel({
         onChange={setFirstCleanup}
         price={firstCleanupPrice}
         onPriceChange={setFirstCleanupPrice}
+        loading={!pricesLoaded && !pricesFailed}
       />
       <fieldset className={fieldClass} data-setup-schedule-prices>
         <legend className="text-sm font-medium">Price by schedule</legend>

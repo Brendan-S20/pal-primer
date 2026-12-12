@@ -32,14 +32,18 @@ export function SetupFirstCleanupChoice({
   onChange,
   price,
   onPriceChange,
+  loading = false,
 }: {
   tiered: boolean;
   value: SetupFirstCleanup | null;
   onChange: (v: SetupFirstCleanup) => void;
   price: string;
   onPriceChange: (v: string) => void;
+  /** The prices are still being read, so the starting choice is not known yet
+   *  and "Choose one" would be wrong (#1152). */
+  loading?: boolean;
 }) {
-  const unchosen = !tiered && !value;
+  const unchosen = !tiered && !value && !loading;
   return (
     <fieldset
       className="space-y-1.5"
