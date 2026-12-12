@@ -545,8 +545,8 @@ export function TimeClockSidebarItem({ collapsed }: { collapsed: boolean }) {
       return (
         <SidebarMenuItem>
           <SidebarMenuButton
-            tooltip="Couldn't load the time clock."
-            aria-label="Couldn't load the time clock. Retry"
+            tooltip={t("clock.loadFailed")}
+            aria-label={`${t("clock.loadFailed")} ${t("common.retryShort")}`}
             onClick={clock.retry}
             disabled={clock.retrying}
             data-time-clock-load-error=""
