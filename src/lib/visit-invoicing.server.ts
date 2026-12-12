@@ -13,6 +13,7 @@ import {
   type VisitInvoiceLine,
   type VisitLink,
 } from "@/lib/visit-invoicing";
+import { pageReadRefused } from "@/lib/portal-error";
 
 type Db = SupabaseClient<any>;
 
@@ -52,7 +53,7 @@ export async function loadVisitLinks(db: Db, visitIds: string[]): Promise<VisitL
       .from("invoice_line_items")
       .select("visit_id, invoices!inner(id, number, status)")
       .in("visit_id", visitIds.slice(i, i + 100));
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "loadVisitLinks");
     for (const r of (data ?? []) as any[]) {
       out.push({
         visit_id: r.visit_id as string,
@@ -74,7 +75,7 @@ async function loadVisits(
       ? q.in("id", filter.ids)
       : q.eq("client_id", filter.clientId).in("status", ["completed", "skipped"]);
   const { data, error } = await q.order("scheduled_on", { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadVisits");
   return ((data ?? []) as any[]).map(toBillable);
 }
 
@@ -103,7 +104,7 @@ async function loadPendingAddons(
     .eq("status", "pending");
   if (ids) q = q.in("id", ids);
   const { data, error } = await q.order("occurred_on", { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadPendingAddons");
   return (data ?? []) as PendingAddon[];
 }
 

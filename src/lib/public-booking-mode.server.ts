@@ -6,6 +6,7 @@ import {
   type PublicBookingMode,
   type PublicPackage,
 } from "@/lib/public-booking-mode";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type PublicBooking = { mode: PublicBookingMode; pack: PublicPackage | null };
 
@@ -40,7 +41,7 @@ export async function loadPublicBookings(
       services.map((s) => s.id),
     );
   if (isMissingColumn(error)) return null;
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadPublicBookings");
   const typed = (rows ?? []) as Array<{
     id: string;
     public_booking_mode: unknown;
@@ -56,7 +57,7 @@ export async function loadPublicBookings(
       .select("id, service_id, name, sessions_count, price_cents, active")
       .eq("organization_id", orgId)
       .in("id", packIds);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw pageReadRefused(pErr, "loadPublicBookings");
     for (const p of (packRows ?? []) as Array<
       PublicPackage & { service_id: string; active: boolean }
     >)
@@ -103,7 +104,7 @@ export async function loadPublicBooking(
     .eq("organization_id", orgId)
     .maybeSingle();
   if (isMissingColumn(error)) return { mode: "recurring", pack: null };
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadPublicBooking");
   if (!row) return { mode: "request_only", pack: null };
   let pack: (PublicPackage & { service_id: string; active: boolean }) | null = null;
   if (row.public_package_id) {
@@ -113,7 +114,7 @@ export async function loadPublicBooking(
       .eq("id", row.public_package_id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw pageReadRefused(pErr, "loadPublicBooking");
     pack = p ?? null;
   }
   return bookingFromRow(row, pack, service.service_line);

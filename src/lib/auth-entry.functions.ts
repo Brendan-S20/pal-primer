@@ -11,6 +11,7 @@ import {
   passwordRejectionMessage,
   passwordSchema,
 } from "@/lib/password-policy";
+import { saveNotFinished } from "@/lib/portal-error";
 
 function appUrl() {
   return appOrigin();
@@ -339,7 +340,7 @@ export const sendEmailVerification = createServerFn({ method: "POST" })
       .insert({ organization_id: role.organization_id, user_id: userId, email })
       .select("token")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("sendEmailVerification", error);
 
     const link = `${appUrl()}/api/public/verify-email?token=${row.token}`;
     const messageId = crypto.randomUUID();

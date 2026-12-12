@@ -10,7 +10,7 @@ import {
   type SkillTrend,
 } from "@/lib/training-progress";
 import type { TrainingDb } from "@/lib/training-packages.server";
-import { readRefused } from "@/lib/error-tag";
+import { readRefused, writeRefused } from "@/lib/error-tag";
 
 const id = z.string().uuid();
 
@@ -220,7 +220,7 @@ async function dogProgress(
 
 function writeError(error: { code?: string; message: string }): Error {
   if (error.code === "42501") return new Error("Not authorized");
-  return new Error(error.message);
+  return writeRefused(error, "writeError");
 }
 
 export const listTrainingSkills = createServerFn({ method: "GET" })

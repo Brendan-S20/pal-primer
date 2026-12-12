@@ -27,6 +27,7 @@ import {
   type Entitlement,
   type PlanTier,
 } from "@/lib/entitlements";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export class PlanUpgradeRequiredError extends Error {
   readonly code = PLAN_UPGRADE_REQUIRED;
@@ -82,7 +83,7 @@ export async function planTierForOrg(orgId: string): Promise<PlanTier> {
       .select("plan_id, platform_plans(*)")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "planTierForOrg");
     const plan = (data as { platform_plans?: Record<string, unknown> | null } | null)
       ?.platform_plans;
     const declared = plan?.[PLAN_TIER_COLUMN];

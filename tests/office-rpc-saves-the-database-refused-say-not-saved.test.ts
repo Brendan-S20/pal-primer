@@ -307,10 +307,9 @@ describe("the callers no longer show the raw message", () => {
   }
 });
 
-// Left on purpose: the tech's offline queue reads the text to tell a timeout
-// from a refusal, the sites are shared with portal/public/server paths, or the
-// error is stored on a background run.
-const LEFT: Array<[string, string]> = [
+// Once left as raw rethrows; now each says it did not save. writeRefused keeps
+// ": timeout", which the tech's offline queue retries on.
+const LATER: Array<[string, string]> = [
   ["time-clock.functions.ts", "clock_in"],
   ["time-clock.functions.ts", "clock_out"],
   ["my-day.functions.ts", "start_visit"],
@@ -331,14 +330,16 @@ const LEFT: Array<[string, string]> = [
   ["route-plan.server.ts", "apply_route_plans"],
 ];
 
-describe("the 18 left alone still throw what they threw", () => {
-  it("lists 18", () => expect(LEFT.length).toBe(18));
-  for (const [file, rpc] of LEFT) {
+describe("the last 18 no longer rethrow the database text", () => {
+  it("lists 18", () => expect(LATER.length).toBe(18));
+  for (const [file, rpc] of LATER) {
     it(`${file} ${rpc}`, () => {
       const src = readFileSync(`src/lib/${file}`, "utf8");
       const at = src.indexOf(`"${rpc}"`);
       expect(at).toBeGreaterThan(-1);
-      expect(src.slice(at, at + 3000)).toMatch(/throw new Error\(\w+\.message\)/);
+      const after = src.slice(at, at + 3000);
+      expect(after).toMatch(/throw (writeRefused|saveNotFinished)\(/);
+      expect(after).not.toMatch(/throw new Error\(\w*[Ee]rr(or)?\.message\)/);
     });
   }
 });

@@ -324,7 +324,7 @@ export const reassignVisit = createServerFn({ method: "POST" })
         .select("assigned_staff_id")
         .eq("id", data.visitId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "reassignVisit");
       if (!now || (now.assigned_staff_id ?? null) !== data.ifStillFrom) {
         return {
           ok: true,
@@ -586,7 +586,7 @@ export const correctVisitTimestamps = createServerFn({ method: "POST" })
       )
       .eq("id", data.visitId)
       .single();
-    if (bErr) throw new Error(bErr.message);
+    if (bErr) throw writeRefused(bErr, "correctVisitTimestamps");
     // Somebody else changed the visit since this drawer loaded it (#655).
     refuseIfChanged(before.updated_at, data.expectedUpdatedAt);
 
@@ -648,7 +648,7 @@ async function loadVisitForOfficeAction(
     // The caller's own business, said out loud as well as left to RLS.
     .eq("organization_id", caller.orgId)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "loadVisitForOfficeAction");
   return v as {
     id: string;
     organization_id: string;
@@ -816,7 +816,7 @@ export const rescheduleVisitFromOffice = createServerFn({ method: "POST" })
         .select("updated_at")
         .eq("id", data.visitId)
         .maybeSingle();
-      if (lErr) throw new Error(lErr.message);
+      if (lErr) throw writeRefused(lErr, "rescheduleVisitFromOffice");
       refuseIfChanged(latest?.updated_at ?? null, data.expectedUpdatedAt);
     }
     const { error } = await supabase.rpc("reschedule_visit", {
@@ -949,7 +949,7 @@ async function loadVisitForDispatchAction(supabase: any, userId: string, visitId
     .eq("id", visitId)
     .eq("organization_id", caller.orgId)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "loadVisitForDispatchAction");
   return v as {
     id: string;
     organization_id: string;
@@ -1052,7 +1052,7 @@ export const deleteVisitPhotoFromOffice = createServerFn({ method: "POST" })
       .eq("visit_id", data.visitId)
       .eq("organization_id", v.organization_id)
       .single();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "deleteVisitPhotoFromOffice");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error: storageErr } = await supabaseAdmin.storage
@@ -1312,7 +1312,7 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
         .eq("routing_available", true)
         .neq("id", data.staffId)
         .order("display_name");
-      if (crewError) throw new Error(crewError.message);
+      if (crewError) throw writeRefused(crewError, "redistributeStaffWork");
       const others = (crew ?? []).map((r) => r.id as string);
       if (others.length === 0) {
         throw new Error(
@@ -1329,7 +1329,7 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
         .order("scheduled_on")
         .order("sequence", { ascending: true, nullsFirst: false })
         .order("id");
-      if (heldError) throw new Error(heldError.message);
+      if (heldError) throw writeRefused(heldError, "redistributeStaffWork");
       const { spreadVisits } = await import("@/lib/cover-window");
       // A tech whose dog cap a visit would break is skipped like one who is
       // off, so the visit goes to someone it fits. Only a visit that fits
@@ -1420,7 +1420,7 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
         rest.map((d) => d.scheduled_on),
       )
       .not("status", "in", "(completed,skipped)");
-    if (remainingError) throw new Error(remainingError.message);
+    if (remainingError) throw writeRefused(remainingError, "redistributeStaffWork");
     const leftAppointments = (remaining ?? []).map((v) => ({
       id: v.id,
       day: v.scheduled_on,

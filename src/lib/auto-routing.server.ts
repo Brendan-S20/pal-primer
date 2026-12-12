@@ -55,6 +55,7 @@ import { changedSincePreview } from "@/lib/route-moves";
 import { LEVELS, shouldPushWhenDone, type RunStage } from "@/lib/routing-run";
 import { visitServiceMinutes } from "@/lib/visit-service";
 import { writeRefused } from "@/lib/error-tag";
+import { saveNotFinished } from "@/lib/portal-error";
 
 /** The search budget for one day, by level, before it is shared out across a
  *  multi-day run. "thorough" is what the panel sends. */
@@ -270,7 +271,7 @@ export async function runAutoRouting(
       .eq("organization_id", orgId)
       .eq("scheduled_on", plan.day)
       .eq("status", "scheduled");
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("runAutoRouting", error);
     const why = changedSincePreview(
       plan.visitsBefore,
       (rows ?? []).map((r) => ({
@@ -313,7 +314,7 @@ export async function runAutoRouting(
   let undoCaptured = false;
   try {
     const { error } = await (supabase as any).rpc("capture_routing_run_undo", { _run_id: runId });
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("runAutoRouting", error);
     undoCaptured = true;
   } catch (err) {
     console.error("routing undo snapshot failed", runId, (err as Error).message);
@@ -325,7 +326,7 @@ export async function runAutoRouting(
   if (undoCaptured) {
     try {
       const { error } = await (supabase as any).rpc("seal_routing_run_undo", { _run_id: runId });
-      if (error) throw new Error(error.message);
+      if (error) throw saveNotFinished("runAutoRouting", error);
     } catch (err) {
       console.error("routing undo seal failed", runId, (err as Error).message);
     }
@@ -460,7 +461,7 @@ export async function runAutoRouting(
           .lte("scheduled_on", data.to)
           .in("assigned_staff_id", data.staffIds),
       ]);
-    if (plannedError) throw plannedError;
+    if (plannedError) throw saveNotFinished("runAutoRouting", plannedError);
     fit = measureDayFit(
       (planned ?? []).map((v) => ({
         staffId: v.assigned_staff_id,

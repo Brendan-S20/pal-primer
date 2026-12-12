@@ -8,6 +8,7 @@ import { groomHoldMinutes, groomQuote, PET_SIZES, type GroomRule, type PetSize }
 import { GROOM_BUSY_STATUSES } from "@/lib/groom-clash.server";
 import { loadVaccineSettings } from "@/lib/vaccines.server";
 import { GROOM_NEEDS_VACCINES, groomDayProblem, onlineGroomStarts } from "@/lib/groom-online";
+import { pageReadRefused } from "@/lib/portal-error";
 
 type Db = any;
 
@@ -69,7 +70,7 @@ export async function loadOnlineGroomFacts(
       .select("id, name, unit_price_cents, duration_min")
       .eq("organization_id", args.orgId)
       .in("id", [...args.addOnIds]);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "loadOnlineGroomFacts");
     addOns = data ?? [];
   }
 
@@ -119,7 +120,7 @@ export async function onlineGroomTimes(
     .eq("organization_id", facts.orgId)
     .eq("blackout_on", date)
     .limit(1);
-  if (bErr) throw new Error(bErr.message);
+  if (bErr) throw pageReadRefused(bErr, "onlineGroomTimes");
   const problem = groomDayProblem({
     date,
     earliest,
@@ -136,7 +137,7 @@ export async function onlineGroomTimes(
     .eq("scheduled_on", date)
     .in("status", [...GROOM_BUSY_STATUSES])
     .not("start_time", "is", null);
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "onlineGroomTimes");
   const booked = (
     (data ?? []) as Array<{
       start_time: string;

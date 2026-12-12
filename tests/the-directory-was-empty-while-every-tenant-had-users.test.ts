@@ -223,7 +223,7 @@ describe("the directory lists the members that exist", () => {
 
   it("rejects, rather than returning an empty page, when the memberships cannot be read", async () => {
     h.rolesError = "permission denied for table user_roles";
-    await expect(list()).rejects.toThrow("permission denied for table user_roles");
+    await expect(list()).rejects.toThrow("read_not_loaded");
   });
 });
 

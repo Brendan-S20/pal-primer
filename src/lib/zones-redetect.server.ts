@@ -23,7 +23,7 @@
 // on also pulls in addresses that were added while it was off.
 
 import { matchZone } from "@/lib/zone-match";
-import { errorTag, writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused, readRefused } from "@/lib/error-tag";
 
 export async function redetectZonesForOrg(
   supabase: any,
@@ -36,7 +36,7 @@ export async function redetectZonesForOrg(
       "id, name, priority, account_type, postal_prefix, zip_codes, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, enabled",
     )
     .eq("organization_id", orgId);
-  if (zErr) throw new Error(zErr.message);
+  if (zErr) throw readRefused(zErr, "redetectZonesForOrg");
   const offZoneIds = new Set<string>(
     ((zones ?? []) as Array<{ id: string; enabled?: boolean | null }>)
       .filter((z) => z.enabled === false)
@@ -53,7 +53,7 @@ export async function redetectZonesForOrg(
     )
     .eq("organization_id", orgId)
     .is("archived_at", null);
-  if (pErr) throw new Error(pErr.message);
+  if (pErr) throw readRefused(pErr, "redetectZonesForOrg");
 
   let updated = 0;
   for (const p of props ?? []) {

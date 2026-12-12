@@ -22,6 +22,7 @@ import {
 import { defaultServiceSeedsFor } from "@/lib/services";
 import { seedTrainingPackage, seedTrainingSkills } from "@/lib/training-package-seed.server";
 import { writeRefused } from "@/lib/error-tag";
+import { saveNotFinished } from "@/lib/portal-error";
 
 // What KIND of business this org is, for rendering.
 //
@@ -225,7 +226,7 @@ async function ensureDefaultServicesForLines(
     .from("services")
     .select("name, service_line")
     .eq("organization_id", orgId);
-  if (readError) throw new Error(readError.message);
+  if (readError) throw saveNotFinished("ensureDefaultServicesForLines", readError);
 
   const have = new Set(
     ((existing ?? []) as { name?: string | null }[])
@@ -253,7 +254,7 @@ async function ensureDefaultServicesForLines(
         have.add(key);
         continue;
       }
-      throw new Error(error.message);
+      throw saveNotFinished("ensureDefaultServicesForLines", error);
     }
     have.add(key);
   }
@@ -282,7 +283,7 @@ export const startNewOrgOnRequestedLine = createServerOnlyFn(
       .select("service_lines")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("startNewOrgOnRequestedLine", error);
     const current = org?.service_lines;
     const onlyDefault =
       Array.isArray(current) && current.length === 1 && current[0] === "pet_waste";
@@ -349,7 +350,7 @@ export const setServiceLines = createServerFn({ method: "POST" })
       .select("service_lines")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("setServiceLines", error);
     const { loadServiceLineAvailability } = await import("@/lib/service-line-availability.server");
     const adding = serviceLinesAdditionProblem(
       serviceLinesOrDefault(org?.service_lines),

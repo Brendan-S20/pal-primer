@@ -12,10 +12,11 @@
 // guessed "no" stops a business's signups).
 
 import { serviceLineAvailabilityFromRows, type ServiceLineAvailability } from "@/lib/service-lines";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export async function loadServiceLineAvailability(): Promise<ServiceLineAvailability> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (supabaseAdmin as any).rpc("service_line_availability");
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadServiceLineAvailability");
   return serviceLineAvailabilityFromRows(data);
 }

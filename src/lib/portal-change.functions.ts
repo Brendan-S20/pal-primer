@@ -19,6 +19,8 @@ import {
   type PortalChangeRule,
 } from "@/lib/portal-change";
 import { SERVICE_LINES } from "@/lib/service-lines";
+import { readRefused, writeRefused } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 
 async function caller(supabase: unknown, userId: string) {
   const { resolveCaller } = await import("@/lib/authz.server");
@@ -53,7 +55,7 @@ export const getPortalChangeSettings = createServerFn({ method: "GET" })
         )
         .eq("organization_id", orgId),
     ]);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getPortalChangeSettings");
     return {
       policy: (org?.portal_change_policy ?? "instant") as PortalChangePolicy,
       autocharge: !!org?.portal_change_fees_autocharge,
@@ -84,7 +86,7 @@ export const setPortalChangeSettings = createServerFn({ method: "POST" })
       _autocharge: data.autocharge ?? null,
       _rules: data.rules ?? null,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPortalChangeSettings");
     return { ok: true };
   });
 
@@ -133,7 +135,7 @@ export const listPortalChangeRequests = createServerFn({ method: "GET" })
       .limit(100);
     q = data.status === "pending" ? q.eq("status", "pending") : q.neq("status", "pending");
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPortalChangeRequests");
     return { rows: (rows ?? []) as PortalChangeRequestRow[], canDecide: role === "owner" };
   });
 
@@ -174,7 +176,10 @@ export const decidePortalChangeRequest = createServerFn({ method: "POST" })
     });
     // A request about a day the office has since moved the visit off is
     // refused by the database (#730 review, finding 3); say it in words.
-    if (error) throw new Error(error.message.replace(/^STALE_REQUEST: /, ""));
+    if (error) {
+      const message = error.message.replace(/^STALE_REQUEST: /, "");
+      throw writeRefused({ message, code: error.code }, "decidePortalChangeRequest");
+    }
     const result = out as { status: string; fee_cents: number };
     if (watch) await watch.finish();
 

@@ -24,7 +24,7 @@
 
 import type { MutationOptions, QueryClient, QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { WRITE_NOT_SAVED } from "@/lib/error-tag";
+import { READ_NOT_LOADED, WRITE_NOT_SAVED } from "@/lib/error-tag";
 
 export type StepNotify = {
   success: (message: string) => void;
@@ -46,7 +46,8 @@ export const SAVE_NO_ANSWER =
 export function readableSaveError(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   const message = (raw ?? "").trim();
-  if (!message || message.includes(WRITE_NOT_SAVED)) return SAVE_FAILED_FALLBACK;
+  if (!message || message.includes(WRITE_NOT_SAVED) || message.includes(READ_NOT_LOADED))
+    return SAVE_FAILED_FALLBACK;
   // An error PAGE, not an error message: markup, or a gateway's status line.
   if (/<\/?(html|body|head|title|div|h1|p)\b|<!doctype/i.test(message)) return SAVE_NO_ANSWER;
   if (/^(504|502|503)\b|gateway time-?out|worker (exceeded|threw)/i.test(message)) {

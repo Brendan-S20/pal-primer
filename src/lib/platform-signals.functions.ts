@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 // One row per custom email domain shared by 2+ organizations — the tell-tale
 // that separate signups are really one multi-location operator (BUILD-6).
@@ -40,7 +41,7 @@ export const getFranchiseSignals = createServerFn({ method: "GET" })
     // Caller's client, not supabaseAdmin: franchise_signals() re-checks
     // is_platform_admin(auth.uid()) itself, so the SQL gate stays exercised.
     const { data, error } = await context.supabase.rpc("franchise_signals");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getFranchiseSignals");
 
     // `orgs` arrives as jsonb, which the generated types can only describe as
     // `Json` — so a blind cast here would be the compiler agreeing to something

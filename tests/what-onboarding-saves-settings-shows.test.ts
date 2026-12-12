@@ -312,7 +312,7 @@ describe("Get started → Settings", () => {
         phone: "313-555-0142",
         consentText: "I agree to receive texts about my account.",
       }),
-    ).rejects.toThrow("staff write refused");
+    ).rejects.toThrow("That didn't save. Try again in a minute.");
   });
 });
 

@@ -17,7 +17,7 @@ import {
   weeklySessionDates,
   type TrainingPackage,
 } from "@/lib/training-packages";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, readRefused } from "@/lib/error-tag";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { writeRefused } from "@/lib/error-tag";
 
@@ -55,7 +55,7 @@ export type ListedClientPackage = ClientPackage & {
 export async function requireTrainingOffice(db: TrainingDb, userId: string) {
   const { orgId } = await resolveCaller(db, userId);
   const result = await db.rpc("can_write_org", { _user_id: userId, _org_id: orgId });
-  if (result.error) throw new Error(result.error.message);
+  if (result.error) throw readRefused(result.error, "requireTrainingOffice");
   if (!result.data) throw new Error("Not authorized");
   return orgId;
 }
@@ -71,7 +71,7 @@ export async function trainingPackage(
     .eq("id", id)
     .eq("organization_id", orgId)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "trainingPackage");
   return data as ClientPackage;
 }
 
@@ -80,7 +80,7 @@ async function packageLessons(db: TrainingDb, packageId: string) {
     .from("visits")
     .select("status, skip_billable, scheduled_on")
     .eq("client_package_id", packageId);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "packageLessons");
   return (data ?? []) as { status: string; skip_billable: boolean; scheduled_on?: string }[];
 }
 
@@ -121,7 +121,7 @@ export async function trainerConflicts(
     .eq("assigned_staff_id", staffId)
     .in("scheduled_on", dates)
     .in("status", ["scheduled", "in_progress"]);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "trainerConflicts");
   const out: Busy[] = [];
   for (const row of (data ?? []) as {
     id?: string;
@@ -159,7 +159,7 @@ export async function lessonClashes(db: TrainingDb, visitIds: string[]): Promise
     )
     .in("id", visitIds)
     .not("client_package_id", "is", null);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "lessonClashes");
   const out: LessonClash[] = [];
   for (const v of (data ?? []) as {
     id: string;
@@ -307,7 +307,7 @@ export async function createPackageSale(
     .select("number")
     .eq("id", invoice.invoiceId)
     .single();
-  if (invoiceError) throw new Error(invoiceError.message);
+  if (invoiceError) throw saveNotFinished("createPackageSale", invoiceError);
   return {
     package: row as ClientPackage,
     invoiceId: invoice.invoiceId,
@@ -350,7 +350,7 @@ export async function bookTrainingSessions(
     .select("timezone")
     .eq("id", orgId)
     .single();
-  if (orgError) throw new Error(orgError.message);
+  if (orgError) throw readRefused(orgError, "bookTrainingSessions");
   const problem =
     canBook(pack, held, orgToday(org.timezone || DEFAULT_ORG_TIMEZONE)) ??
     canBook(pack, held, input.startOn);
@@ -372,7 +372,7 @@ export async function bookTrainingSessions(
     .eq("client_id", pack.client_id)
     .eq("organization_id", orgId)
     .single();
-  if (propertyError) throw new Error(propertyError.message);
+  if (propertyError) throw readRefused(propertyError, "bookTrainingSessions");
   if (input.staffId) {
     const { data: staff, error } = await db
       .from("staff")
@@ -394,7 +394,7 @@ export async function bookTrainingSessions(
         .eq("id", pack.service_id)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (serviceError) throw new Error(serviceError.message);
+      if (serviceError) throw readRefused(serviceError, "bookTrainingSessions");
       minutes = service?.default_duration_min ?? 60;
     }
     const end = lessonEnd(input.startTime, minutes);
@@ -429,7 +429,7 @@ export async function bookTrainingSessions(
     _subscription_id: plan.id,
     _through: dates[dates.length - 1],
   });
-  if (generated.error) throw new Error(generated.error.message);
+  if (generated.error) throw readRefused(generated.error, "bookTrainingSessions");
   const visitCount = (generated.data as number) ?? 0;
   if (visitCount === 0) {
     // Every date fell on a blackout or a hold, so nothing was scheduled. The
@@ -456,7 +456,7 @@ export async function bookTrainingSessions(
       .update({ assigned_staff_id: input.staffId })
       .eq("subscription_id", plan.id)
       .eq("status", "scheduled");
-    if (assigned.error) throw new Error(assigned.error.message);
+    if (assigned.error) throw writeRefused(assigned.error, "bookTrainingSessions");
   }
   // No yard estimate: a lesson's length is the slot booked above, and the
   // property's routine minutes come from its own service, not a package.

@@ -87,6 +87,7 @@ import { useOrgToday } from "@/hooks/useOrgToday";
 import { downloadCsv } from "@/lib/csv";
 import { pageTitle } from "@/lib/page-title";
 import { LoadError } from "@/components/LoadError";
+import { writeRefused } from "@/lib/error-tag";
 
 type Search = { month?: string; category?: ExpenseCategory; staff?: string };
 
@@ -685,7 +686,7 @@ function ExpenseDialog({
         const { error } = await supabase.storage
           .from("expense-receipts")
           .upload(path, file, { contentType, upsert: true });
-        if (error) throw new Error(`Receipt upload failed: ${error.message}`);
+        if (error) throw writeRefused(error, "uploadReceipt");
         receiptField = { receiptPath: path };
       } else if (dropReceipt) {
         receiptField = { receiptPath: null };

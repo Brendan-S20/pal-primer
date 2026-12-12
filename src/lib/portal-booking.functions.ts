@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type PortalBookingSettings = {
   /** organizations.portal_auto_accept_bookings. */
@@ -26,7 +27,7 @@ export const getPortalBookingSettings = createServerFn({ method: "GET" })
       .select("portal_auto_accept_bookings, one_off_price_cents, currency")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getPortalBookingSettings");
     return {
       autoAccept: !!data?.portal_auto_accept_bookings,
       priceCents: (data?.one_off_price_cents as number | null) ?? null,

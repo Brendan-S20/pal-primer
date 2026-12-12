@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { tenantUserRows, type TenantUserRow } from "@/lib/platform-tenant-users";
@@ -199,7 +199,7 @@ export const getTenantDetail = createServerFn({ method: "GET" })
       .select("id, name, billing_status, plan_status, plan_id, active_client_count, stripe_customer_id, stripe_subscription_id, grace_expires_at, suspended_at, suspended_reason, created_at, deleted_at")
       .eq("id", data.organization_id)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getTenantDetail");
     if (!org) throw new Error("Tenant not found");
 
     const [planRes, rolesRes] = await Promise.all([
@@ -255,7 +255,7 @@ export const listTenantNotes = createServerFn({ method: "GET" })
       .select("id, body, kind, author_user_id, created_at")
       .eq("organization_id", data.organization_id)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTenantNotes");
     const rows: TenantNote[] = [];
     for (const n of notes ?? []) {
       let email: string | null = null;
@@ -329,7 +329,7 @@ export const listTenantFeatureFlags = createServerFn({ method: "GET" })
       supabaseAdmin.from("platform_org_feature_flags").select("key, value, justification")
         .eq("organization_id", data.organization_id),
     ]);
-    if (catalog.error) throw new Error(catalog.error.message);
+    if (catalog.error) throw readRefused(catalog.error, "listTenantFeatureFlags");
     const ovMap = new Map((overrides.data ?? []).map((o) => [o.key, o] as const));
     const rows: TenantFlagRow[] = (catalog.data ?? []).map((f) => {
       const ov = ovMap.get(f.key);
@@ -407,7 +407,7 @@ export const listTenantInvoices = createServerFn({ method: "GET" })
       .select("id, number, status, amount_due_cents, amount_paid_cents, currency, issued_at, due_at, paid_at, hosted_invoice_url, invoice_pdf")
       .eq("organization_id", data.organization_id)
       .order("issued_at", { ascending: false, nullsFirst: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTenantInvoices");
     return { rows: rows ?? [] };
   });
 
@@ -434,7 +434,7 @@ export const listTenantAudit = createServerFn({ method: "GET" })
       .eq("organization_id", data.organization_id)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTenantAudit");
     const actorIds = Array.from(new Set((rows ?? []).map((r) => r.actor_user_id).filter(Boolean))) as string[];
     const emails = new Map<string, string>();
     await Promise.all(actorIds.slice(0, 50).map(async (uid) => {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARE_KINDS, CARE_NOTE_MAX, MISSED_REASON_MAX } from "@/lib/sit-day";
 import { MED_NAME_MAX } from "@/lib/pets";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Logs one thing a sitter did for a pet (#411): live from My Day, or from the
  *  offline queue in the order it was tapped. record_care_entry decides who may
@@ -41,7 +42,7 @@ export const recordCareEntry = createServerFn({ method: "POST" })
       _at: data.at ?? undefined,
       _id: data.id,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordCareEntry");
     if (data.kind === "meds" && data.status === "missed") {
       const { notifyMissedMed } = await import("@/lib/sit-notify.server");
       await notifyMissedMed({ entryId: (id as string) ?? data.id, actorUserId: context.userId });
@@ -56,6 +57,6 @@ export const deleteCareEntry = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.rpc("delete_care_entry", { _id: data.id });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteCareEntry");
     return { ok: true };
   });

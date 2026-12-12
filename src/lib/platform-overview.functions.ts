@@ -5,6 +5,7 @@ import { z } from "zod";
 import { loadAccounts, loadMemberships } from "@/lib/platform-directory.functions";
 import { latestSignIn, pickOwner } from "@/lib/platform-tenant-list";
 import { plainOnFailure, PAGE_LOAD_FAILED, ROUTING_HEALTH_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -62,7 +63,7 @@ export const getPlatformOverview = createServerFn({ method: "GET" })
         .eq("action", "billing_status_change")
         .gte("created_at", monthStart.toISOString()),
     ]);
-    if (orgsRes.error) throw new Error(orgsRes.error.message);
+    if (orgsRes.error) throw readRefused(orgsRes.error, "getPlatformOverview");
 
     const orgs = orgsRes.data ?? [];
     // MRR is derived from what tenants PAY HOUNDSTACK — the monthly-equivalent
@@ -145,7 +146,7 @@ export const getRoutingHealth = createServerFn({ method: "GET" })
     // Aggregated in SQL: the rows are unbounded and PostgREST would silently
     // stop at max_rows, under-counting exactly when routing is busiest.
     const { data, error } = await supabaseAdmin.rpc("road_leg_run_summary", { _since: since });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getRoutingHealth");
 
     const health: RoutingHealth = {
       days,
@@ -227,7 +228,7 @@ export const listPlatformTenants = createServerFn({ method: "GET" })
       );
     if (!data.include_deleted) orgsQ = orgsQ.is("deleted_at", null);
     const { data: orgs, error } = await orgsQ.order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformTenants");
 
     const planIds = Array.from(new Set((orgs ?? []).map((o) => o.plan_id).filter(Boolean))) as string[];
     const orgIds = (orgs ?? []).map((o) => o.id);

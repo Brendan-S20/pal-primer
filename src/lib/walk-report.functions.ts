@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { REPORT_NOTE_MAX, cleanReportNote } from "@/lib/walk-report";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Records a walk's pee, poo and note for the client (#410). The app calls it
  *  just before completeVisit, live or from the offline queue, so the
@@ -27,6 +28,6 @@ export const recordWalkReport = createServerFn({ method: "POST" })
       _poo: data.poo as boolean,
       _report_note: cleanReportNote(data.reportNote) as string,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordWalkReport");
     return { ok: true };
   });

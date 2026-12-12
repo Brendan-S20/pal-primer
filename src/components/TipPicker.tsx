@@ -25,6 +25,8 @@ import {
   type TipChoice,
   type TipPercent,
 } from "@/lib/tips";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 function money(cents: number, currency = "usd") {
   return new Intl.NumberFormat("en-US", {
@@ -89,7 +91,7 @@ export function useTipSync(
           setSynced({ choice: next, result });
           setError(null);
         } catch (e) {
-          setError((e as Error).message || "Could not update the tip.");
+          setError(readableError(e, i18n.t("common.notSaved")));
         }
       }
     } finally {

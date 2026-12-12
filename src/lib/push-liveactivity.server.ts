@@ -46,6 +46,7 @@ import {
 import { DEFAULT_ORG_TIMEZONE } from "@/lib/org-day";
 import { orgHasStartPoint } from "@/lib/start-point.server";
 import { withoutUnbookedEtas } from "@/lib/start-point-eta";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export const LIVE_ACTIVITY_TOPIC_SUFFIX = ".push-type.liveactivity";
 
@@ -227,7 +228,7 @@ async function loadRoute(
       .eq("assigned_staff_id", staff.id)
       .eq("scheduled_on", date)
       .order("sequence", { ascending: true, nullsFirst: false });
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw pageReadRefused(vErr, "loadRoute");
     visits = (v ?? []) as RouteActivityVisit[];
     // No estimated times on the lock screen without a start point (#1011-2).
     if (visits.some((s) => !s.start_time && (s.eta_start || s.eta_end))) {
@@ -284,7 +285,7 @@ export async function updateRouteLiveActivity(
       .eq("user_id", techUserId)
       .eq("route_date", date)
       .is("ended_at", null);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "updateRouteLiveActivity");
     const rows = (tokens ?? []) as Array<{
       id: string;
       push_token: string;

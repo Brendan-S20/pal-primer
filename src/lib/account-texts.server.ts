@@ -1,4 +1,5 @@
 import { writeRefused } from "@/lib/error-tag";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 // Consent for HoundStack's own texts to an account holder (#1218).
 //
 // The live consent is organizations.sms_consent_{at,phone,text}, written by
@@ -19,13 +20,17 @@ function dialled(phone: string | null | undefined): string {
   return digits.length === 10 ? `1${digits}` : digits;
 }
 
-async function liveConsent(db: any, orgId: string) {
+type ReadFailure = (error: { message?: string }) => Error;
+
+/** `refused` picks the sentence: the send and the withdrawal were pressed, the
+ *  settings card is a load. */
+async function liveConsent(db: any, orgId: string, refused: ReadFailure) {
   const { data, error } = await db
     .from("organizations")
     .select("sms_consent_at, sms_consent_phone, sms_consent_text")
     .eq("id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw refused(error);
   return data?.sms_consent_at
     ? (data as {
         sms_consent_at: string;
@@ -39,7 +44,9 @@ async function liveConsent(db: any, orgId: string) {
  *  fails throws too: no answer is not consent. */
 export async function assertAccountHolderConsented(orgId: string, to: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const consent = await liveConsent(supabaseAdmin, orgId);
+  const consent = await liveConsent(supabaseAdmin, orgId, (e) =>
+    saveNotFinished("assertAccountHolderConsented", e),
+  );
   const covered = dialled(consent?.sms_consent_phone);
   if (!covered || covered !== dialled(to)) {
     throw new Error("No texting consent on file for this number. The text was not sent.");
@@ -49,7 +56,7 @@ export async function assertAccountHolderConsented(orgId: string, to: string): P
 export async function readAccountTextConsent(orgId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
-  const consent = await liveConsent(db, orgId);
+  const consent = await liveConsent(db, orgId, (e) => pageReadRefused(e, "readAccountTextConsent"));
   if (consent) {
     return {
       phone: consent.sms_consent_phone,
@@ -65,7 +72,7 @@ export async function readAccountTextConsent(orgId: string) {
     .eq("source", WITHDRAWN_SOURCE)
     .order("archived_at", { ascending: false })
     .limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "readAccountTextConsent");
   return {
     phone: null as string | null,
     consentedAt: null as string | null,
@@ -82,7 +89,9 @@ export async function readAccountTextConsent(orgId: string) {
 export async function withdrawAccountTextConsent(orgId: string, userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
-  const consent = await liveConsent(db, orgId);
+  const consent = await liveConsent(db, orgId, (e) =>
+    writeRefused(e, "withdrawAccountTextConsent"),
+  );
   if (!consent) return { withdrawn: false };
 
   const now = new Date();

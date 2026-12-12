@@ -95,7 +95,7 @@ describe("the server-side gate", () => {
   it("fails closed when it cannot tell", async () => {
     await expect(
       resolveCaller(client({ role: "tech", rpcError: { message: "connection reset" } }), "u1"),
-    ).rejects.toThrow("connection reset");
+    ).rejects.toThrow("This page didn't load. Check your connection and try again.");
   });
 
   it("does not stop the app between a deploy and its migration", async () => {

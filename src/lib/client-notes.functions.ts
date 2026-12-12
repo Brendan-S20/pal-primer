@@ -49,7 +49,7 @@ export const createClientNote = createServerFn({ method: "POST" })
       .select("organization_id")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "createClientNote");
 
     const { data: row, error } = await supabase
       .from("client_notes")

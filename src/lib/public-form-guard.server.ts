@@ -9,6 +9,7 @@
 // requests in the same instant cannot both read "one under the limit".
 
 import { RATE_LIMIT } from "@/lib/public-form-guard";
+import { saveNotFinished } from "@/lib/portal-error";
 
 export type TurnVerdict = { ok: true } | { ok: false; reason: "address" | "business" | "unavailable" };
 
@@ -50,7 +51,7 @@ export async function takePublicFormTurn(
       _per_business: RATE_LIMIT.perBusiness,
       _window_seconds: RATE_LIMIT.windowSeconds,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("takePublicFormTurn", error);
     if (data === "address" || data === "business") return { ok: false, reason: data };
     return { ok: true };
   } catch (e) {

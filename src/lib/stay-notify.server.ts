@@ -1,6 +1,6 @@
 // Stay emails use the existing queue, opt-outs and once-per-key send log.
 import { addDays, stayDatesLabel } from "@/lib/stays";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, readRefused } from "@/lib/error-tag";
 
 async function sendStayNotice(stayId: string, kind: "confirmed" | "ending") {
   const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
@@ -11,7 +11,7 @@ async function sendStayNotice(stayId: string, kind: "confirmed" | "ending") {
     )
     .eq("id", stayId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "sendStayNotice");
   if (
     !stay ||
     stay.status !== "confirmed" ||

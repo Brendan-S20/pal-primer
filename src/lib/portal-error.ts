@@ -54,6 +54,21 @@ export function loadFailed(error: unknown, where: string): Error {
   return new Error(NOT_LOADED_MESSAGE);
 }
 
+/** A read in a helper the office shares with portal or public pages, or one
+ *  whose message is collected and shown as it is: a sentence of ours is kept,
+ *  anything else becomes NOT_LOADED_MESSAGE. Only the code is logged. */
+export function pageReadRefused(error: unknown, where: string): Error {
+  const message = (error as { message?: unknown } | null)?.message;
+  // "Not authorized" is ours too, though it ends without a full stop.
+  if (
+    typeof message === "string" &&
+    (message === "Not authorized" || isOwnDatabaseSentence(message))
+  )
+    return new Error(message.trim());
+  console.error(`${where}: read refused`, errorTag(error));
+  return new Error(NOT_LOADED_MESSAGE);
+}
+
 /** A save in a helper the office and the portal share, refused by the
  *  database. Its message is NOT_SAVED_MESSAGE, which the office shows as it
  *  is; a portal caller passes it through `forPortal`, which makes it the

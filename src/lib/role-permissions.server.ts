@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppRole } from "@/hooks/useMyRole";
 import type { Database } from "@/integrations/supabase/types";
 import { overridesFromRows, type PermissionOverrides } from "@/lib/permissions";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export async function readRoleOverrides(
   supabase: unknown,
@@ -22,6 +23,6 @@ export async function readRoleOverrides(
     .select("permission, allowed")
     .eq("organization_id", orgId)
     .eq("role", role);
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "readRoleOverrides");
   return overridesFromRows(data);
 }

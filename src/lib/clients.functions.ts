@@ -1072,7 +1072,7 @@ export const updateClient = createServerFn({ method: "POST" })
       )
       .eq("id", data.clientId)
       .single();
-    if (beforeErr) throw new Error(beforeErr.message);
+    if (beforeErr) throw writeRefused(beforeErr, "updateClient");
     // Two people editing one client: the second save is refused rather than
     // quietly replacing the first (#655). Checked again in the UPDATE below,
     // so a save landing between this read and that write is caught too.
@@ -1324,7 +1324,7 @@ export const sendClientWelcomeEmail = createServerFn({ method: "POST" })
       .select("id, organization_id, primary_email, portal_token")
       .eq("id", data.clientId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendClientWelcomeEmail");
     if (!c || c.organization_id !== orgId) throw new Error("That client was not found.");
     const recipient = (c.primary_email as string | null)?.trim() || null;
     if (!recipient) throw new Error("This client has no email address.");
@@ -2146,7 +2146,7 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
       .select("id, organization_id, display_name")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "deleteClientIfNoHistory");
 
     // Every guard query MUST surface its error: a failed count reads as 0
     // and would bypass the history check, cascade-deleting real visit and
@@ -2169,7 +2169,7 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
         .select("id", { count: "exact", head: true })
         .eq("client_id", data.clientId),
     ]);
-    for (const g of guards) if (g.error) throw new Error(g.error.message);
+    for (const g of guards) if (g.error) throw writeRefused(g.error, "deleteClientIfNoHistory");
     const [
       { count: visitCount },
       { count: invoiceCount },
@@ -2187,7 +2187,8 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
       .select("id")
       .eq("client_id", data.clientId)
       .limit(1);
-    if (signed.error && !agreementsNotSetUp(signed.error)) throw new Error(signed.error.message);
+    if (signed.error && !agreementsNotSetUp(signed.error))
+      throw writeRefused(signed.error, "deleteClientIfNoHistory");
     if (signed.data?.length)
       throw new Error("This client has history. Mark them inactive instead of deleting.");
 
@@ -2196,12 +2197,12 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
         .from("properties")
         .select("id")
         .eq("client_id", data.clientId);
-      if (listErr) throw new Error(listErr.message);
+      if (listErr) throw writeRefused(listErr, "deleteClientIfNoHistory");
       for (const pr of props ?? []) {
         const dDel = await supabase.from("dogs").delete().eq("property_id", pr.id);
-        if (dDel.error) throw new Error(dDel.error.message);
+        if (dDel.error) throw writeRefused(dDel.error, "deleteClientIfNoHistory");
         const wDel = await supabase.from("waste_stations").delete().eq("property_id", pr.id);
-        if (wDel.error) throw new Error(wDel.error.message);
+        if (wDel.error) throw writeRefused(wDel.error, "deleteClientIfNoHistory");
       }
       const { error: pDelErr } = await supabase
         .from("properties")
@@ -2210,7 +2211,7 @@ export const deleteClientIfNoHistory = createServerFn({ method: "POST" })
       if (pDelErr) throw writeRefused(pDelErr, "deleteClientIfNoHistory");
     }
     const nDel = await supabase.from("client_notes").delete().eq("client_id", data.clientId);
-    if (nDel.error) throw new Error(nDel.error.message);
+    if (nDel.error) throw writeRefused(nDel.error, "deleteClientIfNoHistory");
     const { error } = await supabase.from("clients").delete().eq("id", data.clientId);
     if (error) throw writeRefused(error, "deleteClientIfNoHistory");
 
@@ -2280,7 +2281,7 @@ export const createClientHold = createServerFn({ method: "POST" })
       .select("organization_id")
       .eq("id", data.clientId)
       .single();
-    if (hcErr) throw new Error(hcErr.message);
+    if (hcErr) throw writeRefused(hcErr, "createClientHold");
     if (holdClient.organization_id !== orgId) throw new Error("Client not found");
 
     // Count what the hold is about to remove (the DB trigger deletes them on
@@ -2336,7 +2337,7 @@ export const endClientHold = createServerFn({ method: "POST" })
       .select("id, client_id, starts_on, ends_on")
       .eq("id", data.holdId)
       .single();
-    if (hErr) throw new Error(hErr.message);
+    if (hErr) throw writeRefused(hErr, "endClientHold");
 
     const today = localToday();
     if (hold.ends_on < today) throw new Error("This hold has already ended");
@@ -2429,7 +2430,7 @@ async function loadSmsConsentCoverage(context: ReadContext) {
   const { data, error } = await (context.supabase as any).rpc("sms_consent_coverage", {
     _org_id: orgId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadSmsConsentCoverage");
   const row = (data ?? [])[0] ?? { with_phone: 0, consented: 0, opted_out: 0 };
   return {
     withPhone: Number(row.with_phone),
@@ -2518,7 +2519,7 @@ export const bulkTagClients = createServerFn({ method: "POST" })
     );
     const rows: Array<{ id: string; tags: string[] | null }> = [];
     for (const r of reads) {
-      if (r.error) throw new Error(r.error.message);
+      if (r.error) throw writeRefused(r.error, "bulkTagClients");
       rows.push(...((r.data ?? []) as Array<{ id: string; tags: string[] | null }>));
     }
     const want = data.tag;
@@ -2548,7 +2549,7 @@ export const bulkTagClients = createServerFn({ method: "POST" })
           ),
       );
       for (const r of results) {
-        if (r.error) throw new Error(r.error.message);
+        if (r.error) throw writeRefused(r.error, "bulkTagClients");
         changed += 1;
       }
     }

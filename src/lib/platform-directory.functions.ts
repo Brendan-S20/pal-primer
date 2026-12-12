@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused } from "@/lib/error-tag";
 import { USER_MESSAGES, userActionFailed, emailChangeFailed, phoneChangeFailed } from "@/lib/platform-user-messages";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -50,7 +50,7 @@ export const listAnnouncements = createServerFn({ method: "GET" })
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAnnouncements");
     return { rows: (data ?? []) as AnnouncementRow[] };
   });
 
@@ -344,7 +344,7 @@ export async function loadMemberships(
     if (filters.organization_id) q = q.eq("organization_id", filters.organization_id);
     if (filters.role) q = q.eq("role", filters.role);
     const { data, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadMemberships");
     const batch = (data ?? []) as MembershipRow[];
     rows.push(...batch);
     if (batch.length < MEMBERSHIP_CHUNK) return { rows, complete: true };
@@ -374,7 +374,7 @@ async function loadOrgNames(supabaseAdmin: any, orgIds: string[]): Promise<Map<s
       .from("organizations")
       .select("id, name")
       .in("id", slice);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadOrgNames");
     for (const o of (data ?? []) as Array<{ id: string; name: string }>) names.set(o.id, o.name);
   }
   return names;
@@ -457,7 +457,7 @@ export async function loadAccounts(
       for (const u of users) byId.set(u.id, accountInfo(u));
       return users.length;
     }
-    if (!isNullTokenScanError(error.message)) throw new Error(error.message);
+    if (!isNullTokenScanError(error.message)) throw readRefused(error, "loadAccounts");
     if (perPage === 1) {
       unreadable += 1;
       return 1;
@@ -466,7 +466,7 @@ export async function loadAccounts(
     const size = perPage / k;
     let slots = 0;
     for (let j = 0; j < k; j++) {
-      if (++bisectCalls > MAX_BISECT_CALLS) throw new Error(error.message);
+      if (++bisectCalls > MAX_BISECT_CALLS) throw readRefused(error, "loadAccounts");
       const n = await readWindow({ page: (page - 1) * k + j + 1, perPage: size });
       slots += n;
       if (n < size) break; // past the end of auth.users

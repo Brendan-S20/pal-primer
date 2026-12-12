@@ -35,6 +35,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 /** What the dialog resolves with when a completion photo was just added:
  *  complete again, no reason needed. */
@@ -180,7 +182,7 @@ function CompletionPhotoButton({ visitId, onAdded }: { visitId: string; onAdded:
       }
       onAdded();
     } catch (e) {
-      setNote(e instanceof Error && e.message ? e.message : "The photo did not upload. Try again.");
+      setNote(readableError(e, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
     }

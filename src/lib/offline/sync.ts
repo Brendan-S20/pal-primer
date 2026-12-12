@@ -18,6 +18,7 @@ import {
   type QueuedExpenseFields,
 } from "./queue";
 import { receiptPath } from "@/lib/expenses";
+import { writeRefused } from "@/lib/error-tag";
 
 export interface SyncCallers {
   startVisit: (args: { data: { visitId: string; startedAt?: string } }) => Promise<unknown>;
@@ -265,7 +266,7 @@ async function runOne(action: PendingAction, callers: SyncCallers): Promise<void
           const { error } = await supabase.storage
             .from("expense-receipts")
             .upload(path, photo.blob, { contentType: photo.contentType, upsert: true });
-          if (error) throw error;
+          if (error) throw writeRefused(error, "syncUpload");
         } else {
           // The receipt's bytes are gone from this device. Unlike a
           // completion photo the photo is not the record: the amount is.
@@ -310,7 +311,7 @@ async function runOne(action: PendingAction, callers: SyncCallers): Promise<void
       const { error } = await supabase.storage
         .from("visit-photos")
         .upload(path, photo.blob, { contentType: photo.contentType, upsert: true });
-      if (error) throw error;
+      if (error) throw writeRefused(error, "syncUpload");
       await callers.recordVisitPhoto({
         data: { visitId: action.visitId, storagePath: path, kind: action.photoKind },
       });

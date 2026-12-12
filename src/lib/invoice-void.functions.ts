@@ -41,7 +41,7 @@ export const voidRefundedInvoice = createServerFn({ method: "POST" })
         .select("updated_at")
         .eq("id", data.id)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "voidRefundedInvoice");
       if (!inv) throw new Error("Invoice not found");
       refuseIfChanged(inv.updated_at, data.expectedVersion);
     }

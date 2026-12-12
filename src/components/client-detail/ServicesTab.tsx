@@ -200,7 +200,7 @@ export function ServicesTab({
   useEffect(() => {
     if (!newServiceFromQuoteId) return;
     if (quoteQ.isError) {
-      toast.error((quoteQ.error as Error).message || "That quote could not be loaded.");
+      toast.error(readableError(quoteQ.error, i18n.t("common.notLoaded")));
       onNewServiceFromQuoteConsumed?.();
       return;
     }

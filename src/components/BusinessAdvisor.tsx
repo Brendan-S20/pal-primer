@@ -10,6 +10,8 @@ import {
   type AdvisorInsightsResult,
 } from "@/lib/advisor.functions";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // Business Advisor (BUILD-8). The analysis engine already existed but was
 // only reachable as a weekly email: advice on our schedule, over our window,
@@ -118,7 +120,7 @@ export function BusinessAdvisor() {
                   </Button>
                   {analyze.isError && (
                     <p className="text-xs text-destructive">
-                      {(analyze.error as Error).message}
+                      {readableError(analyze.error, i18n.t("common.notSaved"))}
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">

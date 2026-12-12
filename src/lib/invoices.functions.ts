@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/authz.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { appOrigin } from "@/lib/app-origin";
-import { portalFailure } from "@/lib/portal-error";
+import { portalFailure, saveNotFinished, pageReadRefused } from "@/lib/portal-error";
 import { platformFeeCents } from "@/lib/platform-fee";
 import { methodTypesForRail, withPassThroughFees } from "@/lib/radar-fee";
 import { taxShareCents } from "@/lib/sales-tax";
@@ -292,7 +292,7 @@ export const createManualInvoice = createServerFn({ method: "POST" })
       .select("id, organization_id")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "createManualInvoice");
     if (client.organization_id !== orgId) throw new Error("Client not found");
 
     // This dialog already made its invoice: answer with that one, and log
@@ -306,7 +306,7 @@ export const createManualInvoice = createServerFn({ method: "POST" })
         .eq("organization_id", orgId)
         .eq("creation_key", data.creationKey)
         .maybeSingle();
-      if (mErr) throw new Error(mErr.message);
+      if (mErr) throw writeRefused(mErr, "createManualInvoice");
       if (made) {
         if (made.client_id !== data.clientId) throw new Error("This invoice was already created");
         return { invoiceId: made.id, totalCents: made.total_cents, taxCents: made.tax_cents };
@@ -370,7 +370,7 @@ export const invoiceVisit = createServerFn({ method: "POST" })
       .eq("id", data.visitId)
       .eq("organization_id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "invoiceVisit");
     // The same key the invoice made at completion carries (#859), so this
     // button and a completion still invoicing make one invoice between them.
     const { nextVisitInvoiceKey } = await import("@/lib/visit-completion-invoice.server");
@@ -407,7 +407,7 @@ async function refuseIfInvoiceChanged(
     .select("updated_at")
     .eq("id", invoiceId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "refuseIfInvoiceChanged");
   if (!inv) throw new Error("Invoice not found");
   refuseIfChanged(inv.updated_at, expected);
 }
@@ -726,7 +726,7 @@ export const createInvoicePaymentIntent = createServerFn({ method: "POST" })
       )
       .eq("id", data.id)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createInvoicePaymentIntent");
     if (invoice.status === "paid") throw new Error("Invoice already paid");
     if (invoice.status === "void") throw new Error("Invoice is voided");
     const { stayInvoicePaymentTypes } = await import("@/lib/stay-payment.server");
@@ -753,7 +753,7 @@ export const createInvoicePaymentIntent = createServerFn({ method: "POST" })
       .select("id, stripe_customer_id, primary_email, display_name")
       .eq("id", invoice.client_id)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "createInvoicePaymentIntent");
 
     // Tenant->client charge: runs on the org's own connected Stripe account.
     const {
@@ -940,7 +940,7 @@ async function chargeSavedCardCore(
     )
     .eq("id", invoiceId)
     .single();
-  if (iErr) throw new Error(iErr.message);
+  if (iErr) throw writeRefused(iErr, "chargeSavedCardCore");
   const invoice = invoiceRow;
   if (invoice.status === "paid") throw new Error("Invoice already paid");
   if (invoice.status === "void") throw new Error("Invoice is voided");
@@ -1005,7 +1005,7 @@ async function chargeSavedCardCore(
       // Retrieve/cancel hiccups don't block the charge; the reconcile above ran.
     }
   }
-  if (cErr) throw new Error(cErr.message);
+  if (cErr) throw writeRefused(cErr, "chargeSavedCardCore");
   if (!c.stripe_customer_id || !c.default_payment_method_id) {
     throw new Error("No saved card on file for this client");
   }
@@ -1153,7 +1153,7 @@ export const reconcileInvoiceNow = createServerFn({ method: "POST" })
       .eq("id", data.invoiceId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reconcileInvoiceNow");
     if (!inv) throw new Error("Invoice not found");
     if (inv.status !== "open") return { ok: true, status: inv.status };
     const { reconcileInvoicePayment } = await import("@/lib/invoice-reconcile.server");
@@ -1506,7 +1506,7 @@ export const addClientCredit = createServerFn({ method: "POST" })
       .select("id, organization_id, credit_balance_cents")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "addClientCredit");
     if (client.organization_id !== orgId) throw new Error("Client not found");
 
     const { error } = await supabase.rpc("post_credit_entry", {
@@ -1560,7 +1560,7 @@ async function invoiceByPublicToken(token: string) {
     )
     .eq("public_token", token)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "invoiceByPublicToken");
   return data;
 }
 
@@ -1839,7 +1839,7 @@ export const createPublicInvoicePaymentIntent = createServerFn({ method: "POST" 
         .from("invoices")
         .update({ stripe_payment_intent_id: pi.id, status: "open" })
         .eq("id", invoice.id);
-      if (upErr) throw new Error(upErr.message);
+      if (upErr) throw saveNotFinished("createPublicInvoicePaymentIntent", upErr);
     }
 
     return {

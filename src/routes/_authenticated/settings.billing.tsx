@@ -192,7 +192,7 @@ function BillingPage() {
       invalidateBilling();
       toast.success("Billing status refreshed");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   // In-place plan switch for orgs that already pay: no payment form, the

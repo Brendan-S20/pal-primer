@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { pinWalkGroupVisits, type RouteDayInputs } from "@/lib/route-inputs";
+import { readRefused } from "@/lib/error-tag";
 
 type AssignmentRow = {
   id: string;
@@ -42,7 +43,7 @@ export async function readWalkGroupAssignments(
       inputs.visits.map((visit) => visit.id),
     )
     .or("walk_group_id.not.is.null,subscription_id.not.is.null");
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "readWalkGroupAssignments");
   return pinWalkGroupVisits(
     inputs,
     ((data ?? []) as AssignmentRow[]).map((visit) => {

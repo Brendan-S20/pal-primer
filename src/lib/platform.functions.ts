@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused, writeRefused } from "@/lib/error-tag";
 import { USER_MESSAGES, userActionFailed } from "@/lib/platform-user-messages";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -114,6 +114,7 @@ export const updatePlatformPlan = createServerFn({ method: "POST" })
 
 import { createHash, randomBytes } from "node:crypto";
 import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { saveNotFinished } from "@/lib/portal-error";
 
 const GRANT_TTL_MS = 2 * 60_000;
 
@@ -207,13 +208,13 @@ export const consumeImpersonation = createServerFn({ method: "POST" })
       .gte("expires_at", nowIso)
       .select("id, organization_id, target_user_id, actor_user_id")
       .maybeSingle();
-    if (claimErr) throw new Error(claimErr.message);
+    if (claimErr) throw saveNotFinished("consumeImpersonation", claimErr);
     if (!grant) throw new Error("This impersonation link has expired or was already used.");
 
     const { data: userRes, error: userErr } = await supabaseAdmin.auth.admin.getUserById(
       grant.target_user_id,
     );
-    if (userErr) throw new Error(userErr.message);
+    if (userErr) throw saveNotFinished("consumeImpersonation", userErr);
     const email = userRes.user?.email;
     if (!email) throw new Error("Target user has no email.");
 
@@ -224,7 +225,7 @@ export const consumeImpersonation = createServerFn({ method: "POST" })
       type: "magiclink",
       email,
     });
-    if (linkErr) throw new Error(linkErr.message);
+    if (linkErr) throw saveNotFinished("consumeImpersonation", linkErr);
     const tokenHash = linkData.properties?.hashed_token;
     if (!tokenHash) throw new Error("Failed to prepare impersonation session.");
 
@@ -238,7 +239,7 @@ export const consumeImpersonation = createServerFn({ method: "POST" })
       type: "magiclink",
       token_hash: tokenHash,
     });
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw saveNotFinished("consumeImpersonation", vErr);
     const session = verified.session;
     if (!session) throw new Error("Failed to establish impersonation session.");
 
@@ -324,7 +325,7 @@ export const endImpersonationSession = createServerFn({ method: "POST" })
       .is("ended_at", null)
       .select("organization_id, target_user_id, actor_user_id, consumed_at")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "endImpersonationSession");
     if (!grant) return { ok: true, alreadyEnded: true };
 
     let targetEmail: string | null = null;
@@ -399,8 +400,8 @@ export const getPlatformRevenueTrend = createServerFn({ method: "GET" })
         .is("deleted_at", null),
     ]);
 
-    if (invoicesRes.error) throw new Error(invoicesRes.error.message);
-    if (orgsRes.error) throw new Error(orgsRes.error.message);
+    if (invoicesRes.error) throw readRefused(invoicesRes.error, "getPlatformRevenueTrend");
+    if (orgsRes.error) throw readRefused(orgsRes.error, "getPlatformRevenueTrend");
 
     // Build 12 monthly buckets of collected SaaS revenue.
     const buckets = new Map<string, RevenueBucket>();

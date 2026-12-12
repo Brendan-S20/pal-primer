@@ -23,6 +23,8 @@ import {
 } from "@/lib/branding-form";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { getOrgBranding, updateOrgBranding } from "@/lib/org.functions";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export function BrandingCard() {
   const qc = useQueryClient();
@@ -87,7 +89,7 @@ export function BrandingCard() {
       toast.error(
         e.message.trim().startsWith("[")
           ? "Couldn't save. Check the fields and try again."
-          : e.message,
+          : readableError(e, i18n.t("common.notSaved")),
       ),
   });
 

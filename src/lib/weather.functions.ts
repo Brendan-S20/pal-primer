@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, readRefused } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -305,7 +305,7 @@ export const getWeatherForZones = createServerFn({ method: "GET" })
       .eq("organization_id", orgId);
     if (data.zoneIds) zonesQuery = zonesQuery.in("id", data.zoneIds);
     const { data: zonesRaw, error } = await zonesQuery.order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getWeatherForZones");
     // Zone pin first, else the coverage center — a radius zone drawn on the
     // map has a center but often no pin, and was wrongly reported as
     // "missing coordinates".

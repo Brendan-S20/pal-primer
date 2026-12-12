@@ -337,7 +337,7 @@ export const sendCampaign = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendCampaign");
     if (!row) throw new Error("Campaign not found");
     if (row.status !== "draft") {
       return {
@@ -375,7 +375,7 @@ export const sendCampaign = createServerFn({ method: "POST" })
       _user_id: userId,
       _recipients: audience.recipients.map((r) => ({ client_id: r.clientId })),
     });
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "sendCampaign");
     if (outcome !== "started") {
       if (outcome === "already_started") {
         return { outcome, message: startOutcomeText(outcome), queued: 0 };

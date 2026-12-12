@@ -19,6 +19,7 @@
 
 import { groomClashes, openGroomStarts, type BookedGroom } from "@/lib/groom";
 import { isSeriesDayTaken, seriesDayTakenMessage } from "@/lib/series-day-taken";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 /** The statuses that hold a groomer's time. */
 export const GROOM_BUSY_STATUSES = ["scheduled", "in_progress", "completed"] as const;
@@ -64,7 +65,7 @@ export async function groomWriteError(
   // Every move of a visit to another day comes through here, groom or not:
   // the day already holding one of this plan's visits is said in words (R2-30).
   if (isSeriesDayTaken(error)) return new Error(seriesDayTakenMessage(move?.toDate));
-  return new Error(error.message);
+  return saveNotFinished("groomWriteError", error);
 }
 
 /** What a groomer (or, for null, the unassigned pool) already holds on each
@@ -90,7 +91,7 @@ export async function loadGroomerBusy(
     .not("start_time", "is", null);
   q = args.staffId ? q.eq("assigned_staff_id", args.staffId) : q.is("assigned_staff_id", null);
   const { data, error } = await q;
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadGroomerBusy");
   const skip = new Set(args.excludeVisitIds ?? []);
   for (const row of (data ?? []) as Array<{
     id: string;
@@ -143,7 +144,7 @@ export async function refuseGroomMoveClash(
       "id, organization_id, scheduled_on, start_time, duration_min, assigned_staff_id, status, groom_summary, services(service_line)",
     )
     .in("id", [...args.visitIds]);
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("refuseGroomMoveClash", error);
   const byId = new Map(((data ?? []) as MovedVisit[]).map((v) => [v.id, v]));
 
   const moves: Array<{ v: MovedVisit; date: string; staffId: string }> = [];

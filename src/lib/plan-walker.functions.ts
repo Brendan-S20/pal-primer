@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export const getPlanWalker = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -28,8 +28,8 @@ export const getPlanWalker = createServerFn({ method: "GET" })
         .eq("organization_id", orgId)
         .order("display_name"),
     ]);
-    if (plan.error) throw new Error(plan.error.message);
-    if (people.error) throw new Error(people.error.message);
+    if (plan.error) throw readRefused(plan.error, "getPlanWalker");
+    if (people.error) throw readRefused(people.error, "getPlanWalker");
     if (!plan.data) throw new Error("That plan was not found.");
     return {
       walkerId: plan.data.assigned_staff_id,

@@ -26,6 +26,8 @@ import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { isNative } from "@/lib/native";
 import { nativePdfName } from "@/lib/pdf-file-name";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 type Common = {
   label?: string;
@@ -113,7 +115,7 @@ export function DownloadPdfButton({
           if (isNative()) await shareNativePdf(file.filename, file.base64);
           else saveBase64Pdf(file.filename, file.base64);
         } catch (e) {
-          toast.error((e as Error).message || "The PDF could not be made. Please try again.");
+          toast.error(readableError(e, i18n.t("common.notSaved")));
         } finally {
           setBusy(false);
         }

@@ -37,6 +37,7 @@ import { stampVisitAccess } from "@/lib/property-access";
 import { visitEta } from "@/lib/visit-eta";
 import { withoutUnbookedEtas } from "@/lib/start-point-eta";
 import { errorTag, writeRefused, readRefused } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export const getMyDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -248,7 +249,7 @@ async function withPriorGroomNotes<
       .eq("services.service_line", "mobile_grooming")
       .order("scheduled_on", { ascending: false })
       .limit(200);
-    if (error) throw error;
+    if (error) throw pageReadRefused(error, "withPriorGroomNotes");
     rows = (data ?? []) as Prior[];
   } catch (e) {
     console.warn("prior groom note lookup failed", e);
@@ -328,7 +329,7 @@ async function withGroomPets<
         .select("dog_id, vaccine, expires_on, source, verified_at, rejected_at")
         .in("dog_id", dogIds),
     ]);
-    if (noteRes.error) throw noteRes.error;
+    if (noteRes.error) throw pageReadRefused(noteRes.error, "withGroomPets");
     notes = (noteRes.data ?? []) as GroomNote[];
     if (!orgRes.error && orgRes.data) {
       rule = orgRes.data.vaccine_rule as VaccineRule;
@@ -367,7 +368,7 @@ async function withStopFacts<V extends { id: string; properties?: unknown }>(
       const { data: rows, error } = await supabase.rpc("my_day_stop_facts", {
         _visit_ids: visits.map((v) => v.id),
       });
-      if (error) throw error;
+      if (error) throw pageReadRefused(error, "withStopFacts");
       for (const r of (rows ?? []) as StopFactsRow[]) facts.set(r.visit_id, stopFactsFromRow(r));
     } catch (e) {
       console.warn("my_day_stop_facts failed; the cards will omit dog counts and payment", e);
@@ -384,7 +385,7 @@ async function withStopFacts<V extends { id: string; properties?: unknown }>(
         .in("waste_station_id", stationIds)
         .order("serviced_at", { ascending: false })
         .limit(5000);
-      if (error) throw error;
+      if (error) throw pageReadRefused(error, "withStopFacts");
       lastServiced = lastServicedByStation(
         (logs ?? []) as Parameters<typeof lastServicedByStation>[0],
       );
@@ -454,7 +455,7 @@ async function refuseIfNotApplied(
     .select("status")
     .eq("id", visitId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "refuseIfNotApplied");
   // No row at all (row-level security hides the visit, or it is gone) is not a
   // confirmation either: the action is not reported done.
   if (!row || visitActionRefused(action, row.status)) throw new Error(VISIT_ALREADY_RESOLVED);
@@ -476,7 +477,7 @@ export const startVisit = createServerFn({ method: "POST" })
       _visit_id: data.visitId,
       _started_at: data.startedAt ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "startVisit");
     await refuseIfNotApplied(context.supabase, data.visitId, "start");
     // The same line the lock screen's Start writes (visit-activity.server.ts).
     const { logVisitStarted } = await import("@/lib/visit-activity.server");
@@ -490,7 +491,7 @@ export const startVisit = createServerFn({ method: "POST" })
       const { data: rows, error: gapError } = await context.supabase.rpc("visit_missing_vaccines", {
         _visit_id: data.visitId,
       });
-      if (gapError) throw gapError;
+      if (gapError) throw writeRefused(gapError, "startVisit");
       vaccineWarnings = rows ?? [];
     } catch (e) {
       console.warn("visit_missing_vaccines failed; the Start shows no vaccine warning", e);
@@ -540,7 +541,7 @@ export const completeVisit = createServerFn({ method: "POST" })
       _no_photo_reason: data.noPhotoReason || undefined,
       _checked_items: data.checkedItems ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "completeVisit");
     await refuseIfNotApplied(context.supabase, data.visitId, "complete");
     // Billed after each visit on a postpaid plan: the invoice now, not
     // tonight (#859, D2). Made with the service role, because a tech holds no
@@ -912,7 +913,7 @@ export const skipVisit = createServerFn({ method: "POST" })
       _code: data.code,
       _skipped_at: data.skippedAt ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "skipVisit");
     await refuseIfNotApplied(context.supabase, data.visitId, "skip");
     // The office hears it with the reason, once (a replayed skip is the same
     // skip), and then whatever a resolved stop means for the day: finished,
@@ -946,7 +947,7 @@ export const recordVisitPhoto = createServerFn({ method: "POST" })
       .select("organization_id")
       .eq("id", data.visitId)
       .single();
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "recordVisitPhoto");
 
     // Idempotent, because this is the second of two steps and the offline queue
     // replays the pair. The upload can land and this call's RESPONSE be lost --
@@ -966,7 +967,7 @@ export const recordVisitPhoto = createServerFn({ method: "POST" })
       },
       { onConflict: "visit_id,storage_path", ignoreDuplicates: true },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordVisitPhoto");
     return { ok: true };
   });
 

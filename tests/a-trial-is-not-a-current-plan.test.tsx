@@ -28,7 +28,10 @@ vi.mock("@/lib/billing.functions", () => ({
   refreshBillingStatus: vi.fn(),
 }));
 vi.mock("@/lib/founding-offer.functions", () => ({ getFoundingOffer: vi.fn() }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
+  useTranslation: () => ({ t: (k: string) => k }),
+}));
 
 import { PlanPicker } from "@/components/billing/PlanPicker";
 

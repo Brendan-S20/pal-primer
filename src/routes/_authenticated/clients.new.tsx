@@ -93,6 +93,8 @@ import { newClientDraftForm } from "@/lib/form-drafts";
 import { normalizeNewClientDraft, type NewClientDraft } from "@/lib/new-client-draft";
 import { needsANamedDog, newClientDogBreed } from "@/lib/new-client-dogs";
 import { NeedsANamedDogAlert } from "@/components/NeedsANamedDogAlert";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -176,7 +178,7 @@ function NewClientPage() {
     return (
       <WizardShell backTo="leads">
         <Card className="space-y-3 p-6 text-sm">
-          <p role="alert">{(leadQ.error as Error).message || "That lead could not be loaded."}</p>
+          <p role="alert">{readableError(leadQ.error, i18n.t("common.notLoaded"))}</p>
           <Button asChild variant="outline">
             <Link to="/leads">Back to leads</Link>
           </Button>
@@ -275,7 +277,7 @@ function NewClientFromQuote({
     return (
       <WizardShell backTo="quotes">
         <Card className="space-y-3 p-6 text-sm">
-          <p role="alert">{(quoteQ.error as Error).message || "That quote could not be loaded."}</p>
+          <p role="alert">{readableError(quoteQ.error, i18n.t("common.notLoaded"))}</p>
           <Button asChild variant="outline">
             <Link to="/quotes">Back to quotes</Link>
           </Button>
@@ -1211,7 +1213,7 @@ function NewClientWizardForm({
       qc.invalidateQueries({ queryKey: ["leads"] });
       navigate({ to: "/clients/$clientId", params: { clientId } });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const fireLink = useSingleFlight(linkMutation.mutate);
 

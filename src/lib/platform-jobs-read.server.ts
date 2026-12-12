@@ -11,6 +11,7 @@ import {
   type JobRow,
   type JobSource,
 } from "@/lib/platform-jobs";
+import { readRefused } from "@/lib/error-tag";
 
 type Spec = {
   table: string;
@@ -130,14 +131,14 @@ export async function readJobs(
     .order(spec.time, { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + JOB_PAGE_SIZE - 1);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "readJobs");
   const raw = (data ?? []) as any[];
 
   const names = new Map<string, string>();
   const orgIds = spec.org ? Array.from(new Set(raw.map((r) => r[spec.org!]).filter(Boolean))) : [];
   if (orgIds.length) {
     const orgs = await supabaseAdmin.from("organizations").select("id, name").in("id", orgIds);
-    if (orgs.error) throw new Error(orgs.error.message);
+    if (orgs.error) throw readRefused(orgs.error, "readJobs");
     for (const o of (orgs.data ?? []) as Array<{ id: string; name: string }>) names.set(o.id, o.name);
   }
 

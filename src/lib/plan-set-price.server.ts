@@ -22,6 +22,7 @@
 
 import { isZonePriced, servicePriceCents } from "@/lib/services";
 import { internalQuote } from "@/lib/internal-quote.server";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export const NO_PLAN_SET_PRICE_ZONE =
   "No pricing zone covers this address and there is no standard price in Settings → Services, so there is no set price for this plan. Save the client with the plan skipped, and ask somebody who sets prices to add it.";
@@ -64,7 +65,7 @@ export async function planSetPriceCents(db: any, input: PlanSetPriceInput): Prom
       )
       .eq("id", input.serviceId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "planSetPriceCents");
     // Another business's service, or one that is switched off, is not this
     // business's set price for anything.
     if (!service || service.organization_id !== input.orgId || !service.active)
@@ -218,8 +219,8 @@ export async function existingClientPlanSetPrice(
       .eq("organization_id", input.orgId)
       .maybeSingle(),
   ]);
-  if (cErr) throw new Error(cErr.message);
-  if (pErr) throw new Error(pErr.message);
+  if (cErr) throw pageReadRefused(cErr, "existingClientPlanSetPrice");
+  if (pErr) throw pageReadRefused(pErr, "existingClientPlanSetPrice");
   if (!client) throw new Error("That client was not found.");
   if (!property || property.client_id !== client.id)
     throw new Error("That property is not this client's.");

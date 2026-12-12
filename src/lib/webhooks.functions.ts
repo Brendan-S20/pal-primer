@@ -55,7 +55,7 @@ async function ownEndpoint(supabase: any, orgId: string, id: string) {
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "ownEndpoint");
   if (!data) throw new Error("That webhook endpoint was not found.");
   return data as { id: string; url: string; enabled: boolean };
 }
@@ -111,7 +111,7 @@ export const createWebhookEndpoint = createServerFn({ method: "POST" })
       .from("webhook_endpoints")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId);
-    if (countError) throw new Error(countError.message);
+    if (countError) throw writeRefused(countError, "createWebhookEndpoint");
     if ((count ?? 0) >= MAX_WEBHOOK_ENDPOINTS) {
       throw new Error(`An organization can have up to ${MAX_WEBHOOK_ENDPOINTS} webhook endpoints.`);
     }

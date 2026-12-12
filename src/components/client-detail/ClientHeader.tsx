@@ -464,7 +464,7 @@ export function ClientHeader({
                       onClick={() => {
                         previewFn({ data: { clientId } }).then(
                           () => setPortalSheet({ src: portalPath, preview: true }),
-                          (e: Error) => toast.error(e.message || "Couldn't open the preview."),
+                          (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
                         );
                       }}
                     >

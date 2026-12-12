@@ -35,6 +35,8 @@ import {
   type RankedZone,
 } from "@/lib/zone-ranking";
 import { cn } from "@/lib/utils";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 type RankingZone = RankedZone & {
   enabled?: boolean | null;
@@ -75,7 +77,9 @@ export function ZoneRankingPanel({
       qc.invalidateQueries({ queryKey: ["zone-coverage"] });
     },
     onError: (e: unknown) =>
-      toast.error(`Could not save the ranking: ${(e as Error).message}`, { id: RANKING_TOAST }),
+      toast.error(`Could not save the ranking: ${readableError(e, i18n.t("common.notSaved"))}`, {
+        id: RANKING_TOAST,
+      }),
   });
 
   if (zones.length < 2) return null;

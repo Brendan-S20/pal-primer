@@ -432,7 +432,7 @@ export const removeFranchiseLocation = createServerFn({ method: "POST" })
       .select("id, name, parent_organization_id")
       .eq("id", data.organizationId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "removeFranchiseLocation");
     if (!child || child.parent_organization_id !== orgId) {
       throw new Error("That location is not part of your franchise.");
     }

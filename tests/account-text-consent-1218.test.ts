@@ -193,7 +193,7 @@ describe("the account text send path", () => {
 
   it("refuses when consent cannot be read", async () => {
     state.failing = "organizations";
-    await expect(text("org-a", "+13135550100")).rejects.toThrow(/is down/);
+    await expect(text("org-a", "+13135550100")).rejects.toThrow(/That didn't save/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

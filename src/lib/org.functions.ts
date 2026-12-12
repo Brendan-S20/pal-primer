@@ -9,6 +9,7 @@ import { selectWithCountryFallback, updateWithCountryFallback } from "@/lib/org-
 import { requestedServiceLine } from "@/lib/signup-service";
 import { writeRefused, isDatabaseOwnText, writeNotSaved, readRefused } from "@/lib/error-tag";
 import { NO_ANSWER } from "@/lib/readable-error";
+import { saveNotFinished } from "@/lib/portal-error";
 
 const bootstrapSchema = z.object({
   orgName: z.string().min(1).max(120),
@@ -329,7 +330,7 @@ export const recordSmsConsent = createServerFn({ method: "POST" })
         sms_consent_text: data.consentText,
       })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("recordSmsConsent", error);
 
     // Checked, like the write above: this error used to be dropped, so a
     // consent that "saved" could leave Profile without the number it covers.
@@ -338,7 +339,7 @@ export const recordSmsConsent = createServerFn({ method: "POST" })
       .update({ phone: data.phone })
       .eq("organization_id", orgId)
       .eq("user_id", userId);
-    if (staffError) throw new Error(staffError.message);
+    if (staffError) throw saveNotFinished("recordSmsConsent", staffError);
     return { ok: true };
   });
 

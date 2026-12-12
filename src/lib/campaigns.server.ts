@@ -21,7 +21,8 @@
 // reminder behind it until then.
 import { enqueueAppEmail } from "@/lib/email/enqueue.server";
 import { campaignIdempotencyKey, normalizeEmail, type AudienceClient } from "@/lib/campaigns";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, readRefused } from "@/lib/error-tag";
+import { saveNotFinished } from "@/lib/portal-error";
 
 async function admin() {
   // The service role, because email_campaign_recipients and the functions
@@ -44,7 +45,7 @@ export async function loadAudienceClients(supabase: any, orgId: string): Promise
       .eq("organization_id", orgId)
       .order("id")
       .range(from, from + page - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadAudienceClients");
     const rows = (data ?? []) as AudienceClient[];
     out.push(...rows);
     if (rows.length < page) break;
@@ -90,7 +91,7 @@ export async function feedCampaignLane(
   const { data: claimedRows, error } = await db.rpc("claim_email_campaign_recipients", {
     _limit: n,
   });
-  if (error) throw new Error(`claim_email_campaign_recipients: ${error.message}`);
+  if (error) throw saveNotFinished("feedCampaignLane", error);
   const claimed = (claimedRows ?? []) as Claimed[];
 
   let queued = 0;
@@ -101,7 +102,7 @@ export async function feedCampaignLane(
       .from("email_campaigns")
       .select("id, subject, heading, body, button_label, button_url")
       .in("id", campaignIds);
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw readRefused(cErr, "feedCampaignLane");
     const byId = new Map<string, CampaignContentRow>(
       ((campaigns ?? []) as CampaignContentRow[]).map((c) => [c.id, c]),
     );

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { z } from "zod";
-import { readRefused } from "@/lib/error-tag";
+import { readRefused, writeRefused } from "@/lib/error-tag";
 
 // Churn scoring, the at-risk roster, and win-back campaigns (which mint promo
 // codes and email clients) are retention/financial operations — gate on
@@ -166,7 +166,7 @@ export const sendWinBack = createServerFn({ method: "POST" })
       active: true,
       created_by: userId,
     });
-    if (pcErr) throw new Error(`Promo create failed: ${pcErr.message}`);
+    if (pcErr) throw writeRefused(pcErr, "sendWinBack");
 
     // Enqueue email
     const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");

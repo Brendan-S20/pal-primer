@@ -1,6 +1,7 @@
 import { defaultServiceSeedsFor } from "@/lib/services";
 import type { TrainingDb } from "@/lib/training-packages.server";
 import { DEFAULT_TRAINING_SKILLS } from "@/lib/training-progress";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 /** The two training services, the inactive 6-session package, and the starter
  *  skills, each only when that row is missing. Safe to call more than once. */
@@ -10,7 +11,7 @@ export async function ensureTrainingDefaults(db: TrainingDb, orgId: string) {
     .from("services")
     .select("name")
     .eq("organization_id", orgId);
-  if (readError) throw new Error(readError.message);
+  if (readError) throw pageReadRefused(readError, "ensureTrainingDefaults");
   const have = new Set(
     (existing ?? [])
       .map((s) => s.name?.trim().toLowerCase())
@@ -24,7 +25,7 @@ export async function ensureTrainingDefaults(db: TrainingDb, orgId: string) {
       name: seed.name.trim(),
       organization_id: orgId,
     });
-    if (error && error.code !== "23505") throw new Error(error.message);
+    if (error && error.code !== "23505") throw saveNotFinished("ensureTrainingDefaults", error);
     have.add(key);
   }
   await seedTrainingPackage(db, orgId);
@@ -40,7 +41,7 @@ export async function seedTrainingPackage(db: TrainingDb, orgId: string) {
     .eq("service_line", "training")
     .eq("name", "Private lesson (60 min)")
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "seedTrainingPackage");
   if (!service) return;
   const existing = await db
     .from("service_packages")
@@ -49,7 +50,7 @@ export async function seedTrainingPackage(db: TrainingDb, orgId: string) {
     .eq("service_id", service.id)
     .eq("name", "6-session package")
     .limit(1);
-  if (existing.error) throw new Error(existing.error.message);
+  if (existing.error) throw pageReadRefused(existing.error, "seedTrainingPackage");
   if (existing.data?.length) return;
   const inserted = await db.from("service_packages").insert({
     organization_id: orgId,
@@ -60,7 +61,7 @@ export async function seedTrainingPackage(db: TrainingDb, orgId: string) {
     price_cents: 0,
     active: false,
   });
-  if (inserted.error) throw new Error(inserted.error.message);
+  if (inserted.error) throw saveNotFinished("seedTrainingPackage", inserted.error);
 }
 
 /** The usual skills, once. A business that already has any skill is left as written. */
@@ -70,7 +71,7 @@ export async function seedTrainingSkills(db: TrainingDb, orgId: string) {
     .select("id")
     .eq("organization_id", orgId)
     .limit(1);
-  if (existing.error) throw new Error(existing.error.message);
+  if (existing.error) throw pageReadRefused(existing.error, "seedTrainingSkills");
   if (existing.data?.length) return;
   const inserted = await db.from("training_skills").insert(
     DEFAULT_TRAINING_SKILLS.map((name, sort_order) => ({
@@ -80,5 +81,5 @@ export async function seedTrainingSkills(db: TrainingDb, orgId: string) {
       active: true,
     })),
   );
-  if (inserted.error) throw new Error(inserted.error.message);
+  if (inserted.error) throw saveNotFinished("seedTrainingSkills", inserted.error);
 }

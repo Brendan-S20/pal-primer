@@ -11,6 +11,7 @@ import {
   type TextingTerms,
 } from "@/lib/sms-segments";
 import { TEXTING_USAGE_BILLING_LIVE } from "@/lib/texting-launch";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 /** What sent a text. The kinds in NEVER_BLOCKED are never stopped by the
  *  ceiling. */
@@ -74,7 +75,7 @@ export async function readSmsUsageState(orgId: string): Promise<SmsUsageState | 
   try {
     const db = await admin();
     const { data, error } = await db.rpc("sms_usage_state", { _org_id: orgId });
-    if (error) throw error;
+    if (error) throw pageReadRefused(error, "readSmsUsageState");
     const r = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined;
     if (!r) return null;
     const d = DEFAULT_TEXTING_TERMS;
@@ -161,7 +162,7 @@ export async function recordSmsSegments(i: {
     const { error } = i.twilioSid
       ? await q.upsert(row, { onConflict: "twilio_sid", ignoreDuplicates: true })
       : await q.insert(row);
-    if (error) throw error;
+    if (error) throw saveNotFinished("recordSmsSegments", error);
   } catch (e) {
     console.error("[sms-usage] could not record segments", i.orgId, i.kind, e);
   }

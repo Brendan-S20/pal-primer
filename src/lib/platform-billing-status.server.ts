@@ -55,6 +55,7 @@
 // Type-only, so it is erased at compile time and this module still carries no
 // server import into anything that pulls it in dynamically.
 import type { supabaseAdmin as AdminClientValue } from "@/integrations/supabase/client.server";
+import { saveNotFinished } from "@/lib/portal-error";
 
 type AdminClient = typeof AdminClientValue;
 
@@ -114,7 +115,7 @@ export async function applyPlatformBillingStatus(
     .from("organizations")
     .update({ billing_status: next })
     .eq("id", orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("applyPlatformBillingStatus", error);
 
   // Best-effort, exactly like the `audit` helper in platform-tenant: the money
   // state is the fact that must be right, and losing the log entry must not

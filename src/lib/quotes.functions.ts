@@ -320,7 +320,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "saveQuoteDraft");
       if (!existing) throw new Error("Quote not found");
       if (existing.status !== "draft") {
         throw new Error("A quote cannot be edited once it has been sent. Duplicate it instead.");
@@ -334,7 +334,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
         .from("quote_line_items")
         .select("id")
         .eq("quote_id", data.id);
-      if (oErr) throw new Error(oErr.message);
+      if (oErr) throw writeRefused(oErr, "saveQuoteDraft");
       oldLineIds = (old ?? []).map((r: { id: string }) => r.id);
       quoteId = data.id;
     } else {
@@ -417,7 +417,7 @@ export const duplicateQuote = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "duplicateQuote");
     if (!q) throw new Error("Quote not found");
     const { data: lines } = await supabase
       .from("quote_line_items")
@@ -476,7 +476,7 @@ export const sendQuote = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendQuote");
     if (!q) throw new Error("Quote not found");
 
     const status = effectiveQuoteStatus(q.status, q.valid_until, clock.today);
@@ -493,7 +493,7 @@ export const sendQuote = createServerFn({ method: "POST" })
       .from("quote_line_items")
       .select("amount_cents, recurring")
       .eq("quote_id", data.id);
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw writeRefused(lErr, "sendQuote");
     if (!lines?.length) throw new Error("Add at least one line before sending.");
 
     const firstSend = q.status === "draft";
@@ -649,7 +649,7 @@ export const invoiceQuoteOneTimeCharges = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "invoiceQuoteOneTimeCharges");
     if (!q) throw new Error("Quote not found");
     if (q.one_time_invoice_id) {
       return { invoiceId: q.one_time_invoice_id as string, created: false };
@@ -666,7 +666,7 @@ export const invoiceQuoteOneTimeCharges = createServerFn({ method: "POST" })
       .select("description, quantity, unit_amount_cents, amount_cents, recurring, sort")
       .eq("quote_id", q.id)
       .order("sort");
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw writeRefused(lErr, "invoiceQuoteOneTimeCharges");
     const items = oneTimeInvoiceItems(lines ?? []);
     if (items.length === 0) throw new Error("This quote has no one-time charges to invoice.");
 
@@ -739,7 +739,7 @@ export const createQuoteDepositInvoice = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createQuoteDepositInvoice");
     if (!q) throw new Error("Quote not found");
     if (q.status !== "accepted")
       throw new Error("Only an accepted quote's deposit can be invoiced.");

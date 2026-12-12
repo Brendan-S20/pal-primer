@@ -579,7 +579,7 @@ export async function saveDirectoryBooking(
       .maybeSingle();
     if (error) {
       // Not there yet: nothing to keep, and the write below says so.
-      if (!notThereYet(error)) throw new Error(error.message);
+      if (!notThereYet(error)) throw writeRefused(error, "saveDirectoryBooking");
     } else if (!row) {
       throw new Error("Your profile was saved, but Book online could not be read. Try again.");
     } else {

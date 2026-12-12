@@ -282,7 +282,7 @@ async function staffOffOn(orgId: string, staffIds: string[], day: string): Promi
     .select("id")
     .eq("organization_id", orgId)
     .in("id", staffIds);
-  if (staffError) throw new Error(staffError.message);
+  if (staffError) throw writeRefused(staffError, "staffOffOn");
   const ours = new Set((mine ?? []).map((row) => row.id));
   if (staffIds.some((id) => !ours.has(id)))
     throw new Error("A walker for this day is not in your business.");
@@ -327,7 +327,7 @@ export const assignWalkGroupsByCapacity = createServerFn({ method: "POST" })
             routable.map((p) => p.id),
           )
       : { data: [], error: null };
-    if (skills.error) throw new Error(skills.error.message);
+    if (skills.error) throw writeRefused(skills.error, "assignWalkGroupsByCapacity");
     const offIds = await staffOffOn(
       orgId,
       routable.map((p) => p.id),

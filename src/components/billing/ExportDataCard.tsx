@@ -10,6 +10,8 @@ import { exportAccountData } from "@/lib/account-export.functions";
 import { getAccountLock } from "@/lib/account-lock.functions";
 import { exportAllowed } from "@/lib/account-lock";
 import { formatDay } from "@/lib/format";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export function ExportDataCard() {
   const lockFn = useServerFn(getAccountLock);
@@ -30,7 +32,7 @@ export function ExportDataCard() {
       a.click();
       URL.revokeObjectURL(url);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (!lock || !lock.canChoosePlan || !exportAllowed(lock)) return null;

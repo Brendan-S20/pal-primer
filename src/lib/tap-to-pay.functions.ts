@@ -116,7 +116,7 @@ export const prepareTapToPay = createServerFn({ method: "POST" })
         .select("id, organization_id, status")
         .eq("id", data.invoiceId)
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "prepareTapToPay");
       if (invoice.status !== "open") throw new Error("Only open invoices can be paid by tap.");
       orgId = invoice.organization_id;
     }
@@ -175,7 +175,7 @@ export const createTapToPayPaymentIntent = createServerFn({ method: "POST" })
       )
       .eq("id", data.invoiceId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createTapToPayPaymentIntent");
     if (invoice.status === "paid") throw new Error("Invoice already paid");
     if (invoice.status === "void") throw new Error("Invoice is voided");
     if (invoice.status !== "open") throw new Error("Only open invoices can be paid by tap.");
@@ -244,7 +244,7 @@ export const reportTapToPayInterrupted = createServerFn({ method: "POST" })
       .select("id, organization_id, status, stripe_payment_intent_id")
       .eq("id", data.invoiceId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reportTapToPayInterrupted");
     if (invoice.status === "paid") return { approved: true, notified: false };
     let status: string | null = null;
     if (invoice.stripe_payment_intent_id) {

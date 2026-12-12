@@ -25,6 +25,7 @@ import {
   type QueuedDirectoryReview,
 } from "@/lib/directory-reviews";
 import { accessNotChecked, plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 export const ONLY_A_MODERATOR = "Only a HoundStack moderator can do that.";
 
@@ -83,7 +84,7 @@ export const listDirectoryReviewQueue = createServerFn({ method: "GET" })
       "directory_review_queue",
       { _status: data.status },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDirectoryReviewQueue");
     return { reviews: (rows ?? []) as QueuedDirectoryReview[] };
     }));
 

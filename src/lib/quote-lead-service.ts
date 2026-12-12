@@ -2,6 +2,7 @@
 // through the caller's client, inside the caller's organization.
 import type { QuoteLeadService } from "@/lib/quote-pricing";
 import { runsPetWaste, serviceLinesOrDefault } from "@/lib/service-lines";
+import { readRefused } from "@/lib/error-tag";
 
 /** A lead we cannot place: nothing is priced and no yard price is offered. */
 export const UNKNOWN_LEAD_SERVICE: QuoteLeadService = {
@@ -31,7 +32,7 @@ export async function loadQuoteLeadService(
     .eq("id", serviceId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadQuoteLeadService");
   if (!data) return { ...UNKNOWN_LEAD_SERVICE, yardPrices };
   if (data.service_line === "pet_waste") return null;
   return {

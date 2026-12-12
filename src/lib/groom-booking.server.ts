@@ -30,6 +30,7 @@ import {
 } from "@/lib/groom-clash.server";
 import { groomVaccineCheck, type VaccineRule } from "@/lib/vaccines";
 import { loadVaccineSettings } from "@/lib/vaccines.server";
+import { saveNotFinished } from "@/lib/portal-error";
 
 /** How far ahead a booking checks vaccines and the groomer's other grooms. */
 export const PLAN_CHECK_DAYS = 365;
@@ -113,7 +114,7 @@ export async function bookGroomAppointment(
     .select("id, organization_id, account_type, display_name")
     .eq("id", input.clientId)
     .maybeSingle();
-  if (cErr) throw new Error(cErr.message);
+  if (cErr) throw saveNotFinished("bookGroomAppointment", cErr);
   if (!client || client.organization_id !== input.orgId)
     throw new Error("That client is not in your organization.");
 
@@ -122,7 +123,7 @@ export async function bookGroomAppointment(
     .select("id, client_id, zone_id, auto_zone_id, total_units")
     .eq("id", input.propertyId)
     .maybeSingle();
-  if (pErr) throw new Error(pErr.message);
+  if (pErr) throw saveNotFinished("bookGroomAppointment", pErr);
   if (!prop || prop.client_id !== input.clientId)
     throw new Error("That property belongs to a different client.");
 
@@ -133,7 +134,7 @@ export async function bookGroomAppointment(
     )
     .eq("id", input.serviceId)
     .maybeSingle();
-  if (sErr) throw new Error(sErr.message);
+  if (sErr) throw saveNotFinished("bookGroomAppointment", sErr);
   if (!svc || svc.organization_id !== input.orgId || !svc.active)
     throw new Error("That service is not offered.");
   if (svc.service_line !== "mobile_grooming")
@@ -146,7 +147,7 @@ export async function bookGroomAppointment(
     .eq("organization_id", input.orgId)
     .in("id", petIds)
     .not("active", "is", false);
-  if (dErr) throw new Error(dErr.message);
+  if (dErr) throw saveNotFinished("bookGroomAppointment", dErr);
   const dogs = (dogRows ?? []) as Array<{
     id: string;
     name: string;
@@ -161,7 +162,7 @@ export async function bookGroomAppointment(
     .select("size, coat_type, duration_min, price_cents")
     .eq("service_id", svc.id)
     .eq("organization_id", input.orgId);
-  if (rErr) throw new Error(rErr.message);
+  if (rErr) throw saveNotFinished("bookGroomAppointment", rErr);
 
   const wanted = new Map(input.addons.map((a) => [a.addonServiceId, a.quantity]));
   let addonRows: Array<{
@@ -178,7 +179,7 @@ export async function bookGroomAppointment(
       .select("id, name, unit_price_cents, duration_min, service_line, active")
       .eq("organization_id", input.orgId)
       .in("id", [...wanted.keys()]);
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("bookGroomAppointment", error);
     addonRows = data ?? [];
     if (addonRows.length !== wanted.size) throw new Error("That add-on is not on this groom.");
     for (const row of addonRows) {
@@ -228,7 +229,7 @@ export async function bookGroomAppointment(
       .select("dog_id, vaccine, expires_on, source, verified_at, rejected_at")
       .eq("organization_id", input.orgId)
       .in("dog_id", petIds);
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw saveNotFinished("bookGroomAppointment", vErr);
     const byDog = new Map<string, typeof records>();
     for (const row of records ?? []) {
       const list = byDog.get(row.dog_id) ?? [];
@@ -288,7 +289,7 @@ export async function bookGroomAppointment(
       })
       .eq("id", input.propertyId)
       .eq("organization_id", input.orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("bookGroomAppointment", error);
   }
 
   // Same cadence inheritance as a one-off: a new plan must not flip a prepaid
@@ -350,7 +351,7 @@ export async function bookGroomAppointment(
     })
     .select("id")
     .single();
-  if (subErr) throw new Error(subErr.message);
+  if (subErr) throw saveNotFinished("bookGroomAppointment", subErr);
 
   const through = once ? input.scheduledOn : addDays(input.scheduledOn, 60);
   // The webhook books as the service role, which has no auth.uid() for the
@@ -372,7 +373,7 @@ export async function bookGroomAppointment(
       });
   if (gErr) {
     await db.from("subscriptions").delete().eq("id", sub.id).eq("organization_id", input.orgId);
-    throw new Error(gErr.message);
+    throw saveNotFinished("bookGroomAppointment", gErr);
   }
 
   const { data: visitRows, error: visitErr } = await db
@@ -381,7 +382,7 @@ export async function bookGroomAppointment(
     .eq("subscription_id", sub.id)
     .eq("organization_id", input.orgId)
     .order("scheduled_on", { ascending: true });
-  if (visitErr) throw new Error(visitErr.message);
+  if (visitErr) throw saveNotFinished("bookGroomAppointment", visitErr);
   const visits = (visitRows ?? []) as Array<{ id: string; scheduled_on: string }>;
   const first = visits.find((v) => v.scheduled_on === input.scheduledOn);
   if (!first) {

@@ -11,6 +11,7 @@ import {
   subscriptionHasPaid,
   type FoundingOffer,
 } from "@/lib/founding-offer";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 /** Seconds a read is trusted for. */
 export const FOUNDING_CACHE_SECONDS = 60;
@@ -30,7 +31,7 @@ export async function countFoundingPaid(admin: any): Promise<number> {
     .from("founding_accounts")
     .select("organization_id", { count: "exact", head: true })
     .not("place", "is", null);
-  if (error) throw new Error(`founding_accounts: ${error.message}`);
+  if (error) throw pageReadRefused(error, "countFoundingPaid");
   return count ?? 0;
 }
 
@@ -106,7 +107,7 @@ export async function recordFoundingPayment(opts: {
     _subscription: sub.id,
     _spots: FOUNDING_SPOTS,
   });
-  if (error) throw new Error(`claim_founding_place: ${error.message}`);
+  if (error) throw saveNotFinished("recordFoundingPayment", error);
   const row = (Array.isArray(data) ? data[0] : data) as
     | { place: number | null; newly_claimed: boolean; places_taken: number }
     | undefined;

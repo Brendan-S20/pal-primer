@@ -5,6 +5,7 @@ import { invoiceRef } from "@/lib/invoice-labels";
 import { newInvoice } from "@/lib/db-insert";
 import { effectiveTaxRateBps, invoiceTotals } from "@/lib/sales-tax";
 import { manualLinesProblem, manualSubtotalCents } from "@/lib/invoice-lines";
+import { saveNotFinished } from "@/lib/portal-error";
 
 /** One line of a hand-made invoice. `amountCents` is the line total, below
  *  zero for a discount (total only, never a visit or an add-on); a line
@@ -124,7 +125,7 @@ export async function insertManualInvoice(
     }),
     _lines: lines,
   });
-  if (iErr) throw new Error(iErr.message);
+  if (iErr) throw saveNotFinished("insertManualInvoice", iErr);
 
   const { logActivity } = await import("@/lib/activity.server");
   await logActivity(supabase, {

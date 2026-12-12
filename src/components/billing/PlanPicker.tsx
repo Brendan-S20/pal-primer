@@ -30,6 +30,8 @@ import {
 import { getFoundingOffer } from "@/lib/founding-offer.functions";
 import { FOUNDING_CODE, foundingBannerText } from "@/lib/founding-offer";
 import { textingTermsShort } from "@/lib/sms-segments";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export type BillingInterval = "month" | "year";
 
@@ -463,8 +465,8 @@ export function EmbeddedPlanCheckout({
       });
     },
     onError: (e: Error) => {
-      setError(e.message);
-      toast.error(e.message);
+      setError(readableError(e, i18n.t("common.notSaved")));
+      toast.error(readableError(e, i18n.t("common.notSaved")));
     },
   });
 
@@ -606,7 +608,7 @@ function PlanPaymentForm({ planName, returnUrl }: { planName: string; returnUrl:
       toast.success(`You're on ${planName}`);
       window.location.assign(withUpgradedFlag(returnUrl));
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(readableError(err, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
     }

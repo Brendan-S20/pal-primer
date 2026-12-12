@@ -31,6 +31,7 @@ import {
 } from "@/lib/directory-photos.functions";
 import i18n from "@/lib/i18n";
 import { readableError } from "@/lib/readable-error";
+import { writeRefused } from "@/lib/error-tag";
 
 // Settings → Directory listing → Photos (#630; directory v2 step 5b).
 //
@@ -315,7 +316,7 @@ function AddPhoto({
       const { error } = await supabase.storage
         .from(DIRECTORY_PHOTO_BUCKET)
         .upload(path, clean, { contentType: "image/jpeg", upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "addDirectoryPhoto");
       try {
         await onAdd({
           data: { path, alt: cleanPhotoAlt(alt), position: nextPosition, attested: true },

@@ -1,3 +1,4 @@
+import { readRefused, errorTag } from "@/lib/error-tag";
 // Writes an office cash tip onto the payment it came with. See office-tip.ts.
 //
 // Service role, because payments have no UPDATE policy: a payment row is
@@ -20,7 +21,7 @@ export async function recordOfficeTip(p: {
     const { data: staffId, error } = await (supabaseAdmin as any).rpc("tip_staff_for_invoice", {
       _invoice_id: p.invoiceId,
     });
-    if (error) throw error;
+    if (error) throw readRefused(error, "recordOfficeTip");
     tipStaffId = typeof staffId === "string" && staffId ? staffId : null;
   } catch (e) {
     console.warn("tip attribution failed; recording the tip unattributed", p.invoiceId, e);
@@ -35,5 +36,8 @@ export async function recordOfficeTip(p: {
     .is("stripe_payment_intent_id", null);
   // Thrown, not logged: the payment is recorded either way, and the office
   // must hear that the tip is not, rather than read "Recorded".
-  if (error) throw new Error(`The payment was recorded, but the tip was not: ${error.message}`);
+  if (error) {
+    console.error("recordOfficeTip: write refused", errorTag(error));
+    throw new Error("The payment was recorded, but the tip was not.");
+  }
 }

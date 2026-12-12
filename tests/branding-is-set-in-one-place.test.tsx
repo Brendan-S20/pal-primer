@@ -197,7 +197,7 @@ describe("Branding is set in one place", () => {
     const src = readFileSync("src/lib/leads.functions.ts", "utf8");
     expect(src).toContain("brandColor: saved.brandColor,");
     expect(src).toContain("logoUrl: saved.logoUrl,");
-    expect(src).toContain("if (readError) throw new Error(readError.message);");
+    expect(src).toContain('if (readError) throw writeRefused(readError, "setLeadFormConfig");');
   });
 
   it("with no bucket yet, the web address box is the way in", async () => {

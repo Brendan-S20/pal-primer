@@ -33,7 +33,7 @@ import {
   type Service,
   type ServiceDraft,
 } from "@/lib/services";
-import { readRefused } from "@/lib/error-tag";
+import { readRefused, writeRefused } from "@/lib/error-tag";
 
 const SERVICE_COLUMNS =
   "id, organization_id, name, service_line, price_unit, base_price_cents, extra_pet_cents, default_duration_min, max_dogs, holiday_surcharge_pct, public_booking_mode, public_package_id, active, created_at, updated_at";
@@ -87,7 +87,7 @@ export function parseServiceDraft(d: unknown): ServiceDraft {
 export function serviceWriteError(error: { code?: string; message: string }): Error {
   if (error.code === "23505") return new Error("You already have a service with that name.");
   if (error.code === "42501") return new Error("Not authorized");
-  return new Error(error.message);
+  return writeRefused(error, "serviceWriteError");
 }
 
 export const listServices = createServerFn({ method: "GET" })
@@ -152,7 +152,7 @@ export const updateService = createServerFn({ method: "POST" })
         .eq("organization_id", orgId)
         .eq("service_id", id)
         .maybeSingle();
-      if (packErr) throw new Error(packErr.message);
+      if (packErr) throw writeRefused(packErr, "updateService");
       if (!pack) throw new Error(PACKAGE_NEEDED);
     }
     const { data: rows, error } = await context.supabase

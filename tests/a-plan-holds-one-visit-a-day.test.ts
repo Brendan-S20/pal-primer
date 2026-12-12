@@ -45,9 +45,9 @@ describe("groomWriteError, which every day move throws through", () => {
     const e = await groomWriteError({}, RAW, { visitIds: ["v"], toDate: "2026-10-30" });
     expect(e.message).toBe(seriesDayTakenMessage("2026-10-30"));
   });
-  it("leaves any other error as the database said it", async () => {
+  it("says any other database error did not save", async () => {
     const e = await groomWriteError({}, { message: "permission denied" });
-    expect(e.message).toBe("permission denied");
+    expect(e.message).toBe("That didn't save. Try again in a minute.");
   });
   it("is the funnel for the office move, the bulk move and the weather moves", () => {
     const root = process.cwd();

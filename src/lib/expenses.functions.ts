@@ -276,7 +276,7 @@ export const updateExpense = createServerFn({ method: "POST" })
       .select("id, receipt_path")
       .eq("id", data.id)
       .maybeSingle();
-    if (readErr) throw new Error(readErr.message);
+    if (readErr) throw writeRefused(readErr, "updateExpense");
     if (!before) throw new Error("That expense was not found.");
 
     const patch: Record<string, unknown> = rowFields(data.fields, me.orgId, me.today);

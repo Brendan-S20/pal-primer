@@ -48,6 +48,7 @@ import {
   totalReversals,
   type Reversal,
 } from "@/lib/reversals.server";
+import { readRefused } from "@/lib/error-tag";
 
 /** One receipt, reduced to what a caller needs to break the total down without
  *  re-querying the ledger and re-deciding which rows count. `day` is already
@@ -173,7 +174,7 @@ export async function collectedInPeriod(
           .order("created_at")
           .order("id")
           .range(offset, offset + PAGE - 1);
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "collectedInPeriod");
         const batch = (data ?? []) as typeof rows;
         rows.push(...batch);
         if (batch.length < PAGE) break;
@@ -257,7 +258,7 @@ export async function collectedMonthToDate(
     .select("timezone, disputes_in_analytics")
     .eq("id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "collectedMonthToDate");
   const timezone = org?.timezone || "UTC";
   const { from, to } = monthToDate(timezone);
   return collectedInPeriod(supabase, {

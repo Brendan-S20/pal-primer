@@ -21,6 +21,8 @@ import { BusinessAdvisor } from "@/components/BusinessAdvisor";
 import { formatDay } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
 import { ReportsNav } from "@/components/ReportsNav";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 function fmt(cents: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -470,7 +472,7 @@ function WinBackTab() {
       toast.success(`Scored ${r.scored} client${r.scored === 1 ? "" : "s"}`);
       qc.invalidateQueries({ queryKey: ["churn", "at-risk"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const send = useMutation({
@@ -482,7 +484,7 @@ function WinBackTab() {
       toast.success(`Win-back sent (code ${r.promoCode})`);
       qc.invalidateQueries({ queryKey: ["churn", "at-risk"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const rows = q.data?.rows ?? [];

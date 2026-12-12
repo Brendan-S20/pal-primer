@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { WebsiteSubmissionForm } from "@/lib/website-submissions";
@@ -75,7 +75,7 @@ export const listWebsiteSubmissions = createServerFn({ method: "GET" })
     if (data.status) query = query.eq("status", data.status);
 
     const { data: rows, error } = (await query) as DbResult<WebsiteSubmissionRow[]>;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listWebsiteSubmissions");
     return { rows: (rows ?? []) as WebsiteSubmissionRow[] };
     }));
 

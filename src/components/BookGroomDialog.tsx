@@ -48,6 +48,8 @@ import {
 } from "@/lib/vaccines";
 import { notBeforeToday } from "@/lib/booking-dates";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -280,7 +282,7 @@ export function BookGroomDialog({
       onCreated?.(r.visitId);
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const ready =

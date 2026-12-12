@@ -11,6 +11,7 @@
 
 import type { CompletionBlockWarning } from "@/lib/completion-block";
 import type { MissingVaccine } from "@/lib/pet-safety";
+import { readRefused } from "@/lib/error-tag";
 
 type Client = { from: (table: string) => any; rpc: (fn: string, args?: any) => any };
 
@@ -33,7 +34,7 @@ export async function completionBlockWarning(
     if (org?.vaccine_start_rule !== "block") return null;
 
     const { data: rows, error } = await db.rpc("visit_missing_vaccines", { _visit_id: visitId });
-    if (error) throw error;
+    if (error) throw readRefused(error, "completionBlockWarning");
     const missing = (rows ?? []) as MissingVaccine[];
     if (missing.length === 0) return null;
 

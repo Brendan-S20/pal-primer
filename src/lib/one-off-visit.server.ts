@@ -242,7 +242,7 @@ export async function bookOneOffVisit(db: any, input: BookOneOffInput): Promise<
         _subscription_id: sub.id,
         _through: input.scheduledOn,
       });
-  if (gErr) throw new Error(gErr.message);
+  if (gErr) throw saveNotFinished("bookOneOffVisit", gErr);
 
   const { data: visit } = await db
     .from("visits")

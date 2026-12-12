@@ -3,6 +3,7 @@
 // data, no emails, no user ids leave this file.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orgsWithoutActiveOwner, type OrgsWithoutOwner } from "@/lib/platform-owners";
+import { readRefused } from "@/lib/error-tag";
 
 type Row = Record<string, string>;
 const PAGE = 1000;
@@ -17,7 +18,7 @@ async function readAll<T>(
   const out: T[] = [];
   for (let p = 0; p < MAX_PAGES; p++) {
     const { data, error } = await build(p * PAGE, p * PAGE + PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "readAll");
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) return out;
   }

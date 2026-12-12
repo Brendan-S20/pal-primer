@@ -122,7 +122,7 @@ export const createProperty = createServerFn({ method: "POST" })
       .select("organization_id, account_type")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "createProperty");
 
     // Address-provider coordinates win; only fall back to the free OSM
     // geocoder for manual entries without a resolved point.
@@ -252,7 +252,7 @@ export const updateProperty = createServerFn({ method: "POST" })
       )
       .eq("id", data.propertyId)
       .single();
-    if (curErr) throw new Error(curErr.message);
+    if (curErr) throw writeRefused(curErr, "updateProperty");
 
     // The caller cannot select gate_code. The stored value is read with the
     // service role only to tell whether it changed, and only for a property
@@ -520,7 +520,7 @@ export const backfillPropertyGeocodes = createServerFn({ method: "POST" })
       )
       .is("latitude", null)
       .limit(data.limit ?? 50);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "backfillPropertyGeocodes");
     if (!rows || rows.length === 0) return { updated: 0, rezoned: 0, remaining: 0 };
 
     // One call for the whole page: a single Geocodio batch request when a key
@@ -811,18 +811,18 @@ export const deletePropertyIfNoHistory = createServerFn({ method: "POST" })
       .select("id, organization_id, client_id, street, city")
       .eq("id", data.propertyId)
       .single();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "deletePropertyIfNoHistory");
 
     const { count: visitCount, error: vErr } = await supabase
       .from("visits")
       .select("id", { count: "exact", head: true })
       .eq("property_id", prop.id);
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "deletePropertyIfNoHistory");
     const { count: subCount, error: sErr } = await supabase
       .from("subscriptions")
       .select("id", { count: "exact", head: true })
       .eq("property_id", prop.id);
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "deletePropertyIfNoHistory");
     if ((visitCount ?? 0) > 0 || (subCount ?? 0) > 0)
       throw new Error("This property has history. Archive it instead of deleting.");
 
@@ -878,7 +878,7 @@ export const setPropertyZoneOverride = createServerFn({ method: "POST" })
       .select("id, organization_id, client_id, street, auto_zone_id")
       .eq("id", data.propertyId)
       .single();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "setPropertyZoneOverride");
 
     const patch =
       data.zoneId === null

@@ -43,7 +43,7 @@ import {
 import { assertModerator } from "@/lib/directory-reviews.functions";
 import { stripImageMetadata } from "@/lib/image-metadata";
 import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 /** The request's own client, untyped (see the note above). */
 const db = (supabase: unknown) => supabase as SupabaseClient;
@@ -201,7 +201,7 @@ export const getMyDirectoryPhotos = createServerFn({ method: "GET" })
       .order("created_at");
     if (error) {
       if (notThereYet(error)) return { canEdit: true, folder: null, photos: [], available: false };
-      throw new Error(error.message);
+      throw readRefused(error, "getMyDirectoryPhotos");
     }
     const rows = (data ?? []) as Array<{
       id: string;
@@ -361,7 +361,7 @@ export const listDirectoryPhotoQueue = createServerFn({ method: "GET" })
     await assertModerator(context.supabase, context.userId);
     const sb = db(context.supabase);
     const { data: rows, error } = await sb.rpc("directory_photo_queue", { _status: data.status });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDirectoryPhotoQueue");
     const list = (rows ?? []) as Array<Omit<QueuedDirectoryPhoto, "imageUrl"> & { path: string }>;
     const signed = await sign(
       sb,

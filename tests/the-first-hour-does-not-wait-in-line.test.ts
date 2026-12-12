@@ -268,7 +268,9 @@ describe("sign-in asks both landing questions at once", () => {
         }),
       }),
     };
-    await expect(lookupLandingPath(failing as never, "u1")).rejects.toThrow("down");
+    await expect(lookupLandingPath(failing as never, "u1")).rejects.toThrow(
+      "This page didn't load. Check your connection and try again.",
+    );
   });
 
   it.each([

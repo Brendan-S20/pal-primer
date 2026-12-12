@@ -79,7 +79,7 @@ async function takenNights(
     .lte("scheduled_on", nights[nights.length - 1])
     .not("status", "in", "(canceled,skipped,missed)")
     .eq("subscriptions.stays.kind", "overnight");
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "takenNights");
   return (
     (data ?? []) as Array<{ scheduled_on: string; subscriptions: { stay_id: string } | null }>
   )
@@ -123,8 +123,8 @@ async function careSnapshot(
       .select("pet_id, feeding, meds, other_care")
       .in("pet_id", [...petIds]),
   ]);
-  if (pets.error) throw new Error(pets.error.message);
-  if (care.error) throw new Error(care.error.message);
+  if (pets.error) throw writeRefused(pets.error, "careSnapshot");
+  if (care.error) throw writeRefused(care.error, "careSnapshot");
   const byPet = new Map(
     (
       (care.data ?? []) as Array<{
@@ -201,7 +201,7 @@ export const createStay = createServerFn({ method: "POST" })
       )
       .eq("id", data.serviceId)
       .maybeSingle();
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "createStay");
     if (!service || service.organization_id !== orgId || service.service_line !== "pet_sitting")
       throw new Error("Choose a pet sitting service.");
     if (!service.active) throw new Error("That service is no longer offered. Choose another.");
@@ -219,7 +219,7 @@ export const createStay = createServerFn({ method: "POST" })
       .select("organization_id, account_type")
       .eq("id", data.clientId)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "createStay");
     if (!client || client.organization_id !== orgId) throw new Error("That client was not found.");
     if (client.account_type === "commercial")
       throw new Error("Stays are booked for residential clients.");
@@ -230,7 +230,7 @@ export const createStay = createServerFn({ method: "POST" })
       .select("id")
       .eq("property_id", data.propertyId)
       .in("id", petIds);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "createStay");
     if ((pets ?? []).length !== petIds.length)
       throw new Error("Every pet on a stay has to live at its property.");
 
@@ -412,7 +412,7 @@ export const cancelStay = createServerFn({ method: "POST" })
       .eq("id", data.stayId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "cancelStay");
     if (!row || row.status === "canceled")
       throw new Error("That stay was not found, or is already canceled.");
     // cancel_stay cancels the future scheduled visits, ends the plans and
@@ -473,7 +473,7 @@ export const changeStay = createServerFn({ method: "POST" })
       .eq("id", data.stayId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "changeStay");
     if (!stay) throw new Error("That stay was not found.");
     const { data: result, error } = await supabase.rpc("change_stay", {
       _stay_id: data.stayId,
@@ -529,7 +529,7 @@ export const setStaySitter = createServerFn({ method: "POST" })
       .eq("id", data.stayId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw writeRefused(sErr, "setStaySitter");
     if (!stay) throw new Error("That stay was not found.");
     if (stay.status === "canceled") throw new Error("That stay is canceled.");
     if (data.sitterId && stay.kind === "overnight")
@@ -614,7 +614,7 @@ export const setPetCare = createServerFn({ method: "POST" })
       .select("id, organization_id")
       .eq("id", data.petId)
       .maybeSingle();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "setPetCare");
     if (!pet || pet.organization_id !== orgId) throw new Error("That pet was not found.");
     const { error } = await (supabase as any).from("pet_care_instructions").upsert(
       {

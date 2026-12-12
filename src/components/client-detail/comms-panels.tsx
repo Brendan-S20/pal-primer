@@ -414,7 +414,8 @@ export function PortalLinkPanel({
       )}
       {codeMut.isError && !codeMut.isPending && (
         <p className="rounded bg-destructive/10 p-2 text-sm text-destructive">
-          Couldn't generate a code: {(codeMut.error as Error).message} Try again.
+          Couldn't generate a code: {readableError(codeMut.error, i18n.t("common.notSaved"))} Try
+          again.
         </p>
       )}
       {code && !codeMut.isPending && (

@@ -18,14 +18,14 @@ import {
   type ZoneBackfillPlan,
   type ZoneCentroidLookup,
 } from "@/lib/zone-zip-backfill";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 const ZONE_COLUMNS =
   "id, name, priority, account_type, postal_prefix, zip_codes, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, enabled";
 
 export async function planOrgZoneZipBackfill(db: any, orgId: string): Promise<ZoneBackfillPlan> {
   const { data, error } = await db.from("zones").select(ZONE_COLUMNS).eq("organization_id", orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "planOrgZoneZipBackfill");
   const zones = (data ?? []) as BackfillZone[];
   const lookups = new Map<string, ZoneCentroidLookup>();
   for (const zone of zones.filter(zoneNeedsZipBackfill)) {

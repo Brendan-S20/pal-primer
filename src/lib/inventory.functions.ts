@@ -81,7 +81,7 @@ export const upsertItem = createServerFn({ method: "POST" })
     const { data: saved, error } = data.id
       ? await supabase.from("inventory_items").update(row).eq("id", data.id).select().single()
       : await supabase.from("inventory_items").insert(row).select().single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "upsertItem");
     return saved;
   });
 

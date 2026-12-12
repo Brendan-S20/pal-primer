@@ -23,6 +23,7 @@ import {
   type ZipClassification,
   type ZoneShapeInput,
 } from "@/lib/zone-zip-fill";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type ShapeCentroids =
   | { status: "ok"; centroids: ZipCentroid[]; capped: boolean }
@@ -49,7 +50,7 @@ export async function zipCentroidsForShape(
     _east: box.east,
     _limit: MAX_CANDIDATES,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "zipCentroidsForShape");
   const centroids = (
     (rows ?? []) as Array<{ zip: string; lat: number; lng: number; radius_m: number }>
   ).map((r) => ({

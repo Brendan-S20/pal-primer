@@ -64,6 +64,8 @@ describe("requirePermission (the server-side gate)", () => {
 
   it("propagates database errors", async () => {
     const sb = stubSupabase(null, "connection refused");
-    await expect(resolveCaller(sb, "u1")).rejects.toThrow("connection refused");
+    await expect(resolveCaller(sb, "u1")).rejects.toThrow(
+      "This page didn't load. Check your connection and try again.",
+    );
   });
 });

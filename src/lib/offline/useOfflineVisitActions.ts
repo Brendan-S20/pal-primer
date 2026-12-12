@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { runOrQueue } from "@/lib/offline/run-or-queue";
 import { resolveOfflineUserId } from "@/lib/offline/action-owner";
 import type { PhotoKind } from "@/lib/photo-kinds";
+import { writeRefused } from "@/lib/error-tag";
 
 /** What travels with a Complete, live or queued: the note, why there is no
  *  photo, and the checklist items the tech checked. One type, so a field
@@ -169,7 +170,7 @@ export function useOfflineVisitActions(
             .select("organization_id")
             .eq("id", visitId)
             .single();
-          if (vErr) throw vErr;
+          if (vErr) throw writeRefused(vErr, "useOfflineVisitActions");
           const path = `${vRow.organization_id}/${visitId}/${uploadKey}.${ext}`;
           const { error: upErr } = await supabase.storage
             .from("visit-photos")
@@ -177,7 +178,7 @@ export function useOfflineVisitActions(
             // same key. `upsert: false` would turn a recoverable record-step
             // failure into a permanent "already exists".
             .upload(path, file, { contentType, upsert: true });
-          if (upErr) throw upErr;
+          if (upErr) throw writeRefused(upErr, "uploadVisitPhoto");
           await photoFn({ data: { visitId, storagePath: path, kind } });
         },
         queue: async () => {

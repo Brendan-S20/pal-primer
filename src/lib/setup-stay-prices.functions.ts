@@ -45,7 +45,7 @@ export const setSetupStayPrices = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .eq("service_line", "pet_sitting")
       .eq("active", true);
-    if (readError) throw new Error(readError.message);
+    if (readError) throw writeRefused(readError, "setSetupStayPrices");
     const activeIds = (active ?? []).map((s) => s.id as string);
     if (
       !coversEveryStay(

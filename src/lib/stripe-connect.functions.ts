@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { isEmailVerified, readAuthConfirmedAt } from "@/lib/verify-email-copy";
+import { writeRefused } from "@/lib/error-tag";
 
 // Tenant Stripe Connect (Express) management. Connecting the org's own Stripe
 // account (bank/payout/identity onboarding) is an owner-level financial action,
@@ -346,7 +347,7 @@ export const auditClientCardRefs = createServerFn({ method: "POST" })
       .select("id, display_name, stripe_customer_id")
       .eq("organization_id", orgId)
       .not("stripe_customer_id", "is", null);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "auditClientCardRefs");
 
     const cleared: string[] = [];
     let checked = 0;

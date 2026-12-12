@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { accessNotChecked } from "@/lib/admin-load-error";
@@ -49,8 +49,8 @@ export const listPlatformAddonsAdmin = createServerFn({ method: "GET" })
         .select("addon_id")
         .eq("status", "active"),
     ]);
-    if (catalogRes.error) throw new Error(catalogRes.error.message);
-    if (subsRes.error) throw new Error(subsRes.error.message);
+    if (catalogRes.error) throw readRefused(catalogRes.error, "listPlatformAddonsAdmin");
+    if (subsRes.error) throw readRefused(subsRes.error, "listPlatformAddonsAdmin");
 
     const counts = new Map<string, number>();
     for (const s of subsRes.data ?? []) {

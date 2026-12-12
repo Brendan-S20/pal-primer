@@ -22,6 +22,7 @@ import {
   serverFnOpenWhenLocked,
   type AccountLock,
 } from "@/lib/account-lock";
+import { pageReadRefused } from "@/lib/portal-error";
 
 const ORG_LOCK_COLUMNS =
   "plan_status, billing_status, trial_ends_at, stripe_subscription_id, created_at, is_comped, current_period_end, suspended_at";
@@ -50,7 +51,7 @@ export async function lockForOrgOrThrow(
     .select(ORG_LOCK_COLUMNS)
     .eq("id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "lockForOrgOrThrow");
   return accountLockFor(data ?? null, now);
 }
 
