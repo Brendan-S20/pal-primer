@@ -82,6 +82,7 @@ const empty: SyncResult = {
   dropped: 0,
   deadLettered: 0,
   deadLetteredVisitIds: [],
+  deadLetteredClockOut: false,
   droppedVisitIds: [],
   alreadyRunning: false,
 };

@@ -108,7 +108,7 @@ describe("the message that sends a tech back to a house names the house", () => 
   // 2026-10-09; My Day still supplies the names (visitNames).
   it("puts a client name on both toasts", () => {
     const page = strip(read("src/components/QueueSync.tsx"));
-    expect(page).toMatch(/description: namesFor\(res\.deadLetteredVisitIds\)/);
+    expect(page).toMatch(/:\s*namesFor\(res\.deadLetteredVisitIds\)/);
     expect(page).toMatch(/description: namesFor\(res\.droppedVisitIds\)/);
   });
 

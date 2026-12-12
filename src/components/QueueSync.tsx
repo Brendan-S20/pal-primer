@@ -101,7 +101,11 @@ export function QueueSyncProvider({ children }: { children: ReactNode }) {
         // redo it -- so it names the stop.
         toast.error(tRef.current("sync.deadLettered", { count: res.deadLettered }), {
           duration: 12_000,
-          description: namesFor(res.deadLetteredVisitIds),
+          // A clock tap has no visit to name, so a refused clock-out says so
+          // in the clock's own words (clock.clockOut, already on screen).
+          description: res.deadLetteredClockOut
+            ? tRef.current("clock.clockOut")
+            : namesFor(res.deadLetteredVisitIds),
         });
         qc.invalidateQueries({ queryKey: ["my-day"] });
       }
