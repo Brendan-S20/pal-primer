@@ -127,7 +127,12 @@ describe("owner read paths", () => {
   it.each(["organizations", "clients", "visits", "staff", "qc_tickets", "payments", "review_items", "invoices"])(
     "does not turn a failed %s dashboard read into zero", async (table) => {
       state.errors.add(table);
-      await expect(getDashboardSummary()).rejects.toThrow(`${table} unavailable`);
+      // review_items keeps only our own full sentences; the rest keep this stub's.
+      await expect(getDashboardSummary()).rejects.toThrow(
+        table === "review_items"
+          ? "This page didn't load. Check your connection and try again."
+          : `${table} unavailable`,
+      );
     },
   );
 
@@ -153,7 +158,7 @@ describe("owner read paths", () => {
     "does not publish a roster with invented aggregates when %s fails", async (table) => {
       state.tables.clients = [{ id: "client", active: true }];
       state.errors.add(table);
-      await expect(listClients()).rejects.toThrow(`${table} unavailable`);
+      await expect(listClients()).rejects.toThrow("This page didn't load. Check your connection and try again.");
     },
   );
 

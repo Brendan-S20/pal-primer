@@ -139,7 +139,7 @@ describe("a second batch of office saves the database refused says it did not sa
   }
 });
 
-// The 75 writes, by function: each throws writeRefused, so the database's text
+// The office writes, and the reads inside them, by function: each throws writeRefused, so the database's text
 // never reaches a toast. Read straight from the source because many of these
 // stop at a precondition before the write and cannot be reached by a stub.
 const SITES: Array<[string, string, number]> = [
@@ -152,23 +152,23 @@ const SITES: Array<[string, string, number]> = [
   ["campaigns", "saveCampaignDraft", 2],
   ["campaigns", "deleteCampaignDraft", 1],
   ["clients", "onboardClient", 5],
-  ["clients", "deleteClientIfNoHistory", 2],
-  ["concerns", "linkRecleanVisit", 1],
-  ["concerns", "linkOneOffBooking", 1],
+  ["clients", "deleteClientIfNoHistory", 4],
+  ["concerns", "linkRecleanVisit", 3],
+  ["concerns", "linkOneOffBooking", 3],
   ["digest", "updateDigestSettings", 1],
   ["directory-photos", "addMyDirectoryPhoto", 1],
   ["directory-photos", "updateMyDirectoryPhoto", 1],
   ["directory-photos", "removeMyDirectoryPhoto", 1],
   ["expenses", "createExpense", 1],
-  ["expenses", "updateExpense", 1],
+  ["expenses", "updateExpense", 2],
   ["expenses", "deleteExpense", 1],
   ["expenses", "setMileageRate", 1],
   ["groom", "deleteServiceSizeRule", 1],
   ["imports", "markSuperseded", 1],
   ["imports", "previewImport", 2],
-  ["invoices", "createInvoicePaymentIntent", 1],
+  ["invoices", "createInvoicePaymentIntent", 3],
   ["invoices", "resumeAutopay", 1],
-  ["messages", "sendSmsToClient", 1],
+  ["messages", "sendSmsToClient", 3],
   ["org", "setPortalSlug", 1],
   ["payment-methods", "setDefaultPaymentMethod", 1],
   ["payment-methods", "createSetupIntentForClient", 1],
@@ -176,40 +176,40 @@ const SITES: Array<[string, string, number]> = [
   ["processing-fee", "setProcessingFeePassThrough", 1],
   ["processing-fee", "attestCardSurcharge", 1],
   ["profile", "setMyAvatar", 1],
-  ["properties", "createProperty", 1],
-  ["properties", "updateProperty", 1],
+  ["properties", "createProperty", 2],
+  ["properties", "updateProperty", 2],
   ["properties", "updatePropertyBoundary", 1],
-  ["properties", "setPropertyZoneOverride", 1],
+  ["properties", "setPropertyZoneOverride", 2],
   ["properties", "setPropertyEstimateOverride", 1],
   ["push", "unsubscribeStaffNativePush", 1],
   ["quotes", "markQuoteConverted", 1],
-  ["quotes", "invoiceQuoteOneTimeCharges", 1],
+  ["quotes", "invoiceQuoteOneTimeCharges", 3],
   ["reviews", "updateReviewSettings", 1],
   ["subscriptions", "createSubscriptionPlans", 1],
   ["subscriptions", "trimSeriesVisits", 1],
   ["subscriptions", "updateSubscription", 1],
   ["subscriptions", "pauseSubscription", 1],
-  ["subscriptions", "deleteDraftSubscription", 2],
+  ["subscriptions", "deleteDraftSubscription", 4],
   ["texting-registration", "saveTextingDraft", 2],
   ["tips", "setTipsEnabled", 1],
-  ["units", "createUnit", 1],
-  ["units", "unitIncidentAddonServiceId", 1],
-  ["units", "logUnitIncident", 2],
-  ["users", "createOrgInvite", 3],
+  ["units", "createUnit", 2],
+  ["units", "unitIncidentAddonServiceId", 2],
+  ["units", "logUnitIncident", 4],
+  ["users", "createOrgInvite", 5],
   ["users", "setStaffRouting", 1],
-  ["webhooks", "createWebhookEndpoint", 2],
+  ["webhooks", "createWebhookEndpoint", 3],
   ["webhooks", "updateWebhookEndpoint", 1],
   ["webhooks", "rotateWebhookSecret", 2],
   ["webhooks", "deleteWebhookEndpoint", 1],
   ["webhooks", "sendWebhookTest", 1],
   ["zones", "createZone", 1],
-  ["zones", "updateZone", 1],
+  ["zones", "updateZone", 2],
   ["zones", "deleteZone", 1],
 ];
 
 describe("every office write whose callers now show readableError throws writeRefused", () => {
-  it("covers 78 writes (75, plus the 3 calls added in the same functions)", () => {
-    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(78);
+  it("covers 104 writes and the reads inside them", () => {
+    expect(SITES.reduce((n, [, , c]) => n + c, 0)).toBe(104);
   });
 
   it.each(SITES)("%s %s throws writeRefused at %i write(s)", (file, name, count) => {

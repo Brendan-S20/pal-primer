@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { writeRefused, readRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused, isDatabaseOwnText } from "@/lib/error-tag";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -81,6 +81,7 @@ import {
 } from "@/lib/import-commit-guard";
 import { reportNotForImport } from "@/lib/import-file-table";
 import { errorTag } from "@/lib/error-tag";
+import { saveNotFinished, NOT_SAVED_MESSAGE } from "@/lib/portal-error";
 
 // Bulk import creates/overwrites client data — every function in this file
 // is gated on manage_imports, matching the /imports route boundary.
@@ -1652,6 +1653,14 @@ async function storedRowsHash(
   );
 }
 
+/** A failed row's reason is shown on the import screen: a sentence of ours is
+ *  kept, the database's own text becomes NOT_SAVED_MESSAGE. */
+function plainReason(reason: string): string {
+  if (!isDatabaseOwnText(reason)) return reason;
+  console.error("import: a row was refused by the database");
+  return NOT_SAVED_MESSAGE;
+}
+
 /**
  * Another batch of this business that already committed (or is committing)
  * the same file, or null. By content_hash first; a batch from before the
@@ -1676,7 +1685,7 @@ async function findCommittedTwin(
     // An undone batch no longer counts as having imported the file (#857).
     .is("undone_at", null)
     .limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "findCommittedTwin");
   if (same?.length) return same[0];
 
   const filename = batch.filename;
@@ -2137,7 +2146,7 @@ export const previewImport = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", batchId)
       .single();
-    if (previewError) throw new Error(previewError.message);
+    if (previewError) throw readRefused(previewError, "previewImport");
     if (!preview) throw new Error("Import preview was not found.");
     const twin = await findCommittedTwin(supabase, orgId, { ...preview, total: data.rows.length });
     if (twin) await markSuperseded(supabase, batchId, twin.id);
@@ -2190,7 +2199,7 @@ async function recordCommitFailure(
   },
   e: unknown,
 ) {
-  const message = (e as Error)?.message || "The import stopped with an error.";
+  const message = plainReason((e as Error)?.message || "The import stopped with an error.");
   const { error } = await supabase
     .from("import_batches")
     .update({
@@ -2216,7 +2225,7 @@ export const commitImport = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", data.batchId)
       .maybeSingle();
-    if (bErr) throw new Error(bErr.message);
+    if (bErr) throw saveNotFinished("commitImport", bErr);
     if (!batch || batch.organization_id !== orgId) throw new Error(IMPORT_NOT_FOUND);
     const refusal = commitRefusal(batch);
     if (refusal) throw new Error(refusalMessage(refusal));
@@ -2366,13 +2375,13 @@ export const commitImport = createServerFn({ method: "POST" })
           )
           .select("id")
           .single();
-        if (iErr) throw iErr;
+        if (iErr) throw saveNotFinished("commitImport", iErr);
         const { error: lErr } = await supabase
           .from("invoice_line_items")
           .insert({ invoice_id: inv.id, description, amount_cents: amountCents });
         if (lErr) {
           await supabase.from("invoices").delete().eq("id", inv.id);
-          throw lErr;
+          throw saveNotFinished("commitImport", lErr);
         }
         return inv.id as string;
       };
@@ -2390,7 +2399,7 @@ export const commitImport = createServerFn({ method: "POST" })
           supabase.from("services").select("id, name, service_line").eq("organization_id", orgId),
           supabase.from("organizations").select("service_lines").eq("id", orgId).maybeSingle(),
         ]);
-        if (svcErr) throw new Error(svcErr.message);
+        if (svcErr) throw saveNotFinished("commitImport", svcErr);
         serviceCatalog.push(...((svc ?? []) as ImportService[]));
         orgLines = serviceLinesOrDefault(orgRow?.service_lines);
       }
@@ -2421,7 +2430,8 @@ export const commitImport = createServerFn({ method: "POST" })
               `"${draft.name}" is not one of your services yet, and adding services needs the pricing permission. Add it in Settings → Services first, or ask an owner to.`,
             );
           }
-          throw new Error(`Could not add the service "${draft.name}": ${error.message}`);
+          console.error("import: could not add a service", errorTag(error));
+          throw new Error(`Could not add the service "${draft.name}".`);
         }
         const made = ins as ImportService;
         serviceCatalog.push(made);
@@ -2533,7 +2543,8 @@ export const commitImport = createServerFn({ method: "POST" })
       let openingBalances = 0;
       const skips: { rowId: string; action: string; targetId: string }[] = [];
       const failedClientIds = new Set<string>();
-      const failRow = async (rowId: string, action: string, reason: string) => {
+      const failRow = async (rowId: string, action: string, raw: string) => {
+        const reason = plainReason(raw);
         failed += 1;
         rowErrors.set(reason, (rowErrors.get(reason) ?? 0) + 1);
         await markRowFailed(supabase, rowId, action, reason);
@@ -2719,7 +2730,7 @@ export const commitImport = createServerFn({ method: "POST" })
             await writeOpeningBalance(b.clientId, b.cents, null, null);
             openingBalances += 1;
           } catch (e) {
-            const reason = (e as Error)?.message ?? String(e);
+            const reason = plainReason((e as Error)?.message ?? String(e));
             rowErrors.set(reason, (rowErrors.get(reason) ?? 0) + 1);
             await supabase
               .from("import_rows")
@@ -2822,7 +2833,7 @@ export const commitImport = createServerFn({ method: "POST" })
               .update({ breed: m.breed })
               .eq("organization_id", orgId)
               .eq("id", blankBreed);
-            if (bErr) throw bErr;
+            if (bErr) throw saveNotFinished("commitImport", bErr);
             updated += 1;
             continue;
           }
@@ -2900,7 +2911,7 @@ export const commitImport = createServerFn({ method: "POST" })
                 notes: m.notes,
                 ...(m.tags?.length ? { tags: m.tags } : {}),
               }).eq("id", row.target_id);
-              if (uErr) throw uErr;
+              if (uErr) throw saveNotFinished("commitImport", uErr);
               updated += 1;
             }
           } else if (entity === "properties") {
@@ -2940,7 +2951,7 @@ export const commitImport = createServerFn({ method: "POST" })
                   zone_id: propZoneId,
                 })
                 .select("id").single();
-              if (cErr) throw cErr;
+              if (cErr) throw saveNotFinished("commitImport", cErr);
               await supabase.from("import_rows").update({ target_id: ins.id }).eq("id", row.id);
               created += 1;
               // No coordinates on this path: "Geocode addresses" pins it later
@@ -2959,7 +2970,7 @@ export const commitImport = createServerFn({ method: "POST" })
                 .order("created_at", { ascending: true })
                 .limit(1)
                 .maybeSingle();
-              if (pErr) throw pErr;
+              if (pErr) throw saveNotFinished("commitImport", pErr);
               if (!prop) throw new Error("Client has no property; import a property first");
               const { data: ins, error: cErr } = await supabase
                 .from("dogs")
@@ -2972,7 +2983,7 @@ export const commitImport = createServerFn({ method: "POST" })
                   notes: joinNotes(m.notes, extrasSummary(sourceLabel, m.extras)),
                 })
                 .select("id").single();
-              if (cErr) throw cErr;
+              if (cErr) throw saveNotFinished("commitImport", cErr);
               await supabase.from("import_rows").update({ target_id: ins.id }).eq("id", row.id);
               created += 1;
             }
@@ -3032,7 +3043,7 @@ export const commitImport = createServerFn({ method: "POST" })
                 )
                 .select("id")
                 .single();
-              if (sErr) throw sErr;
+              if (sErr) throw saveNotFinished("commitImport", sErr);
               await supabase.from("import_rows").update({ target_id: ins.id }).eq("id", row.id);
               created += 1;
               // "Per visit" in the file is both the plan's cadence (postpaid)
@@ -3054,7 +3065,10 @@ export const commitImport = createServerFn({ method: "POST" })
                     .limit(1)
                     .maybeSingle();
                   if (planErr)
-                    throw new Error(`Could not check for another active plan: ${planErr.message}`);
+                    {
+                    console.error("import: could not check for another plan", errorTag(planErr));
+                    throw new Error("Could not check for another active plan.");
+                  }
                   if (otherPlan) {
                     warnings.push(
                       `Billing frequency was kept for ${clientLabel} because the client has another active plan. Check the client's billing settings.`,
@@ -3065,13 +3079,13 @@ export const commitImport = createServerFn({ method: "POST" })
                       .update({ billing_frequency: m.billing_frequency })
                       .eq("organization_id", orgId)
                       .eq("id", row.target_id);
-                    if (bfErr) throw bfErr;
+                    if (bfErr) throw saveNotFinished("commitImport", bfErr);
                   }
                 } catch (e) {
-                  const reason = (e as Error)?.message ?? String(e);
+                  const reason = plainReason((e as Error)?.message ?? String(e));
                   console.error("import: billing frequency not set", reason);
                   warnings.push(
-                    `Billing frequency was not changed for ${clientLabel}: ${reason}. Check the client's billing settings.`,
+                    `Billing frequency was not changed for ${clientLabel}: ${reason.replace(/\.$/, "")}. Check the client's billing settings.`,
                   );
                 }
               }
@@ -3125,7 +3139,7 @@ export const commitImport = createServerFn({ method: "POST" })
           }
         } catch (e: any) {
           failed += 1;
-          const reason = e?.message ?? String(e);
+          const reason = plainReason(e?.message ?? String(e));
           rowErrors.set(reason, (rowErrors.get(reason) ?? 0) + 1);
           await markRowFailed(supabase, row.id, row.action, reason);
         }
@@ -3264,7 +3278,7 @@ async function signedClientCount(
         .range(from, from + 999);
       // Before the agreements migration runs there is nothing signed.
       if (agreementsNotSetUp(error)) return 0;
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "signedClientCount");
       for (const row of data ?? []) found.add(row.client_id);
       if ((data?.length ?? 0) < 1000) break;
     }
@@ -3377,7 +3391,7 @@ export const undoImport = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", data.batchId)
       .maybeSingle();
-    if (bErr) throw new Error(bErr.message);
+    if (bErr) throw writeRefused(bErr, "undoImport");
     if (!batch || batch.organization_id !== orgId) throw new Error(IMPORT_NOT_FOUND);
     const usage = await importUsage(supabase, orgId, batch);
     const refusal = undoRefusal(batch, usage);
@@ -3440,7 +3454,7 @@ export const retryImport = createServerFn({ method: "POST" })
       .eq("id", data.batchId)
       .eq("organization_id", orgId)
       .single();
-    if (bErr) throw new Error(bErr.message);
+    if (bErr) throw writeRefused(bErr, "retryImport");
 
     let wroteClients = false;
     if ((batch.entity ?? "clients") === "clients") {
@@ -3449,7 +3463,7 @@ export const retryImport = createServerFn({ method: "POST" })
         .select("id", { count: "exact", head: true })
         .eq("organization_id", orgId)
         .eq("import_batch_id", batch.id);
-      if (cErr) throw new Error(cErr.message);
+      if (cErr) throw writeRefused(cErr, "retryImport");
       wroteClients = (count ?? 0) > 0;
     }
     const refusal = retryRefusal(batch, wroteClients);

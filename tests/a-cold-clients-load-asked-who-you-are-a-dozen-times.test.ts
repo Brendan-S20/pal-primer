@@ -105,7 +105,9 @@ describe("the caller lookup, shared within one request (#900)", () => {
   it("does not remember a lookup that failed", async () => {
     const { client, reads } = fakeClient({ failFirst: true });
     shareCallerLookups(client);
-    await expect(resolveCaller(client, "u1")).rejects.toThrow("connection reset");
+    await expect(resolveCaller(client, "u1")).rejects.toThrow(
+      "This page didn't load. Check your connection and try again.",
+    );
     await expect(resolveCaller(client, "u1")).resolves.toEqual({ orgId: "org-1", role: "owner" });
     expect(reads.roles).toBe(2);
   });
@@ -181,6 +183,8 @@ describe("fetchAllPagesCounted (#900)", () => {
       from === 0
         ? { data: Array.from({ length: 1000 }, (_, k) => k), error: null, count: 3000 }
         : { data: null, error: { message: "boom" } };
-    await expect(fetchAllPagesCounted<number>(build)).rejects.toThrow("boom");
+    await expect(fetchAllPagesCounted<number>(build)).rejects.toThrow(
+      "This page didn't load. Check your connection and try again.",
+    );
   });
 });

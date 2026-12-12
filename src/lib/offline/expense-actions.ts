@@ -32,6 +32,7 @@ import {
   type QueuedExpenseFields,
 } from "@/lib/offline/queue";
 import { receiptPath } from "@/lib/expenses";
+import { writeRefused } from "@/lib/error-tag";
 
 export type SendExpense = (args: {
   data: {
@@ -80,7 +81,7 @@ export async function logExpenseOrQueue(opts: {
           .from("expense-receipts")
           // upsert: the replay may write these same bytes to this same name.
           .upload(path, photo.file, { contentType: photo.contentType, upsert: true });
-        if (error) throw error;
+        if (error) throw writeRefused(error, "logExpenseOrQueue");
       }
       await opts.send({
         data: {

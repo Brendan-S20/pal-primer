@@ -40,6 +40,7 @@ import { effectiveQuoteStatus, quoteNumberLabel, quoteRecipientName } from "@/li
 import { renderInvoicePdf, type InvoicePdfModel } from "@/lib/pdf/invoice-pdf";
 import { renderQuotePdf, type QuotePdfModel } from "@/lib/pdf/quote-pdf";
 import { pdfFileName } from "@/lib/pdf/pdf-writer";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type PdfFile = { filename: string; bytes: Uint8Array };
 
@@ -112,7 +113,7 @@ export async function invoicePdfForRow(
       .order("created_at"),
     db.from("payments").select("id, amount_cents, status").eq("invoice_id", inv.id),
   ]);
-  if (linesRes.error) throw new Error(linesRes.error.message);
+  if (linesRes.error) throw pageReadRefused(linesRes.error, "invoicePdfForRow");
   const pays = (
     (paysRes.data ?? []) as Array<{ id: string; amount_cents: number; status: string }>
   ).filter((p) => (RECEIVED_PAYMENT_STATUSES as readonly string[]).includes(p.status));
@@ -198,7 +199,7 @@ export async function staffInvoicePdf(
     .eq("id", invoiceId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "staffInvoicePdf");
   if (!data) throw new Error("Invoice not found");
   return invoicePdfForRow(supabase, data as InvoicePdfRow, { includeEmail: true });
 }
@@ -214,7 +215,7 @@ export async function publicInvoicePdf(admin: Db, token: string): Promise<PdfFil
     .select(INVOICE_PDF_SELECT)
     .eq("public_token", token)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "publicInvoicePdf");
   if (!data) return null;
   const inv = data as InvoicePdfRow;
   // getPublicInvoice's safety net, for the same reason: the customer may
@@ -241,7 +242,7 @@ export async function portalInvoicePdf(
     .select(INVOICE_PDF_SELECT)
     .eq("id", invoiceId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "portalInvoicePdf");
   // Same answer for "no such invoice" and "somebody else's invoice".
   if (!data || (data as InvoicePdfRow).client_id !== session.clientId)
     throw new Error("Invoice not found");
@@ -289,7 +290,7 @@ export async function staffQuotePdf(
     .eq("id", quoteId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "staffQuotePdf");
   if (!q) throw new Error("Quote not found");
   const [{ data: lines, error: lErr }, { data: org }] = await Promise.all([
     supabase
@@ -304,7 +305,7 @@ export async function staffQuotePdf(
       .eq("id", orgId)
       .maybeSingle(),
   ]);
-  if (lErr) throw new Error(lErr.message);
+  if (lErr) throw pageReadRefused(lErr, "staffQuotePdf");
   const tz = (org?.timezone as string | null) || DEFAULT_ORG_TIMEZONE;
   const client = one(q.clients as any) as {
     display_name?: string | null;

@@ -177,7 +177,7 @@ export const logStationService = createServerFn({ method: "POST" })
       _photo_url: data.photoUrl ?? undefined,
       _serviced_at: data.servicedAt ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "logStationService");
     return { id: id as string };
   });
 

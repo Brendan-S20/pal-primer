@@ -29,6 +29,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { addDaysToDay } from "@/lib/reclean";
 import { invoicesAtCompletion, voidedInvoiceCount } from "@/lib/visit-invoicing";
+import { readRefused } from "@/lib/error-tag";
 
 type Db = SupabaseClient;
 
@@ -76,7 +77,7 @@ export async function invoiceVisitAtCompletion(
     )
     .eq("id", p.visitId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "invoiceVisitAtCompletion");
   if (!row) return { invoiced: false, reason: "visit not found" };
   const one = <T>(x: T | T[] | null | undefined): T | null =>
     Array.isArray(x) ? (x[0] ?? null) : (x ?? null);

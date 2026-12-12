@@ -17,6 +17,9 @@ import {
   reencodeLogo,
 } from "@/lib/org-logo";
 import { logoUrlProblem, normalizeLogoUrl } from "@/lib/branding-form";
+import { writeRefused } from "@/lib/error-tag";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export function LogoField({
   value,
@@ -60,11 +63,11 @@ export function LogoField({
       const { error } = await supabase.storage
         .from(ORG_LOGO_BUCKET)
         .upload(path, png, { contentType: "image/png", upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "uploadLogo");
       onChange(supabase.storage.from(ORG_LOGO_BUCKET).getPublicUrl(path).data.publicUrl);
       toast.success("Logo uploaded. Press Save branding to use it.");
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : "The upload did not finish. Try again.");
+      setProblem(readableError(err, i18n.t("common.notSaved")));
     } finally {
       setUploading(false);
       onBusy(false);

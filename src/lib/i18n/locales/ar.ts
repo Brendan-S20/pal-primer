@@ -1105,7 +1105,6 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
     deleted: "تم الحذف",
     facilityAdded: "تمت إضافة المرفق",
     orgLoading: "ما زال تحميل مؤسستك جاريًا. حاول مجددًا بعد ثانية.",
-    receiptUploadFailed: "فشل رفع الإيصال: {{message}}",
   },
   alerts: {
     subtitle: "النشاط الأخير. تُحذف التنبيهات تلقائيًا بعد 30 يومًا.",

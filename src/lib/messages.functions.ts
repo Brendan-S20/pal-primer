@@ -87,7 +87,7 @@ export const sendSmsToClient = createServerFn({ method: "POST" })
       .select("id, organization_id, primary_phone, sms_opt_out, display_name, comms_paused")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "sendSmsToClient");
     if (!client.primary_phone) throw new Error("Client has no phone number on file");
     if (client.sms_opt_out) throw new Error("Client has opted out of SMS (STOP). Cannot send.");
     // Consent, not just the absence of a refusal. `sms_opt_out` only ever went
@@ -99,7 +99,7 @@ export const sendSmsToClient = createServerFn({ method: "POST" })
       "client_may_be_texted",
       { _client_id: data.clientId },
     );
-    if (cErrConsent) throw new Error(cErrConsent.message);
+    if (cErrConsent) throw writeRefused(cErrConsent, "sendSmsToClient");
     if (!mayText) {
       throw new Error(
         "No texting consent on file for this client. Ask them to opt in from their portal, or record their consent on the client page.",
@@ -212,7 +212,7 @@ export const sendVisitStatusSms = createServerFn({ method: "POST" })
       .select("id, client_id, scheduled_on, organization_id, clients(display_name), properties(visit_contact_name, visit_contact_phone)")
       .eq("id", data.visitId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendVisitStatusSms");
     // P3.5: a property can name its own on-site contact (tenant, property
     // manager) — visit-lifecycle texts go to them when set; billing texts
     // stay with the client's primary contact.
@@ -248,7 +248,7 @@ export const sendVisitStatusSms = createServerFn({ method: "POST" })
       .select("id, organization_id, primary_phone, sms_opt_out, comms_paused")
       .eq("id", v.client_id!)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "sendVisitStatusSms");
     const destPhone = propContact?.visit_contact_phone || client.primary_phone;
     if (!destPhone) throw new Error("No phone number on file for this visit's contact or the client");
     // Account-level opt-out covers the property contact too — conservative on
@@ -263,7 +263,7 @@ export const sendVisitStatusSms = createServerFn({ method: "POST" })
       "client_may_be_texted",
       { _client_id: v.client_id! },
     );
-    if (cErrConsent) throw new Error(cErrConsent.message);
+    if (cErrConsent) throw writeRefused(cErrConsent, "sendVisitStatusSms");
     if (!mayText) {
       throw new Error(
         "No texting consent on file for this client. Ask them to opt in from their portal, or record their consent on the client page.",

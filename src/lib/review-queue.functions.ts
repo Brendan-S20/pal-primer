@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -83,7 +83,7 @@ export const listReviewItems = createServerFn({ method: "POST" })
     if (data.status !== "all") q = q.eq("status", data.status);
 
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listReviewItems");
 
     // Enrich visit-backed items with who and when, so the list is scannable.
     // One extra query rather than N — a review queue that takes a round-trip

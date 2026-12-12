@@ -5,8 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
 import { humanizeRole } from "@/lib/humanize";
-import { errorTag, writeNotSaved } from "@/lib/error-tag";
+import { errorTag, writeNotSaved, readRefused } from "@/lib/error-tag";
 import { accessNotChecked } from "@/lib/admin-load-error";
+import { saveNotFinished, pageReadRefused } from "@/lib/portal-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -73,7 +74,7 @@ export const listPlatformInvites = createServerFn({ method: "GET" })
       .from("platform_invites")
       .select("*, organizations:organization_id(name)")
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformInvites");
 
     const inviterIds = Array.from(new Set((data ?? []).map((r) => r.invited_by).filter(Boolean))) as string[];
     const emails = new Map<string, string>();
@@ -361,7 +362,7 @@ export const checkInviteReadiness = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("organization_id, role")
       .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "checkInviteReadiness");
     type Membership = { organization_id: string | null; role: string | null };
     const memberships = ((roles ?? []) as Membership[]).filter(
       (r): r is { organization_id: string; role: string | null } => !!r.organization_id,
@@ -402,7 +403,7 @@ export const acceptPlatformInvite = createServerFn({ method: "POST" })
       .select("id, email, role, organization_id, organization_name, expires_at, accepted_at, revoked_at")
       .eq("token", data.token)
       .maybeSingle();
-    if (invErr) throw new Error(invErr.message);
+    if (invErr) throw saveNotFinished("acceptPlatformInvite", invErr);
     if (!inv) throw new Error("Invite not found.");
     if (inv.accepted_at) throw new Error("Invite already accepted.");
     if (inv.revoked_at) throw new Error("Invite was revoked.");
@@ -420,7 +421,7 @@ export const acceptPlatformInvite = createServerFn({ method: "POST" })
         .insert({ name: orgName, billing_status: "free" })
         .select("id")
         .single();
-      if (orgErr) throw new Error(orgErr.message);
+      if (orgErr) throw saveNotFinished("acceptPlatformInvite", orgErr);
       organizationId = org.id;
     }
 
@@ -435,7 +436,7 @@ export const acceptPlatformInvite = createServerFn({ method: "POST" })
         } as any,
         { onConflict: "user_id,organization_id,role" as any },
       );
-    if (roleErr) throw new Error(roleErr.message);
+    if (roleErr) throw saveNotFinished("acceptPlatformInvite", roleErr);
     // A membership now exists; the signup marker must not outlive it (#765).
     const { clearSignupMarker } = await import("@/lib/signup-marker");
     await clearSignupMarker(supabaseAdmin, context.userId);
@@ -463,6 +464,6 @@ export const listOrgsMinimal = createServerFn({ method: "GET" })
       .is("deleted_at", null)
       .order("name", { ascending: true })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listOrgsMinimal");
     return { rows: (data ?? []) as { id: string; name: string }[] };
   });

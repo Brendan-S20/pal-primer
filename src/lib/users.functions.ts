@@ -326,7 +326,7 @@ type TeamMember = { email: string | null; role: string | null; active: boolean |
  *  two roles list_org_users answers. */
 async function teamMembers(supabase: any, orgId: string): Promise<TeamMember[]> {
   const { data, error } = await supabase.rpc("list_org_users", { _org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "teamMembers");
   return (data ?? []) as TeamMember[];
 }
 
@@ -367,7 +367,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       .select("id, email, role, token, expires_at, created_at")
       .eq("organization_id", orgId)
       .eq("status", "pending");
-    if (pendingError) throw new Error(pendingError.message);
+    if (pendingError) throw writeRefused(pendingError, "createOrgInvite");
     const decision = inviteDecision({
       email,
       role: data.role,
@@ -378,7 +378,7 @@ export const createOrgInvite = createServerFn({ method: "POST" })
       pending: ((pendingRows ?? []) as any[]).filter((i) => !hiddenFrom(callerRole, i.role)),
       replace: data.replace === true,
     });
-    if (decision.kind === "refuse") throw new Error(decision.message);
+    if (decision.kind === "refuse") throw writeRefused(decision, "createOrgInvite");
     if (decision.kind === "ask") {
       // Nothing written. The Team page asks, and calls again with replace.
       return {
@@ -488,7 +488,7 @@ export const resendOrgInvite = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "resendOrgInvite");
     // Before anything else: a resend answers with the link.
     if (!invite || hiddenFrom(callerRole, invite.role)) throw new Error("Invite not found");
     if (invite.status !== "pending") throw new Error("Only pending invites can be resent");

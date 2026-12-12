@@ -5,7 +5,7 @@ const dir = "src/routes/_authenticated/";
 const files: Record<string, number> = {
   "dna.tsx": 8,
   "concerns.tsx": 6,
-  "profile.tsx": 4,
+  "profile.tsx": 5,
   "inventory.tsx": 5,
   "franchise.tsx": 5,
   "neighbors.tsx": 4,
@@ -22,8 +22,7 @@ describe("office save failures never show raw error text", () => {
       const wrapped = src.match(/toast\.error\(readableError\(e, i18n\.t\("common\.notSaved"\)\)\)/g) ?? [];
       expect(wrapped.length).toBe(count);
       const raw = src.match(/toast\.error\((\(e as Error\)|e)\.message\)/g) ?? [];
-      // profile.tsx keeps the password-reset link raw (needs wording).
-      expect(raw.length).toBe(file === "profile.tsx" ? 1 : 0);
+      expect(raw.length).toBe(0);
     });
   }
 });

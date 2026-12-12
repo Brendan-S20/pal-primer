@@ -30,6 +30,7 @@ import {
 } from "@/lib/route-inputs";
 import { routeMoves, type RouteMove, type VisitBefore } from "@/lib/route-moves";
 import { readWalkGroupAssignments } from "@/lib/walk-group-routing.server";
+import { saveNotFinished } from "@/lib/portal-error";
 
 export type DaySummaryRow = {
   staff_id: string;
@@ -95,7 +96,7 @@ export async function planDayRoutes(
     _day: args.day,
     _reassign: args.reassign,
   });
-  if (inErr) throw new Error(inErr.message);
+  if (inErr) throw saveNotFinished("planDayRoutes", inErr);
   const read = inputs as unknown as RouteDayInputs;
   // A pinned visit stays with its technician even when this run may move
   // work (#609). Then group walks, which pin their members to the walker.
@@ -180,7 +181,7 @@ export async function applyRoutePlans(
       honour_windows: p.honourWindows,
     })) as unknown as Json,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("applyRoutePlans", error);
   const out = (data ?? []) as Array<{
     day: string;
     ok: boolean;

@@ -48,6 +48,7 @@ import {
 import { titleHead } from "@/lib/page-title";
 import { readableError } from "@/lib/readable-error";
 import i18n from "@/lib/i18n";
+import { writeRefused } from "@/lib/error-tag";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => titleHead("Your account"),
@@ -116,7 +117,7 @@ function ProfilePage() {
       const { error } = await supabase.storage
         .from("avatars")
         .upload(path, compressed, { contentType, upsert: false });
-      if (error) throw new Error(`Upload failed: ${error.message}`);
+      if (error) throw writeRefused(error, "uploadAvatar");
       return avatarFn({ data: { path } });
     },
     onSuccess: () => {
@@ -151,7 +152,7 @@ function ProfilePage() {
   const resetPassword = useMutation({
     mutationFn: async () => resetFn({ data: { redirectTo: await passwordResetRedirectHere() } }),
     onSuccess: (r) => toast.success(`Password reset link sent to ${r.sentTo}.`),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   if (loading) {

@@ -5,6 +5,7 @@
 // is the one in lead-conversion.ts, asked in one place.
 
 import { leadConversionState, leadPets, type ConvertibleLead } from "@/lib/lead-conversion";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export const CONVERTIBLE_LEAD_COLUMNS =
   "id, organization_id, name, email, phone, company, location, dog_count, frequency, message, source, status, converted_client_id";
@@ -28,7 +29,7 @@ export async function loadLeadForConversion(
   leadId: string,
 ): Promise<ConvertibleLead> {
   const { data, error } = await supabase.from("leads").select("*").eq("id", leadId).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadLeadForConversion");
   if (!data || data.organization_id !== orgId) throw new Error("That lead was not found.");
   const lead: Record<string, unknown> = {};
   for (const k of CONVERTIBLE_LEAD_KEYS) if (k !== "organization_id") lead[k] = data[k] ?? null;

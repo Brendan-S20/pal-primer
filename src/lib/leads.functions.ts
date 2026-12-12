@@ -108,7 +108,7 @@ export const setLeadFormConfig = createServerFn({ method: "POST" })
       .select("lead_form_config")
       .eq("id", orgId)
       .maybeSingle();
-    if (readError) throw new Error(readError.message);
+    if (readError) throw writeRefused(readError, "setLeadFormConfig");
     const saved = normalizeFormConfig(org?.lead_form_config);
     const details = data.details ?? saved.details;
     const config = {
@@ -220,7 +220,7 @@ export const linkLeadToExistingClient = createServerFn({ method: "POST" })
       .eq("id", data.clientId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "linkLeadToExistingClient");
     if (!client) throw new Error("That client was not found.");
     if (!(await markLeadConverted(context.supabase, lead.id, client.id)))
       throw new Error("That lead has already been converted.");

@@ -7,6 +7,7 @@
 // the same `auditRowMatches` as before, applied after names are resolved.
 
 import { auditRowMatches } from "@/lib/platform-audit";
+import { readRefused } from "@/lib/error-tag";
 
 export const AUDIT_PAGE_SIZE = 50;
 /** Rows read per round while searching. Under PostgREST's 1000-row cap. */
@@ -63,7 +64,7 @@ function emailResolver(admin: any) {
           page,
           perPage: ACCOUNT_PAGE_SIZE,
         });
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "emailResolver");
         const users = data?.users ?? [];
         for (const u of users) known.set(u.id, u.email ?? null);
         exhausted = users.length < ACCOUNT_PAGE_SIZE;
@@ -112,7 +113,7 @@ export async function readAuditPage(admin: any, input: AuditPageInput): Promise<
       );
     }
     const { data, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "readAuditPage");
     return (data ?? []) as any[];
   };
 
@@ -127,7 +128,7 @@ export async function readAuditPage(admin: any, input: AuditPageInput): Promise<
         : Promise.resolve({ data: [], error: null }),
       lookUpEmails(actorIds),
     ]);
-    if (orgs.error) throw new Error(orgs.error.message);
+    if (orgs.error) throw readRefused(orgs.error, "readAuditPage");
     for (const o of orgs.data ?? []) orgNames.set(o.id, o.name);
 
     return audit.map((r) => ({

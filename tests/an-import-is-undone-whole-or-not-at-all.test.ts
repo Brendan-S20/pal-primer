@@ -413,7 +413,7 @@ describe("billed after each visit", () => {
     const result = await call(commitImport, { batchId });
     expect(result).toMatchObject({ created: 1, failed: 0, paused_plans: 1 });
     expect(result.warnings).toEqual([
-      expect.stringMatching(/Priya Sample.*Billing settings could not be saved/),
+      expect.stringMatching(/for Priya Sample: That didn't save\. Try again in a minute\. Check/),
     ]);
     expect(tables.clients[0].billing_frequency).toBe("monthly");
     expect(tables.import_rows[0]).toMatchObject({ action: "create", error: null });
@@ -434,7 +434,7 @@ describe("billed after each visit", () => {
     expect(result).toMatchObject({ created: 1, failed: 0 });
     expect(tables.clients[0].billing_frequency).toBe("monthly");
     expect(result.warnings).toEqual([
-      expect.stringMatching(/Priya Sample.*Plans could not be read/),
+      expect.stringMatching(/for Priya Sample: Could not check for another active plan\. Check/),
     ]);
     expect(tables.import_batches[0].stats.warnings).toEqual(result.warnings);
   });
@@ -453,7 +453,7 @@ describe("billed after each visit", () => {
     expect(page.batch.status).toBe("failed");
     expect(page.batch.stats).toMatchObject({ created: 1, failed: 0 });
     expect(page.batch.stats.warnings).toEqual([
-      expect.stringMatching(/Priya Sample.*Billing write refused/),
+      expect.stringMatching(/for Priya Sample: That didn't save\. Try again in a minute\. Check/),
     ]);
     expect(tables.subscriptions).toHaveLength(1);
   });

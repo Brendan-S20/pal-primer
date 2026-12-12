@@ -20,6 +20,7 @@
 // books that one.
 
 import { ONE_OFF_PRICE_SETTING, isZonePriced, servicePriceCents } from "@/lib/services";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type OneOffGridPrice = { cents: number; reason: null } | { cents: null; reason: string };
 
@@ -50,7 +51,7 @@ export async function oneOffGridPriceCents(
       )
       .eq("id", input.serviceId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "oneOffGridPriceCents");
     if (!data || data.organization_id !== input.orgId || !data.active)
       throw new Error("That service is not offered");
     service = data;
@@ -62,7 +63,7 @@ export async function oneOffGridPriceCents(
       .select("one_off_price_cents")
       .eq("id", input.orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "oneOffGridPriceCents");
     const cents = org?.one_off_price_cents as number | null | undefined;
     if (cents != null) return { cents, reason: null };
     const standard = await standardOneOffCents(db, input, (service as any)?.id ?? null);
@@ -78,7 +79,7 @@ export async function oneOffGridPriceCents(
     .select("id, organization_id, client:clients(account_type)")
     .eq("id", input.propertyId)
     .maybeSingle();
-  if (pErr) throw new Error(pErr.message);
+  if (pErr) throw pageReadRefused(pErr, "oneOffGridPriceCents");
   if (!prop || prop.organization_id !== input.orgId)
     throw new Error("That property is not in your organization");
   const client = Array.isArray(prop.client) ? prop.client[0] : prop.client;
@@ -93,7 +94,7 @@ export async function oneOffGridPriceCents(
     .eq("organization_id", input.orgId)
     .not("active", "is", false)
     .eq("species", "dog");
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "oneOffGridPriceCents");
   const cents = servicePriceCents(service as any, { pets: Math.max(1, count ?? 1) });
   return cents == null ? { cents: null, reason: NO_SERVICE_PRICE } : { cents, reason: null };
 }
@@ -112,7 +113,7 @@ async function standardOneOffCents(
     .select("id, organization_id, zone_id")
     .eq("id", input.propertyId)
     .maybeSingle();
-  if (pErr) throw new Error(pErr.message);
+  if (pErr) throw pageReadRefused(pErr, "standardOneOffCents");
   if (!prop || prop.organization_id !== input.orgId)
     throw new Error("That property is not in your organization");
   let zone: { base_price_cents: number | null; per_dog_addl_cents: number | null } | null = null;
@@ -122,7 +123,7 @@ async function standardOneOffCents(
       .select("id, organization_id, base_price_cents, per_dog_addl_cents, pricing_mode")
       .eq("id", prop.zone_id)
       .maybeSingle();
-    if (zErr) throw new Error(zErr.message);
+    if (zErr) throw pageReadRefused(zErr, "standardOneOffCents");
     // An area-priced zone has no one-visit figure without the yard's area;
     // its flat part is not offered as if it were the whole price.
     if (z && z.organization_id === input.orgId && (z.pricing_mode ?? "flat") === "flat") zone = z;
@@ -136,7 +137,7 @@ async function standardOneOffCents(
     .eq("organization_id", input.orgId)
     .not("active", "is", false)
     .eq("species", "dog");
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "standardOneOffCents");
   return rateVisitCents(rate, Math.max(1, count ?? 1));
 }
 

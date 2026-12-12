@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { readRefused } from "@/lib/error-tag";
 
 export const listClientActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -30,6 +31,6 @@ export const listClientActivity = createServerFn({ method: "GET" })
     if (data.subscriptionId) q = q.eq("subscription_id", data.subscriptionId);
     if (data.before) q = q.lt("created_at", data.before);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listClientActivity");
     return { entries: rows ?? [] };
   });

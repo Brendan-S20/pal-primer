@@ -698,7 +698,7 @@ export const reorderZones = createServerFn({ method: "POST" })
       .from("zones")
       .select("id, name, priority")
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reorderZones");
     const zones = (rows ?? []) as Array<{ id: string; name: string; priority: number }>;
     const known = new Set(zones.map((z) => z.id));
     const unknown = data.ids.filter((id) => !known.has(id));
@@ -760,7 +760,7 @@ export const updateZone = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .single();
-    if (exErr) throw new Error(exErr.message);
+    if (exErr) throw writeRefused(exErr, "updateZone");
 
     // Merged, not read from the patch: changing a flat zone to per_sqft
     // without touching the cap, and clearing the cap without touching the

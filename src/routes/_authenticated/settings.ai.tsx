@@ -58,7 +58,7 @@ function AiSettings() {
       if (r?.ok) toast.success(`AI is responding · ${r.model}`);
       else toast.error(r?.error ?? "AI check failed");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

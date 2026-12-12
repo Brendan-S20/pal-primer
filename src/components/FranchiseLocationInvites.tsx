@@ -52,7 +52,7 @@ export function FranchiseLocationInvites() {
         () => toast.error(`Couldn't copy. The link is ${link}`),
       ),
     onError: (e: Error) => {
-      toast.error(e.message);
+      toast.error(readableError(e, i18n.t("common.notSaved")));
       qc.invalidateQueries({ queryKey: ["franchise", "location-invites"] });
     },
   });

@@ -1,3 +1,4 @@
+import { pageReadRefused } from "@/lib/portal-error";
 // BUG-23 — the silent 1000-row cap.
 //
 // PostgREST returns at most 1000 rows and says nothing about it. There is no
@@ -34,7 +35,7 @@ export async function fetchAllPages<T>(build: (from: number, to: number) => any)
   const out: T[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await build(offset, offset + PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "fetchAllPages");
     const batch = (data ?? []) as T[];
     out.push(...batch);
     // A short page means the end. A full page means there may be more, even if
@@ -61,7 +62,7 @@ export async function fetchAllPagesConcurrently<T>(
   pagesAtOnce = 4,
 ): Promise<T[]> {
   const first = await build(0, PAGE - 1);
-  if (first.error) throw new Error(first.error.message);
+  if (first.error) throw pageReadRefused(first.error, "fetchAllPagesConcurrently");
   const out: T[] = [...((first.data ?? []) as T[])];
   if (out.length < PAGE) return out;
   for (let page = 1; ; page += pagesAtOnce) {
@@ -72,7 +73,7 @@ export async function fetchAllPagesConcurrently<T>(
       }),
     );
     for (const { data, error } of wave) {
-      if (error) throw new Error(error.message);
+      if (error) throw pageReadRefused(error, "fetchAllPagesConcurrently");
       const batch = (data ?? []) as T[];
       out.push(...batch);
       if (batch.length < PAGE) return out;
@@ -100,7 +101,7 @@ export async function fetchAllPagesCounted<T>(
   pagesAtOnce = 4,
 ): Promise<T[]> {
   const first = await build(0, PAGE - 1, true);
-  if (first.error) throw new Error(first.error.message);
+  if (first.error) throw pageReadRefused(first.error, "fetchAllPagesCounted");
   const out: T[] = [...((first.data ?? []) as T[])];
   if (out.length < PAGE) return out;
   const total: number | null = typeof first.count === "number" ? first.count : null;
@@ -114,7 +115,7 @@ export async function fetchAllPagesCounted<T>(
       }),
     );
     for (const { data, error } of wave) {
-      if (error) throw new Error(error.message);
+      if (error) throw pageReadRefused(error, "fetchAllPagesCounted");
       const batch = (data ?? []) as T[];
       out.push(...batch);
       if (batch.length < PAGE) return out;

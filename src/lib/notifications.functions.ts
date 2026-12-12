@@ -7,7 +7,7 @@ import { appOrigin } from "@/lib/app-origin";
 import { invoiceEmailDetails } from "@/lib/invoice-email-details";
 import { invoiceSendKey } from "@/lib/email/invoice-send-key";
 import type { EmailLogRow } from "@/lib/email/send-status";
-import { readRefused } from "@/lib/error-tag";
+import { readRefused, writeRefused } from "@/lib/error-tag";
 
 // Manually email an existing invoice to the client. With reminder: true the
 // same template renders as a payment reminder ("Reminder: …" subject), and
@@ -51,14 +51,14 @@ export const sendInvoiceEmail = createServerFn({ method: "POST" })
       .eq("id", data.invoiceId)
       .eq("organization_id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendInvoiceEmail");
     const inv = invRow;
     const { data: lineRows, error: lErr } = await supabase
       .from("invoice_line_items")
       .select("description, quantity, unit_amount_cents, amount_cents")
       .eq("invoice_id", inv.id)
       .order("created_at");
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw writeRefused(lErr, "sendInvoiceEmail");
     const recipient = async () => {
       const { data: recip } = await supabase
         .from("clients")

@@ -28,6 +28,7 @@ import { pageTitle, useDocumentTitle } from "@/lib/page-title";
 import { invalidateOnboardingStatus } from "@/hooks/useOnboardingStatus";
 import { readableError } from "@/lib/readable-error";
 import i18n from "@/lib/i18n";
+import { writeRefused } from "@/lib/error-tag";
 
 export const Route = createFileRoute("/_authenticated/waste-log")({
   head: () => ({ meta: [{ title: pageTitle("Waste log") }] }),
@@ -79,7 +80,7 @@ function WasteLogPage() {
           .from("waste-receipts")
           .upload(path, file, { contentType, upsert: false });
         // The storage error itself is shown as the server wrote it.
-        if (upErr) throw new Error(t("wasteLog.receiptUploadFailed", { message: upErr.message }));
+        if (upErr) throw writeRefused(upErr, "uploadWasteReceipt");
         photoUrl = path;
       }
       return createFn({ data: { ...v, photoUrl } });

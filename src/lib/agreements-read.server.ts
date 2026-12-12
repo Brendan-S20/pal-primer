@@ -1,5 +1,6 @@
 // Which of these clients still owe a signature on a required agreement.
 import { agreementsNotSetUp, toAgreement, unsigned } from "@/lib/agreements";
+import { readRefused } from "@/lib/error-tag";
 
 export async function loadUnsignedRequired(
   supabase: unknown,
@@ -8,7 +9,7 @@ export async function loadUnsignedRequired(
   const db = supabase as any;
   // The caller's own read of clients decides which of these they may ask about.
   const clients = await db.from("clients").select("id, organization_id").in("id", clientIds);
-  if (clients.error) throw new Error(clients.error.message);
+  if (clients.error) throw readRefused(clients.error, "loadUnsignedRequired");
   const rows = (clients.data ?? []) as { id: string; organization_id: string }[];
   if (!rows.length) return {};
 
@@ -19,7 +20,7 @@ export async function loadUnsignedRequired(
     .eq("active", true)
     .eq("required_before_first_visit", true);
   if (agreementsNotSetUp(agreements.error)) return {};
-  if (agreements.error) throw new Error(agreements.error.message);
+  if (agreements.error) throw readRefused(agreements.error, "loadUnsignedRequired");
   if (!agreements.data?.length) return {};
 
   const signed = await db
@@ -34,7 +35,7 @@ export async function loadUnsignedRequired(
       agreements.data.map((a: any) => a.id),
     );
   // A failed read must not read as "nobody has signed".
-  if (signed.error) throw new Error(signed.error.message);
+  if (signed.error) throw readRefused(signed.error, "loadUnsignedRequired");
 
   const out: Record<string, string[]> = {};
   for (const client of rows) {

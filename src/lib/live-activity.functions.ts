@@ -38,7 +38,7 @@ export const saveLiveActivityToken = createServerFn({ method: "POST" })
       .select("organization_id")
       .eq("user_id", userId)
       .maybeSingle();
-    if (staffErr) throw new Error(staffErr.message);
+    if (staffErr) throw writeRefused(staffErr, "saveLiveActivityToken");
     // Only somebody with a route has a route on their lock screen.
     if (!staff?.organization_id) return { saved: false };
 
@@ -104,7 +104,7 @@ export const mintLiveActivityActionToken = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .eq("active", true)
       .maybeSingle();
-    if (staffErr) throw new Error(staffErr.message);
+    if (staffErr) throw writeRefused(staffErr, "mintLiveActivityActionToken");
     if (!staff?.organization_id) return { minted: false as const };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

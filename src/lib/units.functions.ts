@@ -104,7 +104,7 @@ export const createUnit = createServerFn({ method: "POST" })
       .eq("id", data.propertyId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "createUnit");
     if (!prop) throw new Error("Property not found");
 
     const { data: row, error } = await (supabase as any)
@@ -186,7 +186,7 @@ async function unitIncidentAddonServiceId(supabase: any, orgId: string): Promise
     .eq("organization_id", orgId)
     .eq("code", "unit_incident")
     .maybeSingle();
-  if (sErr) throw new Error(sErr.message);
+  if (sErr) throw writeRefused(sErr, "unitIncidentAddonServiceId");
   if (existing) return existing.id as string;
   const { data: row, error } = await supabase
     .from("addon_services")
@@ -235,7 +235,7 @@ export const logUnitIncident = createServerFn({ method: "POST" })
       .eq("id", data.unitId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (uErr) throw new Error(uErr.message);
+    if (uErr) throw writeRefused(uErr, "logUnitIncident");
     if (!unit) throw new Error("Unit not found");
     const clientId = unit.properties?.client_id as string | undefined;
 
@@ -246,7 +246,7 @@ export const logUnitIncident = createServerFn({ method: "POST" })
         .select("id, unit_id")
         .eq("id", data.dogId)
         .maybeSingle();
-      if (dErr) throw new Error(dErr.message);
+      if (dErr) throw writeRefused(dErr, "logUnitIncident");
       if (!dog || dog.unit_id !== data.unitId) throw new Error("Dog not found in this unit");
     }
 

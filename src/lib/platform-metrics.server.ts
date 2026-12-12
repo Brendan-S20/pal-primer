@@ -10,6 +10,7 @@ import {
   type AddonForMrr,
   type PlatformSaasMetrics,
 } from "@/lib/platform-metrics";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export async function fetchPlatformSaasMetrics(
   supabaseAdmin: any,
@@ -18,7 +19,7 @@ export async function fetchPlatformSaasMetrics(
     .from("organizations")
     .select("id, name, billing_status, active_seat_count, plan_id, is_comped")
     .is("deleted_at", null);
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "fetchPlatformSaasMetrics");
 
   const planIds = Array.from(
     new Set((orgs ?? []).map((o: any) => o.plan_id).filter(Boolean)),
@@ -32,7 +33,7 @@ export async function fetchPlatformSaasMetrics(
         "id, slug, name, price_cents, annual_price_cents, interval, included_seats, price_per_seat_cents, is_free",
       )
       .in("id", planIds);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw pageReadRefused(pErr, "fetchPlatformSaasMetrics");
     for (const p of plans ?? []) {
       planMap.set(p.id, {
         slug: p.slug ?? null,
@@ -56,7 +57,7 @@ export async function fetchPlatformSaasMetrics(
     .from("org_platform_addons")
     .select("organization_id, status, platform_addons(price_cents, billing_interval)")
     .eq("status", "active");
-  if (aErr) throw new Error(aErr.message);
+  if (aErr) throw pageReadRefused(aErr, "fetchPlatformSaasMetrics");
   for (const row of orgAddons ?? []) {
     // PostgREST returns the embedded row as an object or a single-element array
     // depending on how it infers the relationship; normalize both.

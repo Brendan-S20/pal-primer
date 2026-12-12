@@ -49,6 +49,7 @@ import { DEFAULT_ORG_TIMEZONE, orgLocalMinutes, orgLocalTime, orgToday } from "@
 import { orgHasStartPoint } from "@/lib/start-point.server";
 import { statableWindow } from "@/lib/start-point-eta";
 import { errorTag } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 
 type Admin = { from: (table: string) => any };
 
@@ -200,7 +201,7 @@ async function snapshot(
       .select(ROUTE_COLS)
       .eq("organization_id", clock.orgId)
       .in("id", ids);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "snapshot");
     for (const v of data ?? []) out.set(v.id, toRouteRow(v));
   }
   const staff = [...new Set(staffIds)];
@@ -211,7 +212,7 @@ async function snapshot(
       .eq("organization_id", clock.orgId)
       .in("assigned_staff_id", staff)
       .in("scheduled_on", [clock.today, clock.tomorrow]);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "snapshot");
     for (const v of data ?? []) out.set(v.id, toRouteRow(v));
   }
   return [...out.values()];
@@ -672,7 +673,7 @@ async function readThisStopLate(v: Stop, step: number): Promise<string[]> {
       .eq("type", FIELD_TYPES.late)
       .in("event_key", keys)
       .not("read_at", "is", null);
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "readThisStopLate");
     return [
       ...new Set(
         ((data ?? []) as Array<{ recipient_user_id: string }>).map((r) => r.recipient_user_id),

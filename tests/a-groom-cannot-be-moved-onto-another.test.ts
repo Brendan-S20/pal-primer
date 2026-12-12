@@ -323,7 +323,7 @@ describe("every office path that moves or reassigns runs it", () => {
       async () => ({ data: null, error: { code: "P0001", message: "staff not in org" } }) as any,
     );
     await expect(reassignVisit({ data: { visitId: SCOOP, staffId: CARL } })).rejects.toThrow(
-      /^staff not in org$/,
+      /^That didn't save\. Try again in a minute\.$/,
     );
   });
 

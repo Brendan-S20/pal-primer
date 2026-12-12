@@ -232,7 +232,7 @@ export const syncAllPaidInvoices = createServerFn({ method: "POST" })
       .is("accounting_remote_id", null)
       .order("paid_at", { ascending: true })
       .limit(50);
-    if (e1) throw new Error(e1.message);
+    if (e1) throw writeRefused(e1, "syncAllPaidInvoices");
     const { data: unsentPayments, error: e2 } = await sb
       .from("payments")
       .select("invoice_id, invoices!inner(status, accounting_remote_id)")
@@ -242,7 +242,7 @@ export const syncAllPaidInvoices = createServerFn({ method: "POST" })
       .eq("invoices.status", "paid")
       .not("invoices.accounting_remote_id", "is", null)
       .limit(50);
-    if (e2) throw new Error(e2.message);
+    if (e2) throw writeRefused(e2, "syncAllPaidInvoices");
     const ids = [
       ...new Set([
         ...(unsentInvoices ?? []).map((i: { id: string }) => i.id),

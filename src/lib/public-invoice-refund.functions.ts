@@ -8,6 +8,7 @@
 // already shows.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export const getPublicInvoiceRefund = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().uuid() }).parse(d))
@@ -18,7 +19,7 @@ export const getPublicInvoiceRefund = createServerFn({ method: "GET" })
       .select("amount_refunded_cents")
       .eq("public_token", data.token)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getPublicInvoiceRefund");
     if (!inv) return { found: false as const };
     return {
       found: true as const,

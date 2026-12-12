@@ -63,6 +63,7 @@ import { formatDateTime } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
 import { readableError } from "@/lib/readable-error";
 import i18n from "@/lib/i18n";
+import { writeRefused } from "@/lib/error-tag";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -368,7 +369,7 @@ function ClientDnaWorkspace({ clientId }: { clientId: string }) {
         const { error: upErr } = await supabase.storage
           .from("dna-samples")
           .upload(path, file, { contentType, upsert: false });
-        if (upErr) throw new Error(upErr.message);
+        if (upErr) throw writeRefused(upErr, "uploadDnaPhoto");
         samplePhotoPath = path;
       }
       return createFn({

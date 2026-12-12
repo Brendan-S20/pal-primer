@@ -130,7 +130,7 @@ export const linkRecleanVisit = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (tErr) throw new Error(tErr.message);
+    if (tErr) throw writeRefused(tErr, "linkRecleanVisit");
     if (!ticket) throw new Error("That request isn't in your organization.");
     if (ticket.category !== "reclean_request")
       throw new Error("Only a re-clean request can have a re-clean booked against it.");
@@ -140,7 +140,7 @@ export const linkRecleanVisit = createServerFn({ method: "POST" })
       .select("id, client_id, organization_id, scheduled_on")
       .eq("id", data.visitId)
       .maybeSingle();
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "linkRecleanVisit");
     if (!visit || visit.organization_id !== orgId)
       throw new Error("That visit isn't in your organization.");
     if (visit.client_id !== ticket.client_id)
@@ -185,7 +185,7 @@ export const linkOneOffBooking = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (tErr) throw new Error(tErr.message);
+    if (tErr) throw writeRefused(tErr, "linkOneOffBooking");
     if (!ticket) throw new Error("That request isn't in your organization.");
     if (ticket.category !== "one_off_request")
       throw new Error("Only an extra-cleanup request can have a booking linked to it.");
@@ -197,7 +197,7 @@ export const linkOneOffBooking = createServerFn({ method: "POST" })
       .select("id, client_id, property_id, organization_id, scheduled_on")
       .eq("id", data.visitId)
       .maybeSingle();
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "linkOneOffBooking");
     if (!visit || visit.organization_id !== orgId)
       throw new Error("That visit isn't in your organization.");
     if (visit.client_id !== ticket.client_id)
@@ -248,7 +248,7 @@ export const linkGroomBooking = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (tErr) throw new Error(tErr.message);
+    if (tErr) throw writeRefused(tErr, "linkGroomBooking");
     if (!ticket) throw new Error("That request isn't in your organization.");
     if (ticket.category !== "groom_request")
       throw new Error("Only a groom request can have a groom linked to it.");
@@ -260,7 +260,7 @@ export const linkGroomBooking = createServerFn({ method: "POST" })
       .select("id, client_id, property_id, organization_id, scheduled_on, start_time")
       .eq("id", data.visitId)
       .maybeSingle();
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "linkGroomBooking");
     if (!visit || visit.organization_id !== orgId)
       throw new Error("That visit isn't in your organization.");
     if (visit.client_id !== ticket.client_id)
@@ -305,7 +305,7 @@ export const replyToConcern = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .single();
-    if (tErr) throw new Error(tErr.message);
+    if (tErr) throw writeRefused(tErr, "replyToConcern");
     const client = Array.isArray((ticket as any).clients) ? (ticket as any).clients[0] : (ticket as any).clients;
     const email = (client?.primary_email ?? "").trim();
     if (!email) throw new Error("This client has no email on file to reply to.");

@@ -72,7 +72,7 @@ export const subscribeClientPush = createServerFn({ method: "POST" })
       .select("id, organization_id")
       .eq("portal_token", data.token)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "subscribeClientPush");
     if (!client) throw new Error("Invalid portal link");
 
     const { savePushSubscription } = await import("@/lib/push.server");

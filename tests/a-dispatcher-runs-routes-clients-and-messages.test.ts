@@ -389,7 +389,7 @@ describe("moving a visit to another day (visit drawer)", () => {
 
   it("another business's visit is not found, and nothing is moved", async () => {
     state.visit = { ...state.visit, organization_id: "org-2" };
-    await expect(move()).rejects.toThrow("Cannot coerce the result to a single JSON object");
+    await expect(move()).rejects.toThrow("write_not_saved");
     expect(state.rpcs).toEqual([]);
   });
 

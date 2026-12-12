@@ -91,7 +91,7 @@ export const addDog = createServerFn({ method: "POST" })
       .select("organization_id")
       .eq("id", data.propertyId)
       .single();
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw writeRefused(pErr, "addDog");
     if (prop.organization_id !== orgId) throw new Error("Property not found");
     // A supplied unit must belong to this property (Units tab scoping).
     if (data.unitId) {
@@ -100,7 +100,7 @@ export const addDog = createServerFn({ method: "POST" })
         .select("id, property_id")
         .eq("id", data.unitId)
         .maybeSingle();
-      if (uErr) throw new Error(uErr.message);
+      if (uErr) throw writeRefused(uErr, "addDog");
       if (!unit || unit.property_id !== data.propertyId)
         throw new Error("Unit not found on this property");
     }
@@ -194,7 +194,7 @@ export const updateDog = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (dogErr) throw new Error(dogErr.message);
+      if (dogErr) throw writeRefused(dogErr, "updateDog");
       if (!dog) throw new Error("Dog not found");
       dogPropertyId = dog.property_id;
       currentName = (dog as { name: string | null }).name;
@@ -215,7 +215,7 @@ export const updateDog = createServerFn({ method: "POST" })
           .select("id, property_id")
           .eq("id", data.unitId)
           .maybeSingle();
-        if (uErr) throw new Error(uErr.message);
+        if (uErr) throw writeRefused(uErr, "updateDog");
         if (!unit || unit.property_id !== dogPropertyId)
           throw new Error("Unit not found on this dog's property");
       }
@@ -315,7 +315,10 @@ async function countDogLinks(supabase: any, orgId: string, dogId: string): Promi
     const { count: n, error } = await apply(
       supabase.from(table).select("*", { count: "exact", head: true }).eq("organization_id", orgId),
     );
-    if (error) throw new Error(error.message || `Could not check ${table}`);
+    if (error) {
+      if (!error.message) throw new Error(`Could not check ${table}`);
+      throw writeRefused(error, "countDogLinks");
+    }
     return n ?? 0;
   };
   const [
@@ -383,7 +386,7 @@ export const removeDog = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (dogErr) throw new Error(dogErr.message);
+    if (dogErr) throw writeRefused(dogErr, "removeDog");
     if (!dog) throw new Error("Dog not found");
 
     const outcome = dogDeleteOutcome(await countDogLinks(supabase, orgId, data.id));

@@ -15,7 +15,8 @@ import { QboReconnectRequired, revokeQboToken, type QboOAuthDeps, type QboTokens
 import { QboClient } from "@/lib/qbo-client.server";
 import type { QboMapping } from "@/lib/accounting.server";
 import { errorLogFields, type InvoiceToSync, type QboSyncStore, type SyncLogEntry } from "@/lib/qbo-sync.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, errorTag } from "@/lib/error-tag";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 const db = supabaseAdmin as any;
 
@@ -58,7 +59,7 @@ export async function loadQboConnection(orgId: string): Promise<QboConnectionRow
     .eq("org_id", orgId)
     .eq("provider", "quickbooks")
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadQboConnection");
   return (data as QboConnectionRow | null) ?? null;
 }
 
@@ -112,7 +113,10 @@ async function persistTokens(orgId: string, connectionId: string, t: QboTokens) 
     })
     .eq("id", connectionId)
     .eq("org_id", orgId);
-  if (error) throw new Error(`Could not store the refreshed QuickBooks token: ${error.message}`);
+  if (error) {
+    console.error("persistTokens: write refused", errorTag(error));
+    throw new Error("Could not store the refreshed QuickBooks token.");
+  }
 }
 
 /** A client for the org's connected company. Refuses a connection that is
@@ -251,7 +255,7 @@ export function supabaseSyncStore(orgId: string, connectionId: string): QboSyncS
         .eq("id", invoiceId)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw saveNotFinished("supabaseSyncStore", error);
       if (!inv) return null;
       const { data: org } = await db.from("organizations").select("timezone").eq("id", orgId).maybeSingle();
       const client = Array.isArray(inv.clients) ? inv.clients[0] : inv.clients;
@@ -269,7 +273,10 @@ export function supabaseSyncStore(orgId: string, connectionId: string): QboSyncS
         .update({ accounting_remote_id: remoteId })
         .eq("id", id)
         .eq("organization_id", orgId);
-      if (error) throw new Error(`Saved in QuickBooks (Id ${remoteId}) but could not record it here: ${error.message}`);
+      if (error) {
+        console.error("saveRemoteId: write refused", errorTag(error));
+        throw new Error(`Saved in QuickBooks (Id ${remoteId}) but could not record it here.`);
+      }
     },
     log: (entry) => writeSyncLog(orgId, connectionId, entry),
     async touchLastSync() {

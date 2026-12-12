@@ -29,6 +29,7 @@ export function subscriptionPeriodEnd(sub: unknown): number | null {
 
 import { teamSizeRange } from "@/lib/team-size";
 import { trialStateFor, type TrialPhase } from "@/lib/trial";
+import { pageReadRefused } from "@/lib/portal-error";
 
 const withMax = (p: PlanRow) => ({ ...p, max_team_size: p.max_team_size ?? null });
 
@@ -147,8 +148,8 @@ export async function getOrgBillingState(supabase: any, orgId: string): Promise<
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
   ]);
-  if (orgRes.error) throw new Error(orgRes.error.message);
-  if (plansRes.error) throw new Error(plansRes.error.message);
+  if (orgRes.error) throw pageReadRefused(orgRes.error, "getOrgBillingState");
+  if (plansRes.error) throw pageReadRefused(plansRes.error, "getOrgBillingState");
   return buildBillingState(orgRes.data as OrgRow, (plansRes.data ?? []) as PlanRow[]);
 }
 
@@ -235,8 +236,8 @@ export async function getBulkOrgBillingState(
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
   ]);
-  if (orgsRes.error) throw new Error(orgsRes.error.message);
-  if (plansRes.error) throw new Error(plansRes.error.message);
+  if (orgsRes.error) throw pageReadRefused(orgsRes.error, "getBulkOrgBillingState");
+  if (plansRes.error) throw pageReadRefused(plansRes.error, "getBulkOrgBillingState");
   const plans = (plansRes.data ?? []) as PlanRow[];
   const out = new Map<string, BillingState>();
   for (const o of (orgsRes.data ?? []) as OrgRow[]) {

@@ -190,7 +190,7 @@ function TextingSettings() {
   const check = useMutation({
     mutationFn: () => checkFn(),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["texting-registration"] }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   return (

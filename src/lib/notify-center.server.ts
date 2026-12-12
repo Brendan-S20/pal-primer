@@ -1,4 +1,5 @@
 import { errorTag } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 // Server-only helpers to emit in-app notifications. Rows are fanned out one per
 // recipient user so RLS stays trivial. Call from webhooks / RPCs / server fns
 // (best-effort — a notification failure must never block the triggering action).
@@ -136,7 +137,7 @@ export async function notifyUsers(userIds: string[], n: NotifyInput): Promise<No
       .eq("organization_id", n.orgId)
       .eq("active", false)
       .in("user_id", ids);
-    if (offErr) throw new Error(offErr.message);
+    if (offErr) throw pageReadRefused(offErr, "notifyUsers");
     const turnedOff = new Set((off ?? []).map((r: any) => r.user_id));
     ids = ids.filter((uid) => !turnedOff.has(uid));
   } catch (e) {

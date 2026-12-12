@@ -55,13 +55,13 @@ export function WeeklyDigestCard() {
 
   const preview = useMutation({
     mutationFn: () => previewFn(),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const send = useMutation({
     mutationFn: () => sendFn({ data: recipient ? { recipientOverride: recipient } : {} }),
     onSuccess: (r) => toast.success(`Digest queued to ${r.recipient}`),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const save = useMutation({

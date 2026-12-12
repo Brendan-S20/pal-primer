@@ -23,6 +23,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
 import { writeRefused } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 
 const STAFF_FIELDS =
   "id, organization_id, user_id, display_name, email, phone, role, avatar_url, is_field_tech, active, created_at";
@@ -33,7 +34,7 @@ async function myStaffRow(supabase: any, userId: string) {
     .select(STAFF_FIELDS)
     .eq("user_id", userId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "myStaffRow");
   return data;
 }
 
@@ -161,7 +162,7 @@ export const changeMyEmail = createServerFn({ method: "POST" })
       throw new Error("That is already your email address");
     }
     const { error } = await supabase.auth.updateUser({ email: data.email });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "changeMyEmail");
     // Not "changed". Nothing has changed until the link in that message is
     // clicked, and saying otherwise is how somebody locks themselves out
     // believing they updated their sign-in address.
@@ -181,6 +182,6 @@ export const sendMyPasswordReset = createServerFn({ method: "POST" })
     // /auth, which has no idea what to do with a recovery session.
     const { requestPasswordReset, safeResetRedirect } = await import("@/lib/password-recovery");
     const r = await requestPasswordReset(supabase, email, safeResetRedirect(data.redirectTo));
-    if (!r.ok) throw new Error(r.message);
+    if (!r.ok) throw writeRefused(r, "sendMyPasswordReset");
     return { sentTo: r.sentTo };
   });

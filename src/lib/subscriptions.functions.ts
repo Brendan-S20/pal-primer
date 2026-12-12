@@ -9,6 +9,7 @@ import { formatWeekdaySet, normalizeWeekdays } from "@/lib/weekday-set";
 import { MAX_MULTIPLIER, MIN_MULTIPLIER } from "@/lib/frequency-multipliers";
 import { endServiceDecision, seriesRulesPatch } from "@/lib/subscription-form";
 import { hasPermission } from "@/lib/permissions";
+import { saveNotFinished } from "@/lib/portal-error";
 
 // Scheduling model (client detail refactor): the five UI choices map to
 //   Weekly            -> weekly (interval_weeks null/1)
@@ -143,7 +144,7 @@ async function assertServiceBookable(
     .select("id, active, service_line")
     .eq("id", serviceId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("assertServiceBookable", error);
   if (!svc) throw new Error("That service was not found.");
   if (!svc.active && serviceId !== currentId)
     throw new Error("That service is no longer offered. Choose another.");
@@ -170,7 +171,7 @@ export async function createSubscriptionPlans(
     .select("organization_id")
     .eq("id", data.clientId)
     .single();
-  if (cErr) throw new Error(cErr.message);
+  if (cErr) throw saveNotFinished("createSubscriptionPlans", cErr);
   // A walk is priced from its service, not from any zone: its provenance
   // must not claim the zone's rate card (priced_from_zone_id stays NULL).
   if (onlyLine) {
@@ -179,7 +180,7 @@ export async function createSubscriptionPlans(
       .select("service_line")
       .eq("id", data.serviceId!)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw saveNotFinished("createSubscriptionPlans", error);
     if (service?.service_line !== onlyLine)
       throw new Error(
         onlyLine === "dog_walking" ? "Choose a dog walking service." : "Choose a pet sitting service.",
@@ -400,7 +401,8 @@ export async function createPlanAtSetPrice(
     last_changed_by: userId,
     last_changed_at: now,
   });
-  if (error || !row) throw new Error(error?.message ?? "The plan could not be saved.");
+  if (error) throw saveNotFinished("createPlanAtSetPrice", error);
+  if (!row) throw new Error("The plan could not be saved.");
 
   const { recomputePropertyEstimate } = await import("@/lib/estimate.server");
   await recomputePropertyEstimate(supabase, data.propertyId);
@@ -500,7 +502,7 @@ async function trimSeriesVisits(
           .gte("holiday_on", rules.today)
       : none,
   ]);
-  for (const r of [visits, blackouts, holidays]) if (r.error) throw new Error(r.error.message);
+  for (const r of [visits, blackouts, holidays]) if (r.error) throw saveNotFinished("trimSeriesVisits", r.error);
   const closedDays = new Set<string>([
     ...((blackouts.data ?? []) as { blackout_on: string }[]).map((b) => b.blackout_on),
     ...((holidays.data ?? []) as { holiday_on: string }[]).map((h) => h.holiday_on),
@@ -720,7 +722,7 @@ export const applyFrequencyChangeRequest = createServerFn({ method: "POST" })
       .eq("id", data.subscriptionId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (loadErr) throw new Error(loadErr.message);
+    if (loadErr) throw writeRefused(loadErr, "applyFrequencyChangeRequest");
     if (!before) throw new Error("Subscription not found");
 
     const changed = before.frequency !== data.frequency;
@@ -887,7 +889,8 @@ async function loadSubForLifecycle(
     .eq("organization_id", caller.orgId)
     .single();
   // Another business's plan reads as no row (RLS, and the filter above).
-  if (error || !sub) throw new Error(error?.message ?? "That plan was not found.");
+  if (error) throw writeRefused(error, "loadSubForLifecycle");
+  if (!sub) throw new Error("That plan was not found.");
   return { sub, orgId: caller.orgId, asServer: !hasPermission(caller.role, "manage_pricing", caller.overrides) };
 }
 
@@ -1056,12 +1059,12 @@ export const deleteDraftSubscription = createServerFn({ method: "POST" })
       .select("id", { count: "exact", head: true })
       .eq("subscription_id", sub.id)
       .neq("status", "scheduled");
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "deleteDraftSubscription");
     const { count: lineCount, error: lErr } = await supabase
       .from("invoice_line_items")
       .select("id", { count: "exact", head: true })
       .eq("subscription_id", sub.id);
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw writeRefused(lErr, "deleteDraftSubscription");
     if ((doneCount ?? 0) > 0 || (lineCount ?? 0) > 0)
       throw new Error(
         "This service has history, so it can't be deleted. Use End service… on the service instead.",

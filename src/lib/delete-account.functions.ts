@@ -88,11 +88,11 @@ export async function removeAvatarFolders(
       const { data, error } = await admin.storage
         .from(AVATAR_BUCKET)
         .list(folder, { limit: AVATAR_PAGE });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "removeAvatarFolders");
       const paths = ((data ?? []) as Array<{ name: string }>).map((f) => `${folder}/${f.name}`);
       if (paths.length === 0) break;
       const { error: removeError } = await admin.storage.from(AVATAR_BUCKET).remove(paths);
-      if (removeError) throw new Error(removeError.message);
+      if (removeError) throw writeRefused(removeError, "removeAvatarFolders");
     }
   }
 }
@@ -166,8 +166,8 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
         supabaseAdmin.from("user_roles").select("organization_id").eq("user_id", userId),
         supabaseAdmin.from("staff").select("organization_id").eq("user_id", userId),
       ]);
-      if (roles.error) throw new Error(roles.error.message);
-      if (staff.error) throw new Error(staff.error.message);
+      if (roles.error) throw writeRefused(roles.error, "deleteMyAccount");
+      if (staff.error) throw writeRefused(staff.error, "deleteMyAccount");
       const ids = [...(roles.data ?? []), ...(staff.data ?? [])]
         .map((r: any) => r.organization_id as string | null)
         .filter((id): id is string => !!id);

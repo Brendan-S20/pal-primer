@@ -75,7 +75,7 @@ export function TrainingPackagesCard({
       setForm(null);
       refresh();
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError(readableError(e, i18n.t("common.notSaved"))),
   });
   const toggle = useMutation({
     mutationFn: (p: ServicePackage) => toggleFn({ data: { id: p.id, active: !p.active } }),

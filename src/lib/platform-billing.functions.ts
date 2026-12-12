@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { errorTag, writeNotSaved } from "@/lib/error-tag";
+import { errorTag, writeNotSaved, readRefused } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { makeStripe } from "@/lib/stripe-client.server";
@@ -38,7 +38,7 @@ export const listPlatformCoupons = createServerFn({ method: "GET" })
       .from("platform_coupons")
       .select("*")
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformCoupons");
     return { rows: (data ?? []) as PlatformCoupon[] };
   });
 
@@ -190,7 +190,7 @@ export const listPlatformInvoices = createServerFn({ method: "GET" })
       .limit(data.limit);
     if (data.status !== "all") q = q.eq("status", data.status);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformInvoices");
 
     const orgIds = Array.from(new Set((rows ?? []).map((r) => r.organization_id).filter(Boolean))) as string[];
     const nameMap = new Map<string, string>();

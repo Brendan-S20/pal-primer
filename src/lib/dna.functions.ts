@@ -168,7 +168,7 @@ export const createDnaMatch = createServerFn({ method: "POST" })
         .select("id, organization_id, client_id")
         .eq("id", data.propertyId)
         .maybeSingle();
-      if (pErr) throw new Error(pErr.message);
+      if (pErr) throw writeRefused(pErr, "createDnaMatch");
       if (!prop || prop.organization_id !== orgId) throw new Error("Property not found");
       propClientId = (prop as any).client_id ?? null;
     }
@@ -182,7 +182,7 @@ export const createDnaMatch = createServerFn({ method: "POST" })
           .select("id, organization_id")
           .eq("id", data.clientId)
           .maybeSingle();
-        if (cErr) throw new Error(cErr.message);
+        if (cErr) throw writeRefused(cErr, "createDnaMatch");
         if (!cl || cl.organization_id !== orgId) throw new Error("Client not found");
       }
     }
@@ -195,7 +195,7 @@ export const createDnaMatch = createServerFn({ method: "POST" })
         .select("id, property_id")
         .eq("id", data.unitId)
         .maybeSingle();
-      if (uErr) throw new Error(uErr.message);
+      if (uErr) throw writeRefused(uErr, "createDnaMatch");
       if (!unit || unit.property_id !== data.propertyId)
         throw new Error("Unit not found on this property");
     }
@@ -260,7 +260,7 @@ export const updateDnaMatch = createServerFn({ method: "POST" })
         .select("id, organization_id")
         .eq("id", data.matchedDogId)
         .maybeSingle();
-      if (dErr) throw new Error(dErr.message);
+      if (dErr) throw writeRefused(dErr, "updateDnaMatch");
       if (!dog || dog.organization_id !== orgId) throw new Error("Dog not found");
     }
     const patch: any = {};
@@ -294,7 +294,7 @@ export const deleteDnaMatch = createServerFn({ method: "POST" })
       .select("status, fine_cents")
       .eq("id", data.id)
       .maybeSingle();
-    if (rErr) throw new Error(rErr.message);
+    if (rErr) throw writeRefused(rErr, "deleteDnaMatch");
     if (!existing) throw new Error("Sample not found");
     if (existing.status !== "new" && existing.status !== "sent_to_lab") {
       await requirePermission(context.supabase, context.userId, "manage_dna_billing");
@@ -458,7 +458,7 @@ export const billDnaViolation = createServerFn({ method: "POST" })
       .select("id, status, matched_dog_id, client_id, property_id, fine_cents, lab_reference, location_note, matched_at, collected_at")
       .eq("id", data.matchId)
       .single();
-    if (mErr) throw new Error(mErr.message);
+    if (mErr) throw writeRefused(mErr, "billDnaViolation");
     if (m.status !== "matched") throw new Error("Sample must be matched before billing");
     if (!m.fine_cents || m.fine_cents <= 0) throw new Error("Set a fine amount first");
 
@@ -594,7 +594,7 @@ export const setClientDnaCompliance = createServerFn({ method: "POST" })
       .eq("id", data.clientId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "setClientDnaCompliance");
     if (!client) throw new Error("Client not found");
     if ((client as any).account_type !== "commercial") {
       throw new Error("DNA compliance is only available for commercial/HOA clients");

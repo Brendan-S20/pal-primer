@@ -191,7 +191,7 @@ export const createAddonCharge = createServerFn({ method: "POST" })
         .eq("id", data.visitId)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (vErr) throw new Error(vErr.message);
+      if (vErr) throw writeRefused(vErr, "createAddonCharge");
       if (!visit) throw new Error("Visit not found");
       if (visit.client_id !== data.clientId)
         throw new Error("Visit does not belong to this client");
@@ -209,9 +209,9 @@ export const createAddonCharge = createServerFn({ method: "POST" })
           .maybeSingle(),
         supabase.from("organizations").select("field_addon_cap_cents").eq("id", orgId).single(),
       ]);
-      if (sErr) throw new Error(sErr.message);
+      if (sErr) throw writeRefused(sErr, "createAddonCharge");
       if (!svc) throw new Error("Add-on service not found");
-      if (oErr) throw new Error(oErr.message);
+      if (oErr) throw writeRefused(oErr, "createAddonCharge");
 
       unitPriceCents = undefined; // field source always bills the catalog price
       const capCents = org?.field_addon_cap_cents ?? DEFAULT_FIELD_ADDON_CAP_CENTS;

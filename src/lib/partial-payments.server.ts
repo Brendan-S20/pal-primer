@@ -10,6 +10,7 @@
 // partial payment (record_invoice_payment marks one `raw_event.partial`) and
 // loads only theirs. The rest keep the one-payment rule.
 import type { LedgerInvoice } from "@/lib/ar";
+import { readRefused } from "@/lib/error-tag";
 
 // The same loose client shape invoice-labels.ts takes: callers hold either
 // the RLS-bound client or the admin one.
@@ -26,7 +27,7 @@ export async function attachDatedPartialPayments<T extends LedgerInvoice & { id:
     .eq("organization_id", orgId)
     .in("status", ["succeeded", "refunded"])
     .eq("raw_event->>partial", "true");
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "attachDatedPartialPayments");
   // A stay invoice is paid in parts whenever its deposit is paid (D3, #653):
   // the deposit's payments sit on the deposit invoice and count toward the
   // stay's. So each such stay invoice is dated from its own payments AND its
@@ -57,7 +58,7 @@ export async function attachDatedPartialPayments<T extends LedgerInvoice & { id:
       .eq("organization_id", orgId)
       .in("status", ["succeeded", "refunded"])
       .in("invoice_id", ids.slice(i, i + 200));
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw readRefused(pErr, "attachDatedPartialPayments");
     for (const p of (data ?? []) as Array<{
       invoice_id: string;
       status: string;

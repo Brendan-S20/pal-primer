@@ -144,20 +144,20 @@ const SITES: Array<[string, string, number]> = [
   ["zones-redetect.server.ts", "redetectZonesForOrg", 1],
   ["agreements.functions.ts", "saveAgreement", 1],
   ["auto-routing.server.ts", "startAndRunAutoRouting", 1],
-  ["clients.functions.ts", "updateClient", 1],
+  ["clients.functions.ts", "updateClient", 2],
   ["demo.functions.ts", "reseedDemoData", 1],
   ["imports.functions.ts", "selectAll", 1],
   ["imports.functions.ts", "countWhereIn", 1],
-  ["imports.functions.ts", "undoImport", 1],
-  ["imports.functions.ts", "retryImport", 2],
+  ["imports.functions.ts", "undoImport", 2],
+  ["imports.functions.ts", "retryImport", 4],
   ["pet-safety.functions.ts", "addPetSafetyEntry", 1],
   ["stay-deposit.functions.ts", "setStaySummaryCatchUp", 1],
   ["subscriptions.functions.ts", "writePlanLifecycle", 2],
-  ["users.functions.ts", "createOrgInvite", 3],
+  ["users.functions.ts", "createOrgInvite", 5],
   ["vaccines.functions.ts", "addVaccination", 2],
-  ["vaccines.functions.ts", "deleteVaccination", 1],
-  ["visits.functions.ts", "correctVisitTimestamps", 1],
-  ["visits.functions.ts", "deleteVisitPhotoFromOffice", 2],
+  ["vaccines.functions.ts", "deleteVaccination", 2],
+  ["visits.functions.ts", "correctVisitTimestamps", 2],
+  ["visits.functions.ts", "deleteVisitPhotoFromOffice", 3],
   ["push.server.ts", "savePushSubscription", 2],
 ];
 
@@ -179,10 +179,10 @@ describe("each office save in items 5 and 6 throws through writeRefused", () => 
     });
   }
 
-  it("the rows left alone still throw the raw message", () => {
+  it("recording a visit photo throws through it too", () => {
     const mine = readFileSync("src/lib/my-day.functions.ts", "utf8");
-    expect(mine).toContain("recordVisitPhoto");
-    expect(mine).not.toMatch(/writeRefused\([^)]*"recordVisitPhoto"/);
+    expect(mine).toMatch(/writeRefused\(\w+, "recordVisitPhoto"\)/);
+    expect(mine).not.toMatch(/throw new Error\(\w*[Ee]rr(or)?\.message\)/);
   });
 });
 
@@ -299,7 +299,7 @@ describe("a role the database refuses at settings.users still gets the role sent
       const src = readFileSync("src/lib/users.functions.ts", "utf8");
       const start = src.indexOf("export const createOrgInvite");
       const body = src.slice(start, src.indexOf("\nexport ", start + 10));
-      expect(body.match(/writeRefused\(/g)?.length).toBe(3);
+      expect(body.match(/writeRefused\(/g)?.length).toBe(5);
     } finally {
       log.mockRestore();
     }

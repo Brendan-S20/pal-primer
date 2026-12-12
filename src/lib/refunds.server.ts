@@ -79,6 +79,7 @@
 import { splitRefund } from "@/lib/refund-split";
 import { MANUAL_PAYMENT_METHODS } from "@/lib/manual-payments";
 import { REFUND_REASON_LABELS, stripeRefundReason, type RefundReason } from "@/lib/refunds";
+import { readRefused } from "@/lib/error-tag";
 
 /** The slice of the Stripe client this module calls. Named so a test's fake
  *  has to have the same shape, and so it is visible that a refund needs
@@ -201,7 +202,7 @@ async function loadRefundable(env: RefundEnv, orgId: string, paymentId: string):
     .eq("id", paymentId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadRefundable");
   // Checked again in code, not left to the query filter and RLS. This is the
   // line that decides whose money moves, and it should not depend on the
   // client passed in being the RLS-bound one.

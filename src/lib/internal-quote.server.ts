@@ -1,3 +1,4 @@
+import { pageReadRefused } from "@/lib/portal-error";
 // The zone quote for a new client's plan: the price the business's own zones
 // and frequency multipliers give, worked out on the server.
 //
@@ -29,7 +30,7 @@ export async function internalQuote(supabase: any, orgId: string, data: Internal
     .select("currency, frequency_multipliers")
     .eq("id", orgId)
     .single();
-  if (oErr) throw new Error(oErr.message);
+  if (oErr) throw pageReadRefused(oErr, "internalQuote");
 
   const { data: zones, error: zErr } = await supabase
     .from("zones")
@@ -37,7 +38,7 @@ export async function internalQuote(supabase: any, orgId: string, data: Internal
       "id, name, priority, account_type, postal_prefix, zip_codes, base_price_cents, per_dog_addl_cents, initial_cleanup_cents, pricing_mode, price_per_sqft_cents, price_per_acre_cents, area_min_charge_cents, area_max_charge_cents, commercial_base_cents, commercial_per_unit_cents, commercial_per_acre_cents, commercial_per_station_cents, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, enabled",
     )
     .eq("organization_id", orgId);
-  if (zErr) throw new Error(zErr.message);
+  if (zErr) throw pageReadRefused(zErr, "internalQuote");
 
   const { matchZone } = await import("@/lib/zone-match");
   const pinned =

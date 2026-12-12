@@ -5,6 +5,7 @@
 // Every query is pinned to one organization.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasStartPoint, type StartPoints } from "@/lib/start-point";
+import { pageReadRefused } from "@/lib/portal-error";
 
 /** Any client's query builder, without the generated schema's table names. */
 export type Db = Pick<SupabaseClient, "from">;
@@ -28,7 +29,8 @@ export async function loadStartPoints(db: Db, orgId: string): Promise<StartPoint
     counted("staff", "start_latitude", "start_longitude"),
     counted("waste_disposal_facilities", "latitude", "longitude"),
   ]);
-  for (const r of [org, staff, dumps]) if (r.error) throw new Error(r.error.message);
+  for (const r of [org, staff, dumps])
+    if (r.error) throw pageReadRefused(r.error, "loadStartPoints");
   return {
     orgHasLocation: org.data?.latitude != null && org.data?.longitude != null,
     staffWithStart: (staff.count as number) ?? 0,

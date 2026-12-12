@@ -76,7 +76,10 @@ export function InvoiceThisVisit({ visitId }: { visitId: string }) {
       qc.invalidateQueries({ queryKey: ["client-activity"] });
     },
     onError: (e: unknown) => {
-      const message = (e instanceof Error && e.message.trim()) || INVOICE_VISIT_FAILED;
+      const message =
+        e instanceof Error && e.message.trim()
+          ? readableError(e, i18n.t("common.notSaved"))
+          : INVOICE_VISIT_FAILED;
       setFailure(message);
       toast.error(message);
     },

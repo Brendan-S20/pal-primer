@@ -23,6 +23,8 @@ import {
   listPortalChangeRequests,
   type PortalChangeRequestRow,
 } from "@/lib/portal-change.functions";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export function PortalChangeRequestQueue() {
   const { can } = usePermissions();
@@ -65,7 +67,7 @@ function RequestRow({ r, canDecide }: { r: PortalChangeRequestRow; canDecide: bo
       qc.invalidateQueries({ queryKey: ["portal-change-requests"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
   const client = Array.isArray(r.clients) ? r.clients[0] : r.clients;
   return (

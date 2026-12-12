@@ -15,6 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { isSitVisit, type CareEntry, type SitFacts } from "@/lib/sit-day";
+import { pageReadRefused } from "@/lib/portal-error";
 
 type CareRow = {
   id: string;
@@ -64,7 +65,7 @@ export async function withSitDay<
   try {
     if (factsRes.status === "rejected") throw factsRes.reason;
     const { data, error } = factsRes.value;
-    if (error) throw error;
+    if (error) throw pageReadRefused(error, "withSitDay");
     for (const r of (data ?? []) as SitFacts[]) facts.set(r.visit_id, r);
   } catch (e) {
     console.warn("sit_visit_facts failed; the sit cards will omit stay dates", e);
@@ -72,7 +73,7 @@ export async function withSitDay<
   try {
     if (careRes.status === "rejected") throw careRes.reason;
     const { data, error } = careRes.value;
-    if (error) throw error;
+    if (error) throw pageReadRefused(error, "withSitDay");
     for (const r of (data ?? []) as CareRow[]) {
       const list = entries.get(r.visit_id) ?? [];
       list.push({

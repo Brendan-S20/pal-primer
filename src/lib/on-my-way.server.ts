@@ -5,6 +5,7 @@ import { dogNamesPhrase } from "@/lib/walk-report";
 import { trackingUrl } from "@/lib/live-tracking";
 import { orgHasStartPoint } from "@/lib/start-point.server";
 import { statableWindow } from "@/lib/start-point-eta";
+import { saveNotFinished } from "@/lib/portal-error";
 
 /** Tell a customer their tech is on the way: by text when a text can go,
  *  otherwise by email.
@@ -43,7 +44,8 @@ export async function sendOnMyWay(opts: {
     )
     .eq("id", visitId)
     .single();
-  if (error || !v) throw new Error(error?.message ?? "Visit not found");
+  if (error) throw saveNotFinished("sendOnMyWay", error);
+  if (!v) throw new Error("Visit not found");
 
   const { data: org } = await supabase
     .from("organizations")

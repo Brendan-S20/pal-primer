@@ -18,7 +18,7 @@ import {
   groomAddonsOnVisit,
   type GroomVisitExtras,
 } from "@/lib/groom-visit-extras";
-import { readRefused } from "@/lib/error-tag";
+import { readRefused, writeRefused } from "@/lib/error-tag";
 
 const one = <T>(v: T | T[] | null | undefined): T | null =>
   Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
@@ -86,6 +86,6 @@ export const setGroomAddonDone = createServerFn({ method: "POST" })
       _addon_service_id: data.addonServiceId,
       _done: data.done,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setGroomAddonDone");
     return { notDone: (notDone ?? []) as string[] };
   });

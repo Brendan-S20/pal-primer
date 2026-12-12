@@ -275,7 +275,7 @@ export const undoRoutingRun = createServerFn({ method: "POST" })
     const { data: state, error: stateErr } = await (supabase as any).rpc("routing_run_undo_state", {
       _run_id: data.runId,
     });
-    if (stateErr) throw new Error(stateErr.message);
+    if (stateErr) throw writeRefused(stateErr, "undoRoutingRun");
     const staffIds = ((state as RoutingRunUndoState | null)?.staff_ids ?? []).slice(0, 50);
 
     const { startRouteWatch } = await import("@/lib/field-notify.server");

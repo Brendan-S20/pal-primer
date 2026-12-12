@@ -134,7 +134,7 @@ export const clockIn = createServerFn({ method: "POST" })
     const { data: id, error } = await context.supabase.rpc("clock_in", {
       _at: data.at ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "clockIn");
     return { id: id as string };
   });
 
@@ -145,7 +145,7 @@ export const clockOut = createServerFn({ method: "POST" })
     const { data: id, error } = await context.supabase.rpc("clock_out", {
       _at: data.at ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "clockOut");
     // Off the clock, the lock screen's Start button has nothing to start.
     // The app ends the route there too; this covers a clock-out replayed
     // from the offline queue, or made on another device.

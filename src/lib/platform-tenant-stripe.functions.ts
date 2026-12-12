@@ -9,6 +9,7 @@ import {
   type StripeMode, type SubscriptionSummary, type ConnectSummary,
 } from "@/lib/platform-tenant-stripe";
 import { plainOnFailure, STRIPE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -56,7 +57,7 @@ export const getTenantStripe = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: org, error } = await supabaseAdmin
       .from("organizations").select(COLS).eq("id", data.organization_id).maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getTenantStripe");
     if (!org) throw new Error("Tenant not found");
     const o = org as Record<string, any>;
     const stored: TenantStripe["stored"] = {

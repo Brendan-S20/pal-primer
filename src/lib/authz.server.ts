@@ -6,6 +6,7 @@ import {
   type PermissionOverrides,
 } from "@/lib/permissions";
 import { sharedLookup } from "@/lib/caller-lookup.server";
+import { pageReadRefused } from "@/lib/portal-error";
 
 export type CallerContext = {
   orgId: string;
@@ -123,7 +124,7 @@ export async function accessTurnedOff(
   const { data, error } = await db.rpc("access_turned_off");
   if (error) {
     if (error.code === FUNCTION_NOT_DEPLOYED) return [];
-    throw new Error(error.message);
+    throw pageReadRefused(error, "accessTurnedOff");
   }
   return (data ?? []).flatMap((r) =>
     typeof r.organization_id === "string"
@@ -157,7 +158,7 @@ function readRoleAndAccess(
     ]);
     // Thrown here rather than returned, so a failed read is not the answer
     // the rest of the request is given: sharedLookup forgets a rejection.
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "readRoleAndAccess");
     return { data, off };
   });
 }
@@ -281,7 +282,7 @@ async function readPermissionOverrides(
   if (!byRole || typeof byRole.then !== "function") return {};
   const answer = await byRole;
   if (answer && typeof answer === "object" && "error" in answer && answer.error) {
-    throw new Error(answer.error.message);
+    throw pageReadRefused(answer.error, "readPermissionOverrides");
   }
   const rows = answer && typeof answer === "object" && "data" in answer ? answer.data : null;
   return overridesFromRows(Array.isArray(rows) ? rows : null);

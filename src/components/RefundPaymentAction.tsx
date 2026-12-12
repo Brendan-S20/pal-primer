@@ -45,6 +45,8 @@ import {
 } from "@/lib/refunds";
 import { getPaymentRefundQuote, refundInvoicePayment } from "@/lib/refunds.functions";
 import { splitRefund } from "@/lib/refund-split";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 function fmt(cents: number, currency = "usd") {
   return new Intl.NumberFormat("en-US", {
@@ -182,7 +184,7 @@ function RefundDialog({
     },
     onError: (e: Error) => {
       // Back to the form, with the reason, so the amount can be corrected.
-      setError(e.message);
+      setError(readableError(e, i18n.t("common.notSaved")));
       setStep("form");
     },
   });
@@ -226,7 +228,9 @@ function RefundDialog({
             <div className="text-sm text-muted-foreground">
               {quoteQ.isLoading && <p>Checking this payment with Stripe…</p>}
               {quoteQ.error && (
-                <p className="text-destructive">{(quoteQ.error as Error).message}</p>
+                <p className="text-destructive">
+                  {readableError(quoteQ.error, i18n.t("common.notLoaded"))}
+                </p>
               )}
               {quote && step === "form" && (
                 <p>

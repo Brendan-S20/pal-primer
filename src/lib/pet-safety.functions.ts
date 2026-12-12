@@ -14,7 +14,7 @@ import {
   petSafetyPhotoPath,
   type VaccineStartRule,
 } from "@/lib/pet-safety";
-import { writeRefused, readRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused, WRITE_NOT_SAVED } from "@/lib/error-tag";
 
 // Per-pet safety notes and incidents, and the owner's vaccine Start rule
 // (#729). Every read and write here goes through the CALLER's client, so the
@@ -131,8 +131,12 @@ export const addPetSafetyEntry = createServerFn({ method: "POST" })
     if (error || !row) {
       // A photo with no entry is an orphan nobody can see; the bucket is
       // append-only to browser keys, so the service role sweeps it. Say so.
+      const why = error
+        ? writeRefused(error, "addPetSafetyEntry").message
+        : "The entry was not saved";
+      if (why.includes(WRITE_NOT_SAVED)) throw new Error(why);
       throw new Error(
-        `${error?.message ?? "The entry was not saved"}${path ? ". The photo was uploaded but is not attached to anything." : ""}`,
+        `${why}${path ? ". The photo was uploaded but is not attached to anything." : ""}`,
       );
     }
     return { id: row.id as string };

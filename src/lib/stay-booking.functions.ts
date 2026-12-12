@@ -67,7 +67,7 @@ async function requestedCareChanges(
     .select("status, pet_ids, requested_care")
     .eq("id", stayId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "requestedCareChanges");
   if (!stay || stay.status !== "requested") return [];
   const onStay = new Set<string>(stay.pet_ids ?? []);
   const changes = readRequestedCare(stay.requested_care).filter((c) => onStay.has(c.petId));
@@ -79,7 +79,7 @@ async function requestedCareChanges(
       "id",
       changes.map((c) => c.petId),
     );
-  if (petsError) throw new Error(petsError.message);
+  if (petsError) throw writeRefused(petsError, "requestedCareChanges");
   const names = new Map<string, string>((pets ?? []).map((p) => [p.id, p.name ?? ""]));
   return changes.map((c) => ({ ...c, petName: names.get(c.petId) || "Pet" }));
 }

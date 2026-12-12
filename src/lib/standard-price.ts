@@ -32,6 +32,7 @@ import {
   type VisitPriceResult,
   type ZonePricingFields,
 } from "@/lib/pricing";
+import { pageReadRefused } from "@/lib/portal-error";
 
 /** The two columns a service's standard price lives in. */
 export type StandardPriceService = {
@@ -216,7 +217,7 @@ export async function loadPetWasteStandard(
     .select("*")
     .eq("organization_id", orgId)
     .eq("service_line", "pet_waste");
-  if (error) throw new Error(error.message);
+  if (error) throw pageReadRefused(error, "loadPetWasteStandard");
   const rows = (data ?? []) as CatalogRow[];
   if (serviceId) {
     const named = rows.find((r) => r.id === serviceId);

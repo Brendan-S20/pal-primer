@@ -5,6 +5,7 @@ import type { RegistrationStatus } from "@/lib/texting-registration";
 import { QUEUE_STATUSES, sortTextingQueue } from "@/lib/texting-rejection";
 import { canSubmit } from "@/lib/texting-registration";
 import { accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 // site-r2-05: the admin/ops half of "Under review". A business that has
 // added Managed texting and submitted its details waits here until a
@@ -61,7 +62,7 @@ export const listTextingReviews = createServerFn({ method: "GET" })
       // one past STALE_SUBMIT_MS is kept (below): a live one is still running.
       .in("status", [...QUEUE_STATUSES, "submitting"])
       .order("submitted_at", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTextingReviews");
     const ids = (data ?? []).map((r: any) => r.organization_id);
     if (!ids.length) return { rows: [] };
     const [{ data: live }, { data: orgs }] = await Promise.all([

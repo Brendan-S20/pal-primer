@@ -96,7 +96,7 @@ export const saveServicePackage = createServerFn({ method: "POST" })
           .insert({ ...values, organization_id: orgId, active: false })
           .select("id")
           .single();
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "saveServicePackage");
     return { id: result.data.id as string };
   });
 
@@ -113,7 +113,7 @@ export const setServicePackageActive = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id")
       .single();
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "setServicePackageActive");
     return { ok: true };
   });
 
@@ -340,7 +340,7 @@ export const cancelClientPackage = createServerFn({ method: "POST" })
       _client_package_id: data.clientPackageId,
       _cancel_booked: data.cancelBooked,
     });
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "cancelClientPackage");
     return { ok: true as const, canceledLessons: (result.data as number) ?? 0 };
   });
 
@@ -388,20 +388,20 @@ export const saveTrainingSessionRules = createServerFn({ method: "POST" })
       _late_cancel_hours: data.lateCancelHours,
       _missed_uses_session: data.missedUsesSession,
     });
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "saveTrainingSessionRules");
     if (data.shareProgress !== undefined) {
       const shared = await db.rpc("set_training_share_progress", {
         _org_id: orgId,
         _share: data.shareProgress,
       });
-      if (shared.error) throw new Error(shared.error.message);
+      if (shared.error) throw writeRefused(shared.error, "saveTrainingSessionRules");
     }
     if (data.seriesSkipClosed !== undefined) {
       const skipped = await db.rpc("set_training_series_skip_closed", {
         _org_id: orgId,
         _skip: data.seriesSkipClosed,
       });
-      if (skipped.error) throw new Error(skipped.error.message);
+      if (skipped.error) throw writeRefused(skipped.error, "saveTrainingSessionRules");
     }
     return { ok: true as const };
   });
@@ -427,7 +427,7 @@ export const bookLessonRequest = createServerFn({ method: "POST" })
       .eq("id", data.ticketId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "bookLessonRequest");
     if (!ticket || ticket.category !== "training_lesson_request")
       throw new Error("That lesson request isn't in your organization.");
     if (ticket.booked_visit_id) throw new Error("This request already has a lesson booked for it.");
@@ -454,7 +454,7 @@ export const bookLessonRequest = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .limit(1)
       .maybeSingle();
-    if (visitError) throw new Error(visitError.message);
+    if (visitError) throw writeRefused(visitError, "bookLessonRequest");
     if (!visit) throw new Error(LESSON_NOT_SCHEDULED);
     const { formatDay } = await import("@/lib/format");
     const when = `${formatDay(ticket.requested_on)}${startTime ? ` at ${startTime}` : ""}`;
@@ -493,7 +493,7 @@ export const setLessonSessionUse = createServerFn({ method: "POST" })
       .in("status", ["skipped", "missed"])
       .select("id")
       .maybeSingle();
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "setLessonSessionUse");
     if (!result.data) throw new Error("Only a missed or skipped package lesson can change this.");
     const { afterLessonSessionChange } = await import("@/lib/training-portal.server");
     await afterLessonSessionChange(data.visitId);
@@ -512,7 +512,7 @@ export const extendClientPackage = createServerFn({ method: "POST" })
       .eq("id", data.clientPackageId)
       .eq("organization_id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "extendClientPackage");
     if (!pack.expires_on || (data.expiresOn && data.expiresOn < pack.expires_on))
       throw new Error("Choose a later expiry date, or no expiry.");
     const result = await db
@@ -522,7 +522,7 @@ export const extendClientPackage = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id")
       .single();
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw writeRefused(result.error, "extendClientPackage");
     return { ok: true };
   });
 

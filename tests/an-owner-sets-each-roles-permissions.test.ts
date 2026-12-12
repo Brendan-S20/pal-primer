@@ -423,7 +423,9 @@ describe("requirePermission reads the business's overrides for the caller's role
       },
       rpc: async () => ({ data: [], error: null }),
     };
-    await expect(requirePermission(client, "u-1", "record_field_addons")).rejects.toThrow("boom");
+    await expect(requirePermission(client, "u-1", "record_field_addons")).rejects.toThrow(
+      "This page didn't load. Check your connection and try again.",
+    );
   });
 
   it("the server functions that branch on a permission pass the caller's overrides", () => {

@@ -11,6 +11,7 @@ import {
 } from "@/lib/managed-texting";
 import type { RegistrationStatus } from "@/lib/texting-registration";
 import { plainOnFailure, TEXTING_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -54,7 +55,7 @@ export const getTenantTexting = createServerFn({ method: "GET" })
       .select("id")
       .eq("id", orgId)
       .maybeSingle();
-    if (orgErr) throw new Error(orgErr.message);
+    if (orgErr) throw readRefused(orgErr, "getTenantTexting");
     if (!org) throw new Error("Tenant not found");
 
     const count = (statuses: string[]) =>
@@ -84,7 +85,7 @@ export const getTenantTexting = createServerFn({ method: "GET" })
       count(["failed"]),
     ]);
     for (const r of [reg, creds, addon, sent, failed])
-      if (r.error) throw new Error(r.error.message);
+      if (r.error) throw readRefused(r.error, "getTenantTexting");
 
     let addonHeld = false;
     if (addon.data?.id) {
@@ -95,7 +96,7 @@ export const getTenantTexting = createServerFn({ method: "GET" })
         .eq("addon_id", addon.data.id)
         .eq("status", "active")
         .maybeSingle();
-      if (held.error) throw new Error(held.error.message);
+      if (held.error) throw readRefused(held.error, "getTenantTexting");
       addonHeld = Boolean(held.data);
     }
 

@@ -248,7 +248,7 @@ export const redeemGiftCard = createServerFn({ method: "POST" })
       .select("id, organization_id, display_name, credit_balance_cents")
       .eq("id", data.clientId)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "redeemGiftCard");
     if (!client || client.organization_id !== orgId) throw new Error("Client not found");
 
     const { data: res, error } = await context.supabase.rpc("redeem_gift_card", {

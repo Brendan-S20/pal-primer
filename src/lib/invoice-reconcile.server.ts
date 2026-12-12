@@ -11,6 +11,7 @@ import { withPassThroughFees } from "@/lib/radar-fee";
 import { passedThroughFeeCents } from "@/lib/tap-to-pay";
 import { tipFromMetadata, tipMetadata } from "@/lib/tips";
 import { errorTag } from "@/lib/error-tag";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 type MarkPaidArgs = {
   invoiceId: string;
@@ -55,7 +56,7 @@ export async function markInvoicePaidFromStripe(
     .eq("id", args.invoiceId)
     .neq("status", "paid")
     .select("id, client_id");
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("markInvoicePaidFromStripe", error);
   if (!claimed || claimed.length === 0) return false;
   const clientId = (claimed[0] as { client_id: string | null }).client_id;
 
@@ -76,7 +77,7 @@ export async function markInvoicePaidFromStripe(
         "tip_staff_for_invoice",
         { _invoice_id: args.invoiceId },
       );
-      if (tipErr) throw tipErr;
+      if (tipErr) throw pageReadRefused(tipErr, "markInvoicePaidFromStripe");
       tipStaffId = typeof staffId === "string" && staffId ? staffId : null;
     } catch (e) {
       console.warn("tip attribution failed; recording the tip unattributed", args.invoiceId, e);

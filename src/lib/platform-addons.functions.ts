@@ -18,6 +18,7 @@ import {
 import { loadPriceCatalog, resolvePriceId } from "@/lib/stripe-price-catalog.server";
 import { MANAGED_TEXTING_SLUG, type ManagedTextingState } from "@/lib/managed-texting";
 import type { SetupAddedEvent } from "@/lib/setup-notify.server";
+import { readRefused } from "@/lib/error-tag";
 
 // Platform -> tenant software add-ons (e.g. AI Receptionist): the upsell
 // catalog shown on Settings -> Billing. Subscribing attaches a Stripe
@@ -98,9 +99,9 @@ export const listPlatformAddons = createServerFn({ method: "GET" })
       // Display only. Purchase checks again before charging.
       holdsFoundingPlace(orgId).catch(() => false),
     ]);
-    if (error) throw new Error(error.message);
-    if (mineRes.error) throw new Error(mineRes.error.message);
-    if (orgRes.error) throw new Error(orgRes.error.message);
+    if (error) throw readRefused(error, "listPlatformAddons");
+    if (mineRes.error) throw readRefused(mineRes.error, "listPlatformAddons");
+    if (orgRes.error) throw readRefused(orgRes.error, "listPlatformAddons");
     const mine = mineRes.data;
     const org = orgRes.data;
     const planSlug = await planSlugOf(org?.plan_id);
@@ -183,7 +184,7 @@ async function holdsFoundingPlace(orgId: string): Promise<boolean> {
     .select("place")
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(`founding_accounts: ${error.message}`);
+  if (error) throw readRefused(error, "holdsFoundingPlace");
   return data?.place != null;
 }
 

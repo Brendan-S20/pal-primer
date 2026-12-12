@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { writeRefused } from "@/lib/error-tag";
 
 // Export your data (NP-12): one file with the business's records, for an owner.
 //
@@ -67,7 +68,7 @@ export const exportAccountData = createServerFn({ method: "POST" })
           .eq("organization_id", orgId)
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
-        if (error) throw new Error(`Couldn't export ${table}: ${error.message}`);
+        if (error) throw writeRefused(error, `exportAccountData ${table}`);
         rows.push(...(data ?? []));
         if (!data || data.length < PAGE) break;
         if (from + PAGE >= MAX_ROWS_PER_TABLE) truncated.push(table);
@@ -83,7 +84,7 @@ export const exportAccountData = createServerFn({ method: "POST" })
         .from("invoice_line_items")
         .select("*")
         .in("invoice_id", invoiceIds.slice(i, i + 200));
-      if (error) throw new Error(`Couldn't export invoice_line_items: ${error.message}`);
+      if (error) throw writeRefused(error, "exportAccountData invoice_line_items");
       lineItems.push(...(data ?? []));
     }
     tables.invoice_line_items = lineItems;

@@ -6,6 +6,7 @@ import {
   type AuthLogEntry, type UserLogRow, type UserLogSource,
 } from "@/lib/platform-user-log";
 import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
+import { readRefused } from "@/lib/error-tag";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
@@ -71,7 +72,7 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
         const { data: auth, error } = await (context.supabase as any).rpc("platform_auth_log", {
           _limit: limit, _before: before, _actions: authActionsFor(filter), _search: search || null,
         });
-        if (error) { if (isMissing(error)) { missing.push("auth"); return; } throw new Error(error.message); }
+        if (error) { if (isMissing(error)) { missing.push("auth"); return; } throw readRefused(error, "getPlatformUserLog"); }
         const list = (auth ?? []) as AuthLogEntry[];
         if (list.length >= limit) full = true;
         for (const e of list) rows.push(authRow(e));
@@ -85,8 +86,8 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
         if (before) { sent = sent.lt("created_at", before); acc = acc.lt("accepted_at", before); }
         if (search) { sent = sent.ilike("email", `%${search.replace(/[\\%_]/g, "\\$&")}%`); acc = acc.ilike("email", `%${search.replace(/[\\%_]/g, "\\$&")}%`); }
         const [s, a] = await Promise.all([sent, acc]);
-        if (s.error) throw new Error(s.error.message);
-        if (a.error) throw new Error(a.error.message);
+        if (s.error) throw readRefused(s.error, "getPlatformUserLog");
+        if (a.error) throw readRefused(a.error, "getPlatformUserLog");
         if ((s.data ?? []).length >= window || (a.data ?? []).length >= window) full = true;
         const seen = new Map<string, any>();
         for (const r of [...(s.data ?? []), ...(a.data ?? [])]) seen.set(r.id, r);
@@ -106,7 +107,7 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
           .order("changed_at", { ascending: false }).limit(window);
         if (before) q = q.lt("changed_at", before);
         const { data: list, error } = await q;
-        if (error) { if (isMissing(error)) { missing.push("roles"); return; } throw new Error(error.message); }
+        if (error) { if (isMissing(error)) { missing.push("roles"); return; } throw readRefused(error, "getPlatformUserLog"); }
         if ((list ?? []).length >= window) full = true;
         for (const r of list ?? []) {
           want([r.user_id, r.changed_by]); orgIds.add(r.organization_id);
@@ -127,7 +128,7 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
         if (filter === "admin") q = q.neq("action", "billing_status_change");
         if (before) q = q.lt("created_at", before);
         const { data: list, error } = await q;
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "getPlatformUserLog");
         if ((list ?? []).length >= window) full = true;
         for (const r of list ?? []) {
           want([r.actor_user_id]); if (r.organization_id) orgIds.add(r.organization_id);
@@ -143,7 +144,7 @@ export const getPlatformUserLog = createServerFn({ method: "GET" })
           .order("received_at", { ascending: false }).limit(window);
         if (before) q = q.lt("received_at", before);
         const { data: list, error } = await q;
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "getPlatformUserLog");
         if ((list ?? []).length >= window) full = true;
         for (const e of list ?? []) resolve.push(() => rows.push(stripeRow(e)));
       })());

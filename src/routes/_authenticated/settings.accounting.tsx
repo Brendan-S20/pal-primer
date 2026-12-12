@@ -24,6 +24,7 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
 import { LoadError } from "@/components/LoadError";
 import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // QuickBooks Online sync (Xero was dropped on 2026-10-09).
 //
@@ -192,7 +193,7 @@ function AccountingSettings() {
           : `Sent ${r.ok} of ${r.total} paid invoices with their payments${r.failed ? `; ${r.failed} had an error, listed below` : ""}.${r.stopped ? ` Stopped: ${r.stopped}` : ""}`,
       );
     } catch (err: any) {
-      setMsg(err?.message ?? "Sync failed.");
+      setMsg(readableError(err, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
       status.refetch();
@@ -214,7 +215,7 @@ function AccountingSettings() {
       await disconnect();
       setBanner({ tone: "warn", text: "QuickBooks is disconnected." });
     } catch (err: any) {
-      setMsg(err?.message ?? "Couldn't disconnect.");
+      setMsg(readableError(err, i18n.t("common.notSaved")));
     } finally {
       setBusy(false);
       status.refetch();

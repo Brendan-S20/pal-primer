@@ -47,6 +47,7 @@ import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { titleHead } from "@/lib/page-title";
 import i18n from "@/lib/i18n";
 import { readableError } from "@/lib/readable-error";
+import { writeRefused } from "@/lib/error-tag";
 
 export const Route = createFileRoute("/platform/plans")({
   head: () => titleHead("Plans", "Platform admin"),
@@ -196,7 +197,7 @@ function PlansPage() {
           "id, name, slug, description, price_cents, annual_price_cents, included_seats, price_per_seat_cents, is_enterprise, currency, interval, is_active, sort_order, stripe_product_id, stripe_price_id, stripe_annual_price_id, stripe_seat_price_id, stripe_annual_seat_price_id",
         )
         .order("sort_order", { ascending: true });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "PlansPage");
       return (data ?? []) as Plan[];
     },
   });

@@ -1034,7 +1034,6 @@ const es: Translations = {
     deleted: "Borrado",
     facilityAdded: "Centro agregado",
     orgLoading: "Todavía se está cargando tu empresa. Intenta de nuevo en un segundo.",
-    receiptUploadFailed: "No se pudo subir el recibo: {{message}}",
   },
   alerts: {
     subtitle: "Actividad reciente. Los avisos se borran solos después de 30 días.",

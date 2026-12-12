@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { DayForecast } from "@/lib/weather.functions";
 import { resolveCaller } from "@/lib/authz.server";
+import { readRefused } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -30,7 +31,7 @@ export const analyzeDayWeather = createServerFn({ method: "POST" })
         .eq("scheduled_on", data.day)
         .in("status", ["scheduled", "in_progress"]),
     ]);
-    if (zonesRes.error) throw new Error(zonesRes.error.message);
+    if (zonesRes.error) throw readRefused(zonesRes.error, "analyzeDayWeather");
 
     // Zone pin first, else the coverage center — same fallback as
     // getWeatherForZones, so a radius zone drawn on the map (center, no pin)

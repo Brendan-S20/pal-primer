@@ -73,6 +73,7 @@ import {
   screenSubmission,
 } from "@/lib/public-form-guard";
 import { errorTag, readRefused } from "@/lib/error-tag";
+import { pageReadRefused, saveNotFinished } from "@/lib/portal-error";
 
 /** SignupFlow's SEND_FAILED, word for word: what a stranger reads when their
  *  signup could not be saved. */
@@ -113,7 +114,7 @@ export const getPublicSignupForm = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const sb = anon();
     const { data: rows, error } = await sb.rpc("public_get_org_for_lead_form", { _slug: data.slug });
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getPublicSignupForm");
     const found = (rows as Array<{ id: string; name?: string }> | null)?.[0] ?? null;
     // No business answers on this address: null, not an error, so the route
     // can tell "no such page" (a 404, #524) from "the lookup failed" (which
@@ -380,14 +381,14 @@ async function refuseAComingSoonService(
     .select("id, name, service_line, organization_id, price_unit")
     .eq("id", serviceId)
     .maybeSingle();
-  if (svcErr) throw new Error(svcErr.message);
+  if (svcErr) throw saveNotFinished("refuseAComingSoonService", svcErr);
   if (!svc) return null;
   const { data: org, error: orgErr } = await (supabaseAdmin as any)
     .from("organizations")
     .select("slug, portal_slug")
     .eq("id", svc.organization_id)
     .maybeSingle();
-  if (orgErr) throw new Error(orgErr.message);
+  if (orgErr) throw saveNotFinished("refuseAComingSoonService", orgErr);
   if (!org || (org.slug !== slug && org.portal_slug !== slug)) return null;
   const { loadServiceLineAvailability } = await import("@/lib/service-line-availability.server");
   if (!bookingLinkOffersLine(svc.service_line, await loadServiceLineAvailability())) {
@@ -459,7 +460,7 @@ async function asOneTimeCleanupIfOne<
     .select("one_off_price_cents")
     .eq("id", q.organization_id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw saveNotFinished("asOneTimeCleanupIfOne", error);
   return asOneTimeCleanupQuote(q, (org?.one_off_price_cents as number | null | undefined) ?? null);
 }
 
@@ -603,7 +604,7 @@ async function quoteWithExtras<
     .eq("id", data.service_id)
     .eq("organization_id", q.organization_id)
     .maybeSingle();
-  if (sErr) throw new Error(sErr.message);
+  if (sErr) throw saveNotFinished("quoteWithExtras", sErr);
   if (!svc || svc.service_line === "pet_waste") return plain;
 
   const wanted = cleanAddOnIds(data.add_on_ids);
@@ -693,7 +694,7 @@ export const getSignupQuote = createServerFn({ method: "POST" })
     data = pricedAs(data, booking.mode);
     const sb = anon();
     const { data: rows, error } = await sb.rpc("public_quote", publicQuoteArgs(data));
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getSignupQuote");
     const q = rows?.[0];
     if (!q) return { available: false as const };
     const withExtras = await asOneTimeCleanupIfOne(
@@ -789,7 +790,7 @@ async function loadBookingDetailsConfig(admin: any, orgId: string): Promise<Book
       .select("lead_form_config")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw error;
+    if (error) throw pageReadRefused(error, "loadBookingDetailsConfig");
     const cfg = data?.lead_form_config;
     return normalizeBookingDetails(cfg && typeof cfg === "object" ? (cfg as any).details : null);
   } catch (e) {
@@ -832,7 +833,7 @@ export const createSignupPaymentIntent = createServerFn({ method: "POST" })
 
     const sb = anon();
     const { data: qRows, error: qErr } = await sb.rpc("public_quote", publicQuoteArgs(data));
-    if (qErr) throw new Error(qErr.message);
+    if (qErr) throw saveNotFinished("createSignupPaymentIntent", qErr);
     const q0 = qRows?.[0];
     if (!q0) {
       // public_quote answers nothing for a ZIP outside every zone, and the
@@ -1233,7 +1234,7 @@ export async function recordSignupLead(
         .single();
     let { data: created, error } = await insert(consent ?? {});
     if (consent && isMissingConsentColumn(error)) ({ data: created, error } = await insert({}));
-    if (error) throw error;
+    if (error) throw saveNotFinished("recordSignupLead", error);
     const id = (created?.id as string) ?? null;
     if (id) {
       const { notifyOfficeOfNewLead } = await import("@/lib/lead-notify.server");
@@ -1268,7 +1269,7 @@ export const getSignupStatus = createServerFn({ method: "GET" })
       )
       .eq("id", data.id)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw pageReadRefused(error, "getSignupStatus");
     void sb;
     if (!row) return null;
 

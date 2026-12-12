@@ -49,7 +49,7 @@ export const recordFieldCollection = createServerFn({ method: "POST" })
       _client_key: data.clientKey,
       _collected_at: data.collectedAt ?? undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordFieldCollection");
     // The owner and office managers are told, and their phones buzz. This was
     // an INSERT inside record_field_collection, whose rows never reached a
     // phone (20261004150000). Keyed on the collection, so the replay the

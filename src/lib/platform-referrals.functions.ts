@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { writeNotSaved, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { accessNotChecked } from "@/lib/admin-load-error";
@@ -121,7 +121,7 @@ export const listPlatformReferrals = createServerFn({ method: "GET" })
           .select("reward_percent, holding_days, volume_flag_threshold")
           .maybeSingle(),
       ]);
-      if (refRes.error) throw new Error(refRes.error.message);
+      if (refRes.error) throw readRefused(refRes.error, "listPlatformReferrals");
 
       const rows = refRes.data ?? [];
       const orgIds = [...new Set(rows.flatMap((r: any) => [r.referrer_org_id, r.referred_org_id]))];

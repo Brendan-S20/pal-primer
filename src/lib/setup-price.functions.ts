@@ -110,7 +110,7 @@ export const adoptSetupAreaPrice = createServerFn({ method: "POST" })
       .select("std_base_price_cents, std_per_dog_addl_cents")
       .eq("id", orgId)
       .single();
-    if (readError) throw new Error(readError.message);
+    if (readError) throw writeRefused(readError, "adoptSetupAreaPrice");
     const base: number | null = org?.std_base_price_cents ?? null;
     const dog: number | null = org?.std_per_dog_addl_cents ?? null;
     let standardSet = false;

@@ -190,7 +190,8 @@ export const verifyVaccination = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id")
       .single();
-    if (error || !saved) throw new Error(error?.message ?? "Vaccine record not found");
+    if (error) throw writeRefused(error, "verifyVaccination");
+    if (!saved) throw new Error("Vaccine record not found");
     return { ok: true };
   });
 
@@ -221,7 +222,8 @@ export const rejectVaccination = createServerFn({ method: "POST" })
       .is("verified_at", null)
       .select("id")
       .single();
-    if (error || !saved) throw new Error(error?.message ?? "Vaccine record not found");
+    if (error) throw writeRefused(error, "rejectVaccination");
+    if (!saved) throw new Error("Vaccine record not found");
     return { ok: true };
   });
 
@@ -310,6 +312,7 @@ export const deleteVaccination = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .select("id")
       .single();
-    if (error || !deleted) throw new Error(error?.message ?? "Vaccine record not found");
+    if (error) throw writeRefused(error, "deleteVaccination");
+    if (!deleted) throw new Error("Vaccine record not found");
     return { ok: true };
   });

@@ -16,7 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import type { FeedScope } from "@/lib/calendar-feed";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export type CalendarFeedLinkState = {
   createdAt: string;
@@ -57,7 +57,7 @@ export const getMyCalendarFeeds = createServerFn({ method: "GET" })
         .eq("id", orgId)
         .maybeSingle(),
     ]);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyCalendarFeeds");
     const pick = (s: FeedScope): CalendarFeedLinkState => {
       const r = ((rows ?? []) as Array<{
         scope: string;

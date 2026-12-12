@@ -24,7 +24,7 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
       .select("id, organization_id, primary_phone, sms_opt_out, primary_email, email_opt_out, display_name, review_asked_at, comms_paused")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw writeRefused(cErr, "sendReviewRequest");
 
     if (!data.force && client.review_asked_at) {
       const ninetyDaysAgo = Date.now() - 90 * 24 * 3600_000;
@@ -38,7 +38,7 @@ export const sendReviewRequest = createServerFn({ method: "POST" })
       .select("name, google_review_url, review_ask_template")
       .eq("id", client.organization_id)
       .single();
-    if (oErr) throw new Error(oErr.message);
+    if (oErr) throw writeRefused(oErr, "sendReviewRequest");
     if (!org.google_review_url)
       throw new Error("Add a Google review URL in Settings → Reviews & referrals first");
 

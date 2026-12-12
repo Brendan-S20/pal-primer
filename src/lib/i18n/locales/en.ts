@@ -1044,7 +1044,6 @@ const en = {
     deleted: "Deleted",
     facilityAdded: "Facility added",
     orgLoading: "Still loading your organization. Try again in a second.",
-    receiptUploadFailed: "Receipt upload failed: {{message}}",
   },
   alerts: {
     subtitle: "Recent activity. Alerts are automatically deleted after 30 days.",

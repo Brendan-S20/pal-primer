@@ -57,6 +57,8 @@ import {
   useOrgServices,
 } from "@/components/client-detail/ServicePicker";
 import { usePickerLines } from "@/components/CommercialOnly";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 const BOOK_FAILED = "The visit could not be booked. Try again.";
 
@@ -468,7 +470,8 @@ export function OneOffVisitDialog({
           </div>
           {!setsPrices && propertyId && listPriceError && (
             <p className="text-2xs text-destructive">
-              The set price could not be loaded: {(listPriceError as Error).message}
+              The set price could not be loaded:{" "}
+              {readableError(listPriceError, i18n.t("common.notLoaded"))}
             </p>
           )}
           {!setsPrices && propertyId && listPrice && (

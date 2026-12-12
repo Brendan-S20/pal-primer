@@ -1,3 +1,4 @@
+import { pageReadRefused } from "@/lib/portal-error";
 // Which page a signed-in person lands on, by role.
 //
 // Lifted out of routes/auth.tsx (#786) so it can be tested on its own, and so
@@ -36,7 +37,7 @@ export async function lookupLandingPath(db: LandingDb, userId: string): Promise<
   // A failed lookup is not "no role". Reading it as one sent a tech to
   // /dashboard and remembered that over their /my-day; the caller falls back
   // to the remembered answer instead.
-  if (error) throw error;
+  if (error) throw pageReadRefused(error, "lookupLandingPath");
   const role = data?.role;
   if (role === "tech") return "/my-day";
   if (role === "dispatcher") return "/routes";

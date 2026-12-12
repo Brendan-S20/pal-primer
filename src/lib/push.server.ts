@@ -8,6 +8,7 @@
 // skipped so the app still works with just Web Push configured.
 import webpush from "web-push";
 import { writeRefused } from "@/lib/error-tag";
+import { pageReadRefused } from "@/lib/portal-error";
 
 let webConfigured = false;
 function ensureWebConfigured() {
@@ -695,7 +696,7 @@ const SELECT_COLS = "id, endpoint, p256dh, auth, native_token, platform";
  */
 async function isTurnedOff(admin: AdminLike, userId: string): Promise<boolean> {
   const { data, error } = await admin.from("staff").select("active").eq("user_id", userId);
-  if (error) throw new Error(`staff lookup failed: ${error.message}`);
+  if (error) throw pageReadRefused(error, "isTurnedOff");
   const rows = (data ?? []) as { active: boolean }[];
   return rows.length > 0 && rows.every((r) => r.active === false);
 }
