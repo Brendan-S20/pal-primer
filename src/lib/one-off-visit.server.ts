@@ -22,6 +22,7 @@
 // Every comment below was written about createOneOffVisit and still applies;
 // see there for why a one-off is a `one_time` subscription at all.
 
+import { saveNotFinished } from "@/lib/portal-error";
 export type BookOneOffInput = {
   orgId: string;
   /** The person booking, or null when the portal books it automatically. */
@@ -201,7 +202,7 @@ export async function bookOneOffVisit(db: any, input: BookOneOffInput): Promise<
     })
     .select("id")
     .single();
-  if (sErr) throw new Error(sErr.message);
+  if (sErr) throw saveNotFinished("one-off service not saved", sErr);
 
   // ── Generate NOW rather than waiting for the nightly run ────────────────
   //

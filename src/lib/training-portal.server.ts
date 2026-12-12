@@ -1,4 +1,4 @@
-import { portalFailure } from "@/lib/portal-error";
+import { forPortal, portalFailure } from "@/lib/portal-error";
 // Training in the customer portal, and the two package notices.
 //
 // Server-only: import inside handlers with `await import(...)`. Every reader
@@ -456,6 +456,8 @@ export async function buyPackageFromPortal(
     orgId: session.organizationId,
     userId: null,
     clientId: session.clientId,
+  }).catch((e: unknown) => {
+    throw forPortal(e);
   });
   try {
     const { data: client } = await sb

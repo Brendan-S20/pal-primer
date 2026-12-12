@@ -74,6 +74,10 @@ import {
 } from "@/lib/public-form-guard";
 import { errorTag } from "@/lib/error-tag";
 
+/** SignupFlow's SEND_FAILED, word for word: what a stranger reads when their
+ *  signup could not be saved. */
+export const SIGNUP_NOT_SAVED = "Something went wrong. Please try again.";
+
 /** Said to a visitor who reached a paid checkout from the directory while
  *  the business takes only requests there. No dead end: the form still asks
  *  for a quote. */
@@ -1076,7 +1080,12 @@ export const createSignupPaymentIntent = createServerFn({ method: "POST" })
       );
       ({ data: sr, error: srErr } = await insertSignup({}));
     }
-    if (srErr) throw new Error(srErr.message);
+    if (srErr) {
+      // SignupFlow's own SEND_FAILED sentence; the database's text stays out
+      // of a stranger's screen and out of the log (it can quote their email).
+      console.error("signup request not saved", errorTag(srErr));
+      throw new Error(SIGNUP_NOT_SAVED);
+    }
 
     // Signup prepay charges the tenant's client → the tenant's connected account.
     const { requireOrgStripeAccount, connectStripe, connectPublishableKey } = await import(

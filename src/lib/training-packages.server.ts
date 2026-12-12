@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
 import { newClientPackage } from "@/lib/db-insert";
 import { insertManualInvoice } from "@/lib/manual-invoice.server";
+import { saveNotFinished } from "@/lib/portal-error";
 import {
   CHOOSE_DOG,
   LESSON_NOT_SCHEDULED,
@@ -289,11 +290,13 @@ export async function createPackageSale(
       .delete()
       .eq("id", invoice.invoiceId)
       .eq("organization_id", orgId);
-    if (cleanup.error)
-      throw new Error(`${error.message} Invoice cleanup failed: ${cleanup.error.message}`);
+    if (cleanup.error) {
+      console.error("package sale: invoice cleanup failed", errorTag(cleanup.error));
+      throw saveNotFinished("package sale not saved", error);
+    }
     if (error.code === "23505")
       throw new Error("This package sale was already submitted. Refresh the packages.");
-    throw new Error(error.message);
+    throw saveNotFinished("package sale not saved", error);
   }
   const { data: invoiceRow, error: invoiceError } = await db
     .from("invoices")
