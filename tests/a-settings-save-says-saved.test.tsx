@@ -195,6 +195,8 @@ describe("Settings, Invoicing", () => {
   it("says Saved for the sales tax on its own card", async () => {
     await openInvoicing();
     const save = "Save sales tax";
+    // The sales tax card loads on its own, after the net terms may already be there.
+    await until(() => byId("taxrate"));
     await type(byId("taxrate"), "6");
     expect(statusBeside(save)).toBe("Unsaved changes");
     await click(save);
