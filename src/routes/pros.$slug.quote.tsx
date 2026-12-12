@@ -111,6 +111,8 @@ function QuotePage() {
       </DirectoryShell>
     );
   }
+  // A failed lookup with nothing to show is not a missing business (#1427).
+  if (q.isError && !p) return <LoadFailed />;
   if (!p) return <QuoteNotListed />;
 
   const set = (k: keyof DirectoryQuoteForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -312,6 +314,24 @@ function QuotePage() {
             </form>
           </>
         )}
+      </div>
+    </DirectoryShell>
+  );
+}
+
+/** The lookup failed in the browser and there is no profile to show. The
+ *  business may be listed and the connection not, so this says the page
+ *  didn't load, not that the business is gone (#1427). Same sentences as the
+ *  booking link's LoadFailed (#1401). */
+function LoadFailed() {
+  return (
+    <DirectoryShell>
+      <div className="space-y-3 py-12 text-center">
+        <h1 className="text-2xl font-semibold">This page didn't load.</h1>
+        <p className="text-muted-foreground">Check your connection and try again.</p>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to="/pros">Search the directory</Link>
+        </Button>
       </div>
     </DirectoryShell>
   );
