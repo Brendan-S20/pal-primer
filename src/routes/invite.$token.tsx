@@ -183,7 +183,7 @@ function InvitePage() {
             <>
               <div className="space-y-1 text-sm">
                 <div className="text-muted-foreground">You've been invited to join</div>
-                <div className="text-lg font-semibold">
+                <div className="break-words text-lg font-semibold">
                   {q.data.organization_name ?? "a new organization"}
                 </div>
                 {/* "as", "· for" and the address are four flex items on one
@@ -199,9 +199,9 @@ function InvitePage() {
                 <div className="space-y-2">
                   <div className="text-sm text-muted-foreground">
                     {isStaff ? (
-                      <>Sign in or create an account as <strong className="break-words">{q.data.email}</strong> to accept.</>
+                      <>Sign in or create an account as <strong className="break-all">{q.data.email}</strong> to accept.</>
                     ) : (
-                      <>Sign in as <strong>{q.data.email}</strong> to accept.</>
+                      <>Sign in as <strong className="break-all">{q.data.email}</strong> to accept.</>
                     )}
                   </div>
                   {isStaff ? (
@@ -237,8 +237,8 @@ function InvitePage() {
               ) : session.email?.toLowerCase() !== q.data.email?.toLowerCase() ? (
                 <div className="space-y-2">
                   <div className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
-                    You're signed in as <strong>{session.email}</strong>, but this invite is for{" "}
-                    <strong>{q.data.email}</strong>. Sign out and sign back in with the right email.
+                    You're signed in as <strong className="break-all">{session.email}</strong>, but this invite is for{" "}
+                    <strong className="break-all">{q.data.email}</strong>. Sign out and sign back in with the right email.
                   </div>
                   <Button variant="outline" className="w-full" onClick={async () => {
                     // Switching accounts on a shared device: the outgoing
@@ -279,7 +279,7 @@ function InvitePage() {
                 <div className="space-y-2">
                   <div className="flex items-start gap-2 text-sm text-emerald-700">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>Signed in as <strong>{session.email}</strong>, ready to accept.</div>
+                    <div>Signed in as <strong className="break-all">{session.email}</strong>, ready to accept.</div>
                   </div>
                   <Button className="w-full" disabled={acceptM.isPending} onClick={() => acceptM.mutate()}>
                     {acceptM.isPending ? "Accepting…" : "Accept invite"}
