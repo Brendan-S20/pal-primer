@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { bootstrapOrganization } from "@/lib/org.functions";
 import { isUnfinishedSignup } from "@/lib/signup-marker";
+import { COULDNT_REACH, NO_ANSWER } from "@/lib/readable-error";
+import { errorTag } from "@/lib/error-tag";
 
 /**
  * The browser's own IANA zone, for the one moment it is worth asking.
@@ -104,6 +106,27 @@ export class InviteRefusedError extends Error {
   }
 }
 
+/** The invitation could not be checked because no answer came back (a dropped
+ *  connection, a timeout, a 5xx). Not a refusal: the token is kept, so
+ *  signing in again retries it (#1291). The message is the app's existing
+ *  "We couldn't reach HoundStack…" sentence. */
+export class InviteUnreachableError extends Error {
+  name = "InviteUnreachableError";
+  constructor() {
+    super(COULDNT_REACH);
+  }
+}
+
+function noAnswer(error: { message?: string; status?: number; name?: string }): boolean {
+  const status = typeof error.status === "number" ? error.status : null;
+  return (
+    status === 0 ||
+    (status !== null && status >= 500) ||
+    error.name === "AuthRetryableFetchError" ||
+    NO_ANSWER.test(error.message ?? "")
+  );
+}
+
 /** Why a token matched nothing, when the reason is one a person can act on:
  *  the invitation was sent to a different address than the one signed in. */
 async function addressMismatch(token: string): Promise<string | null> {
@@ -128,6 +151,10 @@ export async function acceptPendingInvite(token = pendingInviteToken()): Promise
     { _token: token } as any,
   );
   if (error) {
+    if (noAnswer(error as any)) {
+      console.error("accepting an invite got no answer", errorTag(error));
+      throw new InviteUnreachableError();
+    }
     // A refusal is final for this token (wrong account, already in another
     // business). Keeping it would replay the same refusal on every sign-in
     // for a day.
@@ -313,6 +340,7 @@ export async function ensureBootstrapped(
       try {
         await acceptPendingInvite();
       } catch (err) {
+        if (err instanceof InviteUnreachableError) return false; // token kept
         if (!(err instanceof InviteRefusedError)) throw err;
         forgetInviteToken();
       }
