@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeNotSaved } from "@/lib/error-tag";
+import { errorTag, writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { makeStripe } from "@/lib/stripe-client.server";
@@ -67,7 +67,8 @@ export const createPlatformCoupon = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Best-effort Stripe mirroring
+    // Stripe first: a coupon Stripe will not take is not kept here either
+    // (#1467). Without a key there is nothing to mirror.
     let stripeCouponId: string | null = null;
     const secret = process.env.PLATFORM_STRIPE_SECRET_KEY ?? process.env.STRIPE_SECRET_KEY;
     if (secret) {
@@ -85,7 +86,7 @@ export const createPlatformCoupon = createServerFn({ method: "POST" })
         });
         stripeCouponId = c.id;
       } catch (e) {
-        console.warn("Stripe coupon mirror failed", (e as Error).message);
+        throw writeNotSaved(e, "createPlatformCoupon");
       }
     }
 
@@ -103,7 +104,17 @@ export const createPlatformCoupon = createServerFn({ method: "POST" })
       is_active: true,
       created_by: context.userId,
     });
-    if (error) throw writeNotSaved(error, "createPlatformCoupon");
+    if (error) {
+      // Take the Stripe coupon back, or its code refuses every later try.
+      if (secret && stripeCouponId) {
+        try {
+          await (await makeStripe(secret)).coupons.del(stripeCouponId);
+        } catch (e) {
+          console.error("createPlatformCoupon: Stripe coupon left behind", errorTag(e));
+        }
+      }
+      throw writeNotSaved(error, "createPlatformCoupon");
+    }
 
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({

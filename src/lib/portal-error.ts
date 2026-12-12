@@ -40,8 +40,19 @@ export async function portalRead<T>(read: Promise<T>): Promise<T> {
 }
 
 /** The office's sentence for a save the database refused (en.ts
- *  "That did not save. Try again."). */
-export const NOT_SAVED_MESSAGE = "That did not save. Try again.";
+ *  "That didn't save. Try again in a minute."). */
+export const NOT_SAVED_MESSAGE = "That didn't save. Try again in a minute.";
+
+/** The sentence for a read that failed (en.ts common.notLoaded). */
+export const NOT_LOADED_MESSAGE = "This page didn't load. Check your connection and try again.";
+
+/** For a read the database refused: its text goes to the log, and the screen
+ *  gets NOT_LOADED_MESSAGE (#1357). */
+export function loadFailed(error: unknown, where: string): Error {
+  const message = (error as { message?: unknown } | null)?.message;
+  console.error(`${where}: read failed`, errorTag(error), message);
+  return new Error(NOT_LOADED_MESSAGE);
+}
 
 /** A save in a helper the office and the portal share, refused by the
  *  database. Its message is NOT_SAVED_MESSAGE, which the office shows as it

@@ -2,7 +2,7 @@
 //
 // #1467. The Active switch on Platform → Coupons had no error handler. A
 // save that failed left the switch where it was and said nothing. It now says
-// "That did not save. Try again.", as creating a coupon on the same page already does.
+// "That didn't save. Try again in a minute.", as creating a coupon on the same page already does.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -86,7 +86,7 @@ describe("the coupon Active switch", () => {
     flip();
     await flush();
     expect(h.toggle).toHaveBeenCalledWith({ data: { id: "c-1", is_active: false } });
-    expect(h.toast.error).toHaveBeenCalledWith("That did not save. Try again.");
+    expect(h.toast.error).toHaveBeenCalledWith("That didn't save. Try again in a minute.");
   });
 
   it("says nothing when it saved", async () => {

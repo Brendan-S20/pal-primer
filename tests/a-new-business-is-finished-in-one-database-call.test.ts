@@ -149,7 +149,7 @@ describe("bootstrapOrganization uses it, and still works without it", () => {
   it("falls back to the step-by-step path on PGRST202 or 42883, and raises anything else", () => {
     expect(src).toMatch(/BOOTSTRAP_NOT_APPLIED = new Set\(\["PGRST202", "42883"\]\)/);
     expect(handler).toMatch(
-      /!BOOTSTRAP_NOT_APPLIED\.has\(oneCallError\.code \?\? ""\)\) throw new Error\(oneCallError\.message\)/,
+      /!BOOTSTRAP_NOT_APPLIED\.has\(oneCallError\.code \?\? ""\)\) throw bootstrapRefused\(oneCallError\)/,
     );
     // The old path is still there, after the one call.
     expect(handler.indexOf("bootstrap_organization_and_finish")).toBeLessThan(

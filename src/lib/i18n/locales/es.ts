@@ -185,7 +185,8 @@ const es: Translations = {
     dashboard: "Volver al panel",
   },
   common: {
-    notSaved: "No se guardó. Inténtalo de nuevo.",
+    notSaved: "No se guardó. Inténtalo de nuevo en un minuto.",
+    notLoaded: "Esta página no se cargó. Revisa tu conexión e inténtalo de nuevo.",
     loading: "Cargando…",
     save: "Guardar",
     cancel: "Cancelar",

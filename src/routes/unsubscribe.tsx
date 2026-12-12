@@ -2,11 +2,8 @@ import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { customerTitle } from "@/lib/page-title";
-
-// What a failed request says, instead of the browser's own words ("Failed to
-// fetch", "Unexpected token '<'"): see #1199.
-const COULD_NOT_REACH =
-  "We couldn't reach HoundStack. Check your connection and reload this page to try again.";
+import { errorTag } from "@/lib/error-tag";
+import { NOT_LOADED_MESSAGE, NOT_SAVED_MESSAGE } from "@/lib/portal-error";
 
 // A token the router read as a number or a list is no token: the page then says
 // the link is invalid, not the generic route error.
@@ -40,7 +37,10 @@ function UnsubscribePage() {
         // Only a 400/404 says the link is bad. A 500 says nothing about the
         // link, so it must not read "invalid or has expired" (#1286).
         if (r.status === 400 || r.status === 404) return setState({ kind: "invalid" });
-        if (!r.ok) return setState({ kind: "error", message: COULD_NOT_REACH });
+        if (!r.ok) {
+          console.error("unsubscribe lookup failed", r.status);
+          return setState({ kind: "error", message: NOT_LOADED_MESSAGE });
+        }
         const body = await r.json();
         if (body.valid === false && body.reason === "already_unsubscribed") {
           return setState({ kind: "already" });
@@ -48,7 +48,8 @@ function UnsubscribePage() {
         if (body.valid === true) return setState({ kind: "ready" });
         setState({ kind: "invalid" });
       } catch (e) {
-        setState({ kind: "error", message: COULD_NOT_REACH });
+        console.error("unsubscribe lookup failed", errorTag(e));
+        setState({ kind: "error", message: NOT_LOADED_MESSAGE });
       }
     })();
   }, [token]);
@@ -67,9 +68,13 @@ function UnsubscribePage() {
       if (body?.success) setState({ kind: "success" });
       else if (body?.reason === "already_unsubscribed") setState({ kind: "already" });
       // Never the server's own words ("Failed to process unsubscribe") (#1286).
-      else setState({ kind: "ready", error: COULD_NOT_REACH });
-    } catch {
-      setState({ kind: "ready", error: COULD_NOT_REACH });
+      else {
+        console.error("unsubscribe failed", r.status);
+        setState({ kind: "ready", error: NOT_SAVED_MESSAGE });
+      }
+    } catch (e) {
+      console.error("unsubscribe failed", errorTag(e));
+      setState({ kind: "ready", error: NOT_SAVED_MESSAGE });
     }
   };
 

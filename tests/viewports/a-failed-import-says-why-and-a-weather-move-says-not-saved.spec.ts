@@ -10,7 +10,7 @@
 //                     fallback ("Commit failed", "The import did not finish",
 //                     "Undo failed", "Cancel failed") through readableError.
 //   WeatherStrip      Reschedule and the success toast's Undo say
-//                     common.notSaved ("That did not save. Try again.").
+//                     common.notSaved ("That didn't save. Try again in a minute.").
 //
 // The backend is the stub (fixtures/stub-backend.ts). Each failure is the
 // server function answering 500 with a validator's issue list as its text,
@@ -41,7 +41,7 @@ const VALIDATOR_JSON = JSON.stringify([
 ]);
 /** What a person must never read: any part of that list. */
 const RAW = /invalid_string|"path"|Invalid uuid/;
-/** common.notSaved: "That did not save. Try again." */
+/** common.notSaved: "That didn't save. Try again in a minute." */
 const NOT_SAVED = en.common.notSaved;
 
 const refuse = () => {

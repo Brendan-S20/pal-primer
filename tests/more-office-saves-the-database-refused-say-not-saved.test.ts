@@ -129,7 +129,7 @@ describe("a second batch of office saves the database refused says it did not sa
         try {
           const e = await thrownBy(module, name);
           expect((e as Error).message).not.toContain("row-level security");
-          expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+          expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
           expect(JSON.stringify(log.mock.calls)).not.toContain("office_secret_table");
         } finally {
           log.mockRestore();
@@ -279,7 +279,7 @@ describe("a database timeout in a queued tech write stays a transport failure", 
     try {
       const e = await thrownBy("expenses.functions", "createExpense");
       expect(isTransportFailure(e)).toBe(true);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
     } finally {
       log.mockRestore();
     }
@@ -312,7 +312,7 @@ describe("a role the database refuses at clients.new still gets the role sentenc
       };
       expect(serverErrorMessage(e, opts)).toBe(SUBSCRIPTION_REFUSED);
       expect(serverErrorMessage(e, { fallback: opts.fallback })).not.toBe(opts.fallback);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
       expect(JSON.stringify(log.mock.calls)).not.toContain("subscriptions");
       // and onboardClient's writes do go through that helper
       const src = readFileSync("src/lib/clients.functions.ts", "utf8");

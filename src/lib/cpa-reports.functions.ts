@@ -37,6 +37,7 @@ import { totalReversals, type Reversal } from "@/lib/reversals.server";
 // answered the same two questions its own way — which is how the pack reported
 // $2,550.00 open for July and the page reported $2,655.00. One implementation,
 // two callers.
+import { loadFailed } from "@/lib/portal-error";
 import { billedDay, invoiceDueCents, outstandingAsOf } from "@/lib/ar";
 import { voidedAfterRefund } from "@/lib/refund-outcome";
 import { fetchAllPages as fetchAll } from "@/lib/supabase-paging.server";
@@ -131,7 +132,7 @@ async function loadOrgContext(supabase: any, userId: string): Promise<OrgContext
     )
     .eq("id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw loadFailed(error, "getTaxReport");
 
   let collectsForAnyLocation = false;
   if (org?.is_franchise_parent) {
@@ -1493,51 +1494,57 @@ export const getTaxReport = createServerFn({ method: "POST" })
     }
 
     let built: { rows: ReportRow[]; totals: ReportRow | null; caveats: string[] };
-    switch (def.id) {
-      case "income_cash":
-        built = await buildIncomeCash(supabase, ctx, from, to);
-        break;
-      case "tips_received":
-        built = await buildTipsReceived(supabase, ctx, from, to);
-        break;
-      case "sales_tax_collected":
-        built = await buildSalesTaxCollected(supabase, ctx, from, to);
-        break;
-      case "income_accrual":
-        built = await buildIncomeAccrual(supabase, ctx, from, to);
-        break;
-      case "cash_accrual_bridge":
-        built = await buildBridge(supabase, ctx, from, to);
-        break;
-      case "revenue_by_client":
-        built = await buildRevenueByClient(supabase, ctx, from, to);
-        break;
-      case "ar_aging":
-        built = await buildAging(supabase, ctx, from, to);
-        break;
-      case "reversals":
-        built = await buildReversals(supabase, ctx, from, to);
-        break;
-      case "write_offs":
-        built = await buildWriteOffs(supabase, ctx, from, to);
-        break;
-      case "stripe_1099k":
-        built = await build1099k(supabase, ctx, from, to);
-        break;
-      case "franchise_settlements":
-        built = await buildFranchiseSettlements(ctx, from, to);
-        break;
-      case "referral_rewards":
-        built = await buildReferralRewards(supabase, ctx, from, to);
-        break;
-      case "expenses_by_category":
-        built = await buildExpensesByCategory(supabase, ctx, from, to);
-        break;
-      case "quickbooks_invoices":
-        built = await buildQuickbooksInvoices(supabase, ctx, from, to);
-        break;
-      default:
-        throw new Error("That report isn't built yet.");
+    const notBuilt = "That report isn't built yet.";
+    try {
+      switch (def.id) {
+        case "income_cash":
+          built = await buildIncomeCash(supabase, ctx, from, to);
+          break;
+        case "tips_received":
+          built = await buildTipsReceived(supabase, ctx, from, to);
+          break;
+        case "sales_tax_collected":
+          built = await buildSalesTaxCollected(supabase, ctx, from, to);
+          break;
+        case "income_accrual":
+          built = await buildIncomeAccrual(supabase, ctx, from, to);
+          break;
+        case "cash_accrual_bridge":
+          built = await buildBridge(supabase, ctx, from, to);
+          break;
+        case "revenue_by_client":
+          built = await buildRevenueByClient(supabase, ctx, from, to);
+          break;
+        case "ar_aging":
+          built = await buildAging(supabase, ctx, from, to);
+          break;
+        case "reversals":
+          built = await buildReversals(supabase, ctx, from, to);
+          break;
+        case "write_offs":
+          built = await buildWriteOffs(supabase, ctx, from, to);
+          break;
+        case "stripe_1099k":
+          built = await build1099k(supabase, ctx, from, to);
+          break;
+        case "franchise_settlements":
+          built = await buildFranchiseSettlements(ctx, from, to);
+          break;
+        case "referral_rewards":
+          built = await buildReferralRewards(supabase, ctx, from, to);
+          break;
+        case "expenses_by_category":
+          built = await buildExpensesByCategory(supabase, ctx, from, to);
+          break;
+        case "quickbooks_invoices":
+          built = await buildQuickbooksInvoices(supabase, ctx, from, to);
+          break;
+        default:
+          throw new Error(notBuilt);
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message === notBuilt) throw e;
+      throw loadFailed(e, "getTaxReport");
     }
 
     return {

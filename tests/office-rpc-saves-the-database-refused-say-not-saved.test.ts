@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // "…"') through throw new Error(error.message), and an office screen showed it.
 // Every caller of the 70 below now shows the error through readableError, so
 // each throws writeRefused: the database's text is logged by code and becomes
-// WRITE_NOT_SAVED, the page says "That did not save. Try again.", and the
+// WRITE_NOT_SAVED, the page says "That didn't save. Try again in a minute.", and the
 // function's own sentences ("forbidden", "staff not found", ...) are kept.
 // This drives the real handlers against a client whose RPCs are refused.
 
@@ -141,7 +141,7 @@ describe("office RPC saves the database refused say they did not save", () => {
         try {
           const e = await thrownBy(module, name);
           expect((e as Error).message).not.toContain("row-level security");
-          expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+          expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
           expect(JSON.stringify(log.mock.calls)).not.toContain("office_secret_table");
         } finally {
           log.mockRestore();
@@ -329,12 +329,10 @@ const LEFT: Array<[string, string]> = [
   ["auto-routing.server.ts", "seal_routing_run_undo"],
   ["route-plan.server.ts", "route_day_inputs"],
   ["route-plan.server.ts", "apply_route_plans"],
-  ["org.functions.ts", "bootstrap_organization_and_finish"],
-  ["org.functions.ts", "bootstrap_organization"],
 ];
 
-describe("the 20 left alone still throw what they threw", () => {
-  it("lists 20", () => expect(LEFT.length).toBe(20));
+describe("the 18 left alone still throw what they threw", () => {
+  it("lists 18", () => expect(LEFT.length).toBe(18));
   for (const [file, rpc] of LEFT) {
     it(`${file} ${rpc}`, () => {
       const src = readFileSync(`src/lib/${file}`, "utf8");

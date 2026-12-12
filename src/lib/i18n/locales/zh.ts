@@ -188,6 +188,8 @@ const zh: TranslationsWithPlurals<"other"> = {
   },
   common: {
     notSaved: "未能保存，请重试。",
+    // Not translated yet: no approved sentence (#1320).
+    notLoaded: "This page didn't load. Check your connection and try again.",
     loading: "加载中…",
     save: "保存",
     cancel: "取消",

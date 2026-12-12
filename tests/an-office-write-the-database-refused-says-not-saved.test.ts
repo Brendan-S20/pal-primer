@@ -158,7 +158,7 @@ describe("an office save the database refused says it did not save", () => {
         try {
           const e = await thrownBy(module, name);
           expect((e as Error).message).not.toContain("row-level security");
-          expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+          expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
           expect(JSON.stringify(log.mock.calls)).not.toContain("office_secret_table");
         } finally {
           log.mockRestore();
@@ -230,7 +230,7 @@ describe("a database timeout is not a refusal (the offline queue retries it)", (
         const e = writeRefused({ message, code: "57014" }, "test");
         expect(e.message).toBe(`${WRITE_NOT_SAVED}: timeout`);
         expect(isTransportFailure(e)).toBe(true);
-        expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+        expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
         expect(JSON.stringify(log.mock.calls)).not.toContain(message);
       } finally {
         log.mockRestore();
@@ -264,7 +264,7 @@ describe("a database timeout is not a refusal (the offline queue retries it)", (
     try {
       const e = await thrownBy("pet-groom-notes.functions", "savePetGroomNote");
       expect(isTransportFailure(e)).toBe(true);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
     } finally {
       log.mockRestore();
     }
@@ -314,7 +314,7 @@ describe("a role the database refuses still gets the role sentence, not the gene
     try {
       const e = writeRefused({ message: "permission denied for table x", code: "42501" }, "test");
       expect(e.message).toBe(`${WRITE_NOT_SAVED}: not_allowed`);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
       expect(isTransportFailure(e)).toBe(false);
     } finally {
       log.mockRestore();

@@ -11,7 +11,7 @@
 //          the call is out.
 //   #1359  A failed Settings save toasted e.message as it came back, so a
 //          validator's issue list reached the owner as brackets and field
-//          paths. It now says common.notSaved ("That did not save. Try again.").
+//          paths. It now says common.notSaved ("That didn't save. Try again in a minute.").
 //   #1324  The same, on the Schedule: the visit drawer's saves.
 //
 // The backend is the stub (fixtures/stub-backend.ts). Each failure is the
@@ -46,7 +46,7 @@ const VALIDATOR_JSON = JSON.stringify([
 ]);
 /** What a person must never read: any part of that list. */
 const RAW = /too_small|"path"|String must contain/;
-/** common.notSaved, the line both fixes fall back to: "That did not save. Try again." */
+/** common.notSaved, the line both fixes fall back to: "That didn't save. Try again in a minute." */
 const NOT_SAVED = en.common.notSaved;
 
 const refuse = () => {
