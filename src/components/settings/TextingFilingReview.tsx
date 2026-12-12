@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getTextingFilingContext } from "@/lib/texting-filing.functions";
 import { filingCopy } from "@/lib/texting-filing-copy";
+import { LoadError } from "@/components/LoadError";
 
 /**
  * #971: what carriers will read, shown to the owner before Submit, word for
@@ -27,6 +28,17 @@ export function TextingFilingReview({
 }) {
   const fn = useServerFn(getTextingFilingContext);
   const q = useQuery({ queryKey: ["texting-filing-context"], queryFn: () => fn() });
+  // Still loading shows nothing. A failed load says so with a Retry (#1300): the
+  // owner must not file without having seen what carriers will read.
+  if (q.isError && !q.data) {
+    return (
+      <LoadError
+        what="what carriers will read"
+        onRetry={() => q.refetch()}
+        retrying={q.isFetching}
+      />
+    );
+  }
   if (!q.data) return null;
   const name = q.data.businessName.trim() || dba.trim() || legalName.trim();
   const copy = filingCopy({
