@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Shield, AlertCircle } from "lucide-react";
+import { signInFailureMessage } from "@/lib/sign-in-handoff";
 import { pageTitle } from "@/lib/page-title";
 
 export const Route = createFileRoute("/admin")({
@@ -46,16 +47,19 @@ function AdminLoginPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
     if (signInErr || !signIn.user) {
       setLoading(false);
-      return setError(signInErr?.message ?? "Sign-in failed");
+      return setError(signInErr ? signInFailureMessage(signInErr) : "Sign-in failed");
     }
     const { data: isAdmin, error: roleErr } = await supabase.rpc("is_platform_admin", {
       _user_id: signIn.user.id,
     });
     setLoading(false);
-    if (roleErr) return setError(roleErr.message);
+    if (roleErr) return setError("Sign-in failed");
     if (!isAdmin) {
       await signOutAndClearDevice();
       return setError("This account is not a platform operator.");
@@ -85,7 +89,9 @@ function AdminLoginPage() {
           className="space-y-4 rounded-xl border border-white/10 bg-white/5 p-(--card-pad) backdrop-blur"
         >
           <div className="space-y-2">
-            <Label htmlFor="admin-email" className="text-slate-200">Operator email</Label>
+            <Label htmlFor="admin-email" className="text-slate-200">
+              Operator email
+            </Label>
             <Input
               id="admin-email"
               type="email"
@@ -96,7 +102,9 @@ function AdminLoginPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="admin-pw" className="text-slate-200">Password</Label>
+            <Label htmlFor="admin-pw" className="text-slate-200">
+              Password
+            </Label>
             <Input
               id="admin-pw"
               type="password"
