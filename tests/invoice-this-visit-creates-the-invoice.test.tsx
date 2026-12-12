@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { WRITE_NOT_SAVED } from "@/lib/error-tag";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -140,5 +141,13 @@ describe("Invoice this visit (#1135)", () => {
     await click("Create invoice");
     expect(h.invoiceVisit).toHaveBeenCalledTimes(1);
     expect(alertText()).toContain("The invoice was not created.");
+  });
+
+  it("says it didn't save, not the error code, when the server refuses the read", async () => {
+    h.invoiceVisit.mockRejectedValue(new Error(WRITE_NOT_SAVED));
+    await openTheVisit();
+    await click("Invoice this visit · $25.00");
+    await click("Create invoice");
+    expect(alertText()).toBe("That didn't save. Try again in a minute.");
   });
 });
