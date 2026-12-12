@@ -240,10 +240,12 @@ function PublicPayPage() {
       {/* The invoice document */}
       <div className="rounded-xl border bg-card p-(--card-pad) shadow-sm sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="text-lg font-semibold">{data.orgName}</p>
+          <div className="min-w-0">
+            <p className="break-words text-lg font-semibold">{data.orgName}</p>
             <h1 className="mt-1 text-3xl font-semibold tracking-tight">Invoice</h1>
-            <p className="mt-0.5 font-mono text-sm text-muted-foreground">{invoice.label}</p>
+            <p className="mt-0.5 break-all font-mono text-sm text-muted-foreground">
+              {invoice.label}
+            </p>
           </div>
           <div className="flex flex-col items-start gap-2 text-sm sm:items-end">
             <span className="flex items-center gap-2">
@@ -281,7 +283,7 @@ function PublicPayPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Billed to
             </p>
-            <p className="mt-1 text-sm font-medium">{data.clientName}</p>
+            <p className="mt-1 break-words text-sm font-medium">{data.clientName}</p>
           </div>
         )}
 
@@ -303,7 +305,7 @@ function PublicPayPage() {
               ) : (
                 data.items.map((it) => (
                   <tr key={it.id}>
-                    <td className="py-2.5 pr-4">
+                    <td className="py-2.5 pr-4 [overflow-wrap:anywhere]">
                       {formatLineItemDescription(it.description)}
                       <LineQuantity
                         line={{
