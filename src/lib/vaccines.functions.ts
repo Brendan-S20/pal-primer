@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 import { loadVaccineSettings } from "@/lib/vaccines.server";
+import { writeRefused } from "@/lib/error-tag";
 
 type Db = SupabaseClient<Database>;
 const dogInput = z.object({ dogId: z.string().uuid() });
@@ -18,7 +19,7 @@ async function officeDog(db: Db, userId: string, dogId: string, write = false) {
   const { orgId } = await resolveCaller(db, userId);
   if (write) {
     const { data, error } = await db.rpc("can_write_org", { _user_id: userId, _org_id: orgId });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "officeDog");
     if (!data) throw new Error("Not authorized");
   }
   const { data: dog, error } = await db

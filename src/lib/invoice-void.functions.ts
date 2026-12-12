@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { invoiceRef } from "@/lib/invoice-labels";
 import { refuseIfChanged } from "@/lib/stale-write";
+import { writeRefused } from "@/lib/error-tag";
 
 export const voidRefundedInvoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -56,7 +57,7 @@ export const voidRefundedInvoice = createServerFn({ method: "POST" })
     const { error } = await db.rpc("void_refunded_invoice", {
       _invoice_id: data.id,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "voidRefundedInvoice");
 
     const { data: inv } = await context.supabase
       .from("invoices")

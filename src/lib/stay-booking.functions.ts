@@ -6,6 +6,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requirePermission } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import { readRequestedCare, type RequestedCareChange } from "@/lib/stays";
+import { writeRefused } from "@/lib/error-tag";
 
 export const confirmStay = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -32,7 +33,7 @@ export const confirmStay = createServerFn({ method: "POST" })
       _stay_id: data.stayId,
       _deposit_cents: data.depositCents,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "confirmStay");
     const { notifyStayConfirmed } = await import("@/lib/stay-notify.server");
     await notifyStayConfirmed(data.stayId);
     const { overnightClashWarning } = await import("@/lib/overnight-clashes.server");

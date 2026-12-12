@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import type { FeedScope } from "@/lib/calendar-feed";
+import { writeRefused } from "@/lib/error-tag";
 
 export type CalendarFeedLinkState = {
   createdAt: string;
@@ -113,7 +114,7 @@ export const revokeCalendarFeedLink = createServerFn({ method: "POST" })
     const { data: removed, error } = await (context.supabase as any).rpc("calendar_feed_revoke", {
       _scope: data.scope,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "revokeCalendarFeedLink");
     return { removed: !!removed };
   });
 

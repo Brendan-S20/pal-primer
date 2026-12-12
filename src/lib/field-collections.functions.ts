@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { invoiceDueCents } from "@/lib/ar";
+import { writeRefused } from "@/lib/error-tag";
 
 export const FIELD_COLLECTION_METHODS = ["cash", "check"] as const;
 
@@ -216,7 +217,7 @@ export const confirmFieldCollectionUnapplied = createServerFn({ method: "POST" }
       _collection_id: data.id,
       _invoice_ids: [],
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "confirmFieldCollectionUnapplied");
     return { ok: true };
   });
 
@@ -231,6 +232,6 @@ export const rejectFieldCollection = createServerFn({ method: "POST" })
       _collection_id: data.id,
       _note: data.note || undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "rejectFieldCollection");
     return { ok: true };
   });

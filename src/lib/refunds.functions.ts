@@ -13,6 +13,7 @@ import {
   REFUND_PERMISSION,
   REFUND_REASONS,
 } from "@/lib/refunds";
+import { writeRefused } from "@/lib/error-tag";
 
 async function refundEnv(supabase: unknown) {
   const { connectStripe, resolveOrgStripeAccount } = await import("@/lib/stripe-connect.server");
@@ -87,7 +88,7 @@ export const recordManualRefund = createServerFn({ method: "POST" })
       _reason: data.reason,
       _reverse: data.kind === "reversal",
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "recordManualRefund");
     const out = r as unknown as {
       invoice_id: string;
       organization_id: string;

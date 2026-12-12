@@ -19,6 +19,7 @@ import {
 } from "@/lib/training-packages";
 import { errorTag } from "@/lib/error-tag";
 import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
+import { writeRefused } from "@/lib/error-tag";
 
 export type TrainingDb = SupabaseClient<Database>;
 export type ServicePackage = {
@@ -421,7 +422,7 @@ export async function bookTrainingSessions(
     _earliest_time: slot?.start,
     _latest_time: slot?.end,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "bookTrainingSessions");
   const plan = { id: planId as string };
   const generated = await db.rpc("generate_visits_for_subscription", {
     _org_id: orgId,

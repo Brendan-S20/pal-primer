@@ -33,6 +33,8 @@ import {
   type RefundablePaymentRow,
 } from "@/lib/refunds";
 import { recordManualRefund } from "@/lib/refunds.functions";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 function fmt(cents: number, currency = "usd") {
   return new Intl.NumberFormat("en-US", {
@@ -141,7 +143,7 @@ function ManualRefundDialog({
       onClose();
     },
     onError: (e: Error) => {
-      setError(e.message);
+      setError(readableError(e, i18n.t("common.notSaved")));
       setStep("form");
     },
   });

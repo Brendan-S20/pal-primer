@@ -7,6 +7,7 @@ import {
   MAX_LOCATION_MEMBERS,
   type LocationMemberRole,
 } from "@/lib/provision-location";
+import { writeRefused } from "@/lib/error-tag";
 
 // BUILD-6 — the franchise OPENS a location.
 //
@@ -75,7 +76,7 @@ export const provisionFranchiseLocation = createServerFn({ method: "POST" })
       "provision_franchise_location",
       { _name: data.name, _members: data.members },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "provisionFranchiseLocation");
 
     // The location exists and its invites are pending from this point on. Mail
     // is the last step and deliberately cannot fail the operation: rolling the

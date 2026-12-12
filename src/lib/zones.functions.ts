@@ -677,7 +677,7 @@ async function writeRanking(supabase: any, orgId: string, idsTopToBottom: string
     _org_id: orgId,
     _ids: idsTopToBottom,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "writeRanking");
 }
 
 /**

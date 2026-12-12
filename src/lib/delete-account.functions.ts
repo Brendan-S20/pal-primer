@@ -39,7 +39,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, writeRefused } from "@/lib/error-tag";
 
 /** Who a sole owner could hand the workspace to. Empty for everybody else,
  *  which is what lets the UI show the simple confirmation rather than the
@@ -183,7 +183,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       _transfer_to: data.transferTo ?? null,
       _close_workspace: data.closeWorkspace ?? false,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteMyAccount");
 
     const orgId = (result as any)?.organization_id as string | null;
     const closed = !!(result as any)?.workspace_closed;

@@ -34,6 +34,8 @@ import {
   extendClientPackage,
 } from "@/lib/training-packages.functions";
 import { LoadError } from "@/components/LoadError";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 const selectClass = "min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -145,7 +147,7 @@ function Packages({ clientId }: { clientId: string }) {
       ])
         void qc.invalidateQueries({ queryKey: key });
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError(readableError(e, i18n.t("common.notSaved"))),
   });
   const booking = action === "weekly" || action === "one";
   const trainerBusy = error.startsWith(TRAINER_BUSY);

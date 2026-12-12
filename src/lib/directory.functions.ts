@@ -45,6 +45,7 @@ import {
   PUBLIC_PHONE_PROBLEM,
 } from "@/lib/directory";
 import { isPublicBookingMode, type PublicBookingMode } from "@/lib/public-booking-mode";
+import { writeRefused } from "@/lib/error-tag";
 
 export const ONLY_AN_OWNER_CHANGES_THE_DIRECTORY =
   "Only an owner can change the directory profile.";
@@ -598,7 +599,7 @@ export async function saveDirectoryBooking(
       throw new Error(
         "Your profile was saved. Book online and the policy can't be saved yet: try again later.",
       );
-    throw new Error(bErr.message);
+    throw writeRefused(bErr, "saveDirectoryBooking");
   }
 }
 
@@ -709,7 +710,7 @@ export const saveMyDirectoryProfile = createServerFn({ method: "POST" })
       if (/directory_profiles_slug_key|duplicate key/i.test(error.message)) {
         throw new Error("That web address is taken. Try another.");
       }
-      throw new Error(error.message);
+      throw writeRefused(error, "saveMyDirectoryProfile");
     }
     // The directory switch and policy (step 7), owner-only in the database
     // too, and written only when the caller sent them (#929).

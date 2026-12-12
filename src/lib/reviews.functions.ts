@@ -161,7 +161,7 @@ export const applyReferralCode = createServerFn({ method: "POST" })
       _new_client_id: data.clientId,
       _code: data.code,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "applyReferralCode");
     try {
       const { data: c } = await context.supabase
         .from("clients")

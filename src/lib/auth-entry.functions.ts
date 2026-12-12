@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { appOrigin } from "@/lib/app-origin";
-import { AccountLookupError, errorTag } from "@/lib/error-tag";
+import { AccountLookupError, errorTag, writeRefused } from "@/lib/error-tag";
 import { requestPasswordReset, type ResetErrorLike } from "@/lib/password-recovery";
 import { SIGNUP_LINK_SENT_AT, SIGNUP_ORG_PENDING } from "@/lib/signup-marker";
 import type { AccountAtAddress } from "@/lib/signup-account.server";
@@ -313,7 +313,7 @@ export const leaveBusinessIWasTurnedOffIn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { error } = await (context.supabase as any).rpc("leave_business_i_was_turned_off_in");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "leaveBusinessIWasTurnedOffIn");
     return { ok: true };
   });
 

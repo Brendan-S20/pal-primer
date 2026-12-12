@@ -26,7 +26,7 @@ export const generateVisits = createServerFn({ method: "POST" })
       _org_id: orgId,
       _through: data.through,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "generateVisits");
     return { inserted: (count as number) ?? 0 };
   });
 
@@ -426,7 +426,7 @@ export const reorderRoute = createServerFn({ method: "POST" })
       _day: data.day,
       _ordered_ids: data.orderedIds,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reorderRoute");
     await watch.finish();
     const { refreshRouteLiveActivities } = await import("@/lib/push-liveactivity.server");
     await refreshRouteLiveActivities([{ staffId: data.staffId, day: data.day }]);
@@ -540,7 +540,7 @@ export const updateDispatchSettings = createServerFn({ method: "POST" })
         _auto_generate_days_ahead: rest.auto_generate_days_ahead ?? null,
         _notify_schedule_horizon: rest.notify_schedule_horizon ?? null,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "updateDispatchSettings");
     }
     // Its own RPC, with the same role check: see the migration for why it is
     // not a new argument on the one above.
@@ -549,7 +549,7 @@ export const updateDispatchSettings = createServerFn({ method: "POST" })
         _org_id: orgId,
         _policy: route_windows,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "updateDispatchSettings");
     }
     return { ok: true };
   });
@@ -719,7 +719,7 @@ export const completeVisitFromOffice = createServerFn({ method: "POST" })
       // tech's Complete has. Not an error to the person; a question (#658).
       const ask = officeCompleteOverrideAsk(error.message);
       if (ask && !data.overrideReason) return { ok: false as const, needsOverride: ask };
-      throw new Error(error.message);
+      throw writeRefused(error, "completeVisitFromOffice");
     }
     await watch.finish();
     await pushRoutes();
@@ -914,7 +914,7 @@ export const cancelVisitFromOffice = createServerFn({ method: "POST" })
       _code: data.code,
       ...(data.clientCancelledAt ? { _client_cancelled_at: data.clientCancelledAt } : {}),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "cancelVisitFromOffice");
     await watch.finish();
     await pushRoutes();
     // A dog walk's client is told (#410). The typed reason is not sent.
@@ -978,7 +978,7 @@ export const reopenVisitFromOffice = createServerFn({ method: "POST" })
     const { error } = await (supabase as any).rpc("office_reopen_visit", {
       _visit_id: data.visitId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "reopenVisitFromOffice");
     await watch.finish();
     await pushRoutes();
     const { logActivity } = await import("@/lib/activity.server");
@@ -1021,7 +1021,7 @@ export const markVisitMissedFromOffice = createServerFn({ method: "POST" })
       _visit_id: data.visitId,
       _code: data.code,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "markVisitMissedFromOffice");
     await watch.finish();
     await pushRoutes();
     const { logActivity } = await import("@/lib/activity.server");
@@ -1358,7 +1358,7 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
             // (visits_respect_time_off), that tech is off that day. Either
             // way the next tech is asked; anything else fails the Cover.
             if (e.code === "23P01" || e.code === "23514") return "refused";
-            throw new Error(e.message);
+            throw writeRefused(e, "redistributeStaffWork");
           }
           return Number(c ?? 0) > 0 ? "ok" : "refused";
         },
@@ -1389,7 +1389,7 @@ export const redistributeStaffWork = createServerFn({ method: "POST" })
         await watch.finish();
         return { moved: 0, left: 0, overCap, overCapVisits: 1 };
       }
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "redistributeStaffWork");
       n = (count as number) ?? 0;
     }
     // A groom with a fixed time that no other tech has room for stays with

@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import type { AdjustmentLedgerRow } from "@/lib/franchise-adjustments";
 import type { SettlementRow } from "@/lib/franchise-settlement";
+import { writeRefused } from "@/lib/error-tag";
 
 // BUILD-6 — franchise MEMBERSHIP: how a location's place in a franchise starts
 // and how it ends.
@@ -226,7 +227,7 @@ export const joinFranchise = createServerFn({ method: "POST" })
       "redeem_franchise_link_code",
       { _code: data.code },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "joinFranchise");
     return { ok: true as const, parentOrganizationId: parentId as string };
   });
 
@@ -444,7 +445,7 @@ export const removeFranchiseLocation = createServerFn({ method: "POST" })
     const { error: rpcError } = await (context.supabase as any).rpc("unlink_franchise_child", {
       _child_org_id: data.organizationId,
     });
-    if (rpcError) throw new Error(rpcError.message);
+    if (rpcError) throw writeRefused(rpcError, "removeFranchiseLocation");
 
     // The name is returned so the toast can say which location left, on a
     // screen whose drawer has just closed behind it.

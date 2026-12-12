@@ -259,7 +259,7 @@ export const redeemGiftCard = createServerFn({ method: "POST" })
       _invoice_id: data.invoiceId,
       _note: data.note,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "redeemGiftCard");
     const row = Array.isArray(res) ? res[0] : res;
     const redeemedCents = row?.redeemed_cents ?? 0;
     // Same activity trail as addClientCredit — credit appeared on the account.

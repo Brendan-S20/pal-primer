@@ -87,7 +87,9 @@ describe("a confirmation goes through the office's own Record payment path", () 
     expect(claim).toBeLessThan(body.indexOf('rpc("record_invoice_payment"'));
     expect(body).not.toMatch(/from\("payments"\)\.insert/);
     // A refused claim stops it: nothing after it runs.
-    expect(body.slice(claim, claim + 300)).toMatch(/if \(cErr\) throw new Error\(cErr\.message\)/);
+    expect(body.slice(claim, claim + 300)).toMatch(
+      /if \(cErr\) throw writeRefused\(cErr, "bulkMarkInvoicesPaid"\)/,
+    );
   });
 
   it("pays exactly the invoices the claim accepted", () => {
