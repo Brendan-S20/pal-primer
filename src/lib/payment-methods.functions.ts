@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { logActivity } from "@/lib/activity.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 async function loadClientForBilling(supabase: any, userId: string, clientId: string) {
   await requirePermission(supabase, userId, "manage_client_billing");
@@ -18,7 +18,7 @@ async function loadClientForBilling(supabase: any, userId: string, clientId: str
     )
     .eq("id", clientId)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadClientForBilling");
   return client;
 }
 

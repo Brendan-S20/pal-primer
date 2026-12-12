@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -1734,7 +1734,7 @@ export const listImportBatches = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     const data = batches as ImportBatchRow[] | null;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listImportBatches");
     // "committing", "superseded" and "undone" are spelled with columns, not
     // statuses.
     return {
@@ -1754,7 +1754,7 @@ export const getImportBatch = createServerFn({ method: "GET" })
       .eq("id", data.batchId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (be) throw new Error(be.message);
+    if (be) throw readRefused(be, "getImportBatch");
     const batch = batchRow as ImportBatchRow | null;
     // A deleted batch, or one from another business, is an answer rather than
     // an error (#434). `.single()` threw here, the query retried and the page
@@ -1796,7 +1796,7 @@ export const getImportBatch = createServerFn({ method: "GET" })
       .eq("batch_id", data.batchId)
       .order("row_num", { ascending: true })
       .limit(2000);
-    if (re) throw new Error(re.message);
+    if (re) throw readRefused(re, "getImportBatch");
     // Whether "Try again" is offered, and if not, why (#569).
     let retryBlock: string | null = null;
     if (importDisplayStatus(batch) === "failed") {

@@ -151,7 +151,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
   const previewM = useMutation({
     mutationFn: () => previewFn({ data: { content } }),
     onSuccess: (r) => setPreviewHtml(r.html),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
 
   const sendFn = useServerFn(sendCampaign);
@@ -170,7 +170,7 @@ export function CampaignEditor({ campaign, contactAddress }: Props) {
       if (!campaign)
         navigate({ to: "/campaigns/$campaignId", params: { campaignId: id }, replace: true });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
 
   const deleteFn = useServerFn(deleteCampaignDraft);

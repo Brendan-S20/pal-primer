@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
 import { COAT_TYPES, PET_SIZES, type GroomRule } from "@/lib/groom";
 import { newServiceSizeRule } from "@/lib/db-insert";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export type ServiceSizeRule = GroomRule & {
   id: string;
@@ -27,7 +27,7 @@ async function requireGroomService(supabase: any, serviceId: string, orgId: stri
     .eq("id", serviceId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "requireGroomService");
   if (!data) throw new Error("Service not found.");
   if (data.service_line !== "mobile_grooming")
     throw new Error("Size rules are only for mobile grooming services.");
@@ -44,7 +44,7 @@ export const listServiceSizeRules = createServerFn({ method: "GET" })
       .select("*")
       .eq("service_id", data.serviceId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listServiceSizeRules");
     return { rules: (rules ?? []) as ServiceSizeRule[] };
   });
 

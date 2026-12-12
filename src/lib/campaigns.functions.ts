@@ -24,7 +24,7 @@ import {
   type CampaignAudience,
   type CampaignContent,
 } from "@/lib/campaigns";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export type CampaignStatus = "draft" | "sending" | "sent";
 
@@ -95,7 +95,7 @@ async function adminClient() {
 async function statsFor(orgId: string): Promise<Map<string, CampaignStats>> {
   const db = await adminClient();
   const { data, error } = await db.rpc("email_campaign_stats", { _org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "statsFor");
   const out = new Map<string, CampaignStats>();
   for (const s of (data ?? []) as any[]) {
     out.set(s.campaign_id, {
@@ -117,7 +117,7 @@ async function orgBasics(supabase: any, orgId: string) {
     .select("name, timezone, contact_address, contact_email")
     .eq("id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "orgBasics");
   return {
     orgName: (data?.name as string | null) ?? null,
     timezone: (data?.timezone as string | null) ?? null,
@@ -139,7 +139,7 @@ export const listCampaigns = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listCampaigns");
     const stats = await statsFor(orgId);
     const org = await orgBasics(supabase, orgId);
     return {
@@ -160,7 +160,7 @@ export const getCampaign = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getCampaign");
     if (!row) throw new Error("Campaign not found");
     const stats = (await statsFor(orgId)).get(row.id) ?? null;
 

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // QuickBooks Online sync. Every read and write is gated at manage_settings
 // (owner and office manager): it connects the business's real books, and a
@@ -31,7 +31,7 @@ export const getQuickBooksStatus = createServerFn({ method: "GET" })
       .eq("org_id", orgId)
       .eq("provider", "quickbooks")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getQuickBooksStatus");
     return {
       configured: qboCredentials() !== null,
       environment: qboEnvironment(),
@@ -173,7 +173,7 @@ export const listSyncLog = createServerFn({ method: "GET" })
       .eq("org_id", orgId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listSyncLog");
     return (data ?? []) as Array<{
       id: string;
       entity_type: string;

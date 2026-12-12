@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { isTestAccountEmail, type RatingPromptCounts } from "@/lib/rating-prompt";
+import { readRefused } from "@/lib/error-tag";
 
 /**
  * The two numbers the app-rating prompt decides on (src/lib/rating-prompt.ts),
@@ -30,7 +31,7 @@ export const getRatingPromptCounts = createServerFn({ method: "GET" })
         .select("id", { count: "exact", head: true })
         .eq("organization_id", orgId)
         .eq("status", "paid");
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "getRatingPromptCounts");
       paidInvoiceCount = count ?? 0;
     } else if (role === "tech") {
       const { data: staff, error: staffErr } = await supabase
@@ -39,7 +40,7 @@ export const getRatingPromptCounts = createServerFn({ method: "GET" })
         .eq("user_id", userId)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (staffErr) throw new Error(staffErr.message);
+      if (staffErr) throw readRefused(staffErr, "getRatingPromptCounts");
       if (staff) {
         const { count, error } = await supabase
           .from("visits")
@@ -47,7 +48,7 @@ export const getRatingPromptCounts = createServerFn({ method: "GET" })
           .eq("organization_id", orgId)
           .eq("assigned_staff_id", staff.id)
           .eq("status", "completed");
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "getRatingPromptCounts");
         completedVisitCount = count ?? 0;
       }
     }

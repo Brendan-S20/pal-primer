@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -19,7 +19,7 @@ export const loadMyNotifications = createServerOnlyFn(async (context: AuthedCont
     .select("id, type, title, body, link, read_at, created_at")
     .order("created_at", { ascending: false })
     .limit(50);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadMyNotifications");
   const rows = (data ?? []) as any[];
   return { notifications: rows, unread: rows.filter((r) => !r.read_at).length };
 });

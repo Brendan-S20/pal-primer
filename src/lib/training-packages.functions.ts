@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -57,7 +57,7 @@ export const listServicePackages = createServerFn({ method: "GET" })
       .select("*")
       .eq("organization_id", orgId)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listServicePackages");
     return { packages: (data ?? []) as ServicePackage[] };
   });
 
@@ -141,8 +141,8 @@ export const listClientPackages = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
       db.from("organizations").select("timezone").eq("id", orgId).single(),
     ]);
-    if (packs.error) throw new Error(packs.error.message);
-    if (org.error) throw new Error(org.error.message);
+    if (packs.error) throw readRefused(packs.error, "listClientPackages");
+    if (org.error) throw readRefused(org.error, "listClientPackages");
     const today = orgToday(org.data.timezone || DEFAULT_ORG_TIMEZONE);
     const packages: ListedClientPackage[] = await Promise.all(
       ((packs.data ?? []) as ClientPackage[]).map(async (pack) => {
@@ -154,7 +154,7 @@ export const listClientPackages = createServerFn({ method: "GET" })
               .eq("id", pack.invoice_id)
               .maybeSingle()
           : { data: null, error: null };
-        if (invoice.error) throw new Error(invoice.error.message);
+        if (invoice.error) throw readRefused(invoice.error, "listClientPackages");
         return {
           ...pack,
           held,
@@ -208,8 +208,8 @@ export const listTrainingPackagesOverview = createServerFn({ method: "GET" })
         .order("expires_on", { ascending: true, nullsFirst: false }),
       db.from("organizations").select("timezone").eq("id", orgId).single(),
     ]);
-    if (packs.error) throw new Error(packs.error.message);
-    if (org.error) throw new Error(org.error.message);
+    if (packs.error) throw readRefused(packs.error, "listTrainingPackagesOverview");
+    if (org.error) throw readRefused(org.error, "listTrainingPackagesOverview");
     const today = orgToday(org.data.timezone || DEFAULT_ORG_TIMEZONE);
     type Row = ClientPackage & {
       client_id: string;
@@ -232,8 +232,8 @@ export const listTrainingPackagesOverview = createServerFn({ method: "GET" })
         ? db.from("invoices").select("id, status").in("id", invoiceIds)
         : { data: [], error: null },
     ]);
-    if (lessons.error) throw new Error(lessons.error.message);
-    if (invoices.error) throw new Error(invoices.error.message);
+    if (lessons.error) throw readRefused(lessons.error, "listTrainingPackagesOverview");
+    if (invoices.error) throw readRefused(invoices.error, "listTrainingPackagesOverview");
     // Per package: lessons on the schedule, and every lesson that holds a
     // session (on the schedule, or used). The rest are free to book, as on
     // the client's own tab (free = sessions - held).
@@ -356,7 +356,7 @@ export const getTrainingSessionRules = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getTrainingSessionRules");
     return {
       lateCancelHours: data.training_late_cancel_hours as number,
       missedUsesSession: data.training_missed_uses_session as boolean,
@@ -537,10 +537,10 @@ export const getTrainingSession = createServerFn({ method: "GET" })
       .select("client_packages(sessions_count)")
       .eq("id", data.visitId)
       .maybeSingle();
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw readRefused(result.error, "getTrainingSession");
     if (!result.data?.client_packages) return null;
     const number = await db.rpc("client_package_session_number", { _visit_id: data.visitId });
-    if (number.error) throw new Error(number.error.message);
+    if (number.error) throw readRefused(number.error, "getTrainingSession");
     return number.data == null
       ? null
       : { n: number.data as number, total: result.data.client_packages.sessions_count as number };
@@ -584,7 +584,7 @@ export const listTrainingBookingOptions = createServerFn({ method: "GET" })
         .eq("service_line", "training"),
     ]);
     for (const result of [properties, dogs, staff, packages, services])
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw readRefused(result.error, "listTrainingBookingOptions");
     return {
       properties: (properties.data ?? []) as { id: string; street: string }[],
       dogs: (dogs.data ?? []) as { id: string; name: string; property_id: string }[],

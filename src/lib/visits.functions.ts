@@ -1,5 +1,5 @@
 import { dogCapWarningFromError, withDogCapAck, type DogCapWarning } from "@/lib/dog-cap";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { blockedCompletionMeta, blockedCompletionSummary } from "@/lib/completion-block";
 import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
@@ -52,7 +52,7 @@ export const listVisitsForDay = createServerFn({ method: "GET" })
       .order("scheduled_on", { ascending: true })
       .order("assigned_staff_id", { ascending: true, nullsFirst: true })
       .order("sequence", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listVisitsForDay");
     const { overnightClashWarning } = await import("@/lib/overnight-clashes.server");
     const clash = await overnightClashWarning(supabase, {
       visitIds: (rows ?? []).map((v) => v.id),
@@ -86,7 +86,7 @@ export const getVisitDetail = createServerFn({ method: "GET" })
       .eq("id", data.visitId)
       .eq("organization_id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getVisitDetail");
 
     const { accessFor, readPropertyAccess } = await import("@/lib/property-access");
     const propertyId = (v as { property_id: string | null }).property_id;
@@ -142,7 +142,7 @@ export const listStaff = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .eq("active", true)
       .order("display_name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listStaff");
     return { staff: data ?? [] };
   });
 
@@ -477,7 +477,7 @@ export const getDispatchSettings = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getDispatchSettings");
     return { settings: data };
   });
 
@@ -1221,7 +1221,7 @@ export const getStaffUpcomingLoad = createServerFn({ method: "GET" })
         _staff_id: data.staffId,
         _from: from,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "getStaffUpcomingLoad");
       return (rows ?? []) as Array<{ scheduled_on: string; visits: number }>;
     };
     if (!data.day) {
@@ -1243,7 +1243,7 @@ export const getStaffUpcomingLoad = createServerFn({ method: "GET" })
       .eq("staff_id", data.staffId)
       .lte("starts_on", start)
       .gte("ends_on", start);
-    if (offError) throw new Error(offError.message);
+    if (offError) throw readRefused(offError, "getStaffUpcomingLoad");
     const window = pickCoverWindow(off ?? [], data.day, today);
     // Read from the window's first day, the org's today at the earliest,
     // not the database's current_date, so the count and the move agree.
@@ -1506,7 +1506,7 @@ export const getMapHome = createServerFn({ method: "GET" })
         .not("start_longitude", "is", null)
         .limit(200),
     ]);
-    for (const r of [org, zones, staff]) if (r.error) throw new Error(r.error.message);
+    for (const r of [org, zones, staff]) if (r.error) throw readRefused(r.error, "getMapHome");
     const zonePoints = ((zones.data ?? []) as any[])
       .map(
         (z) => toLatLng(z.center_latitude, z.center_longitude) ?? toLatLng(z.latitude, z.longitude),
@@ -1551,7 +1551,7 @@ export const getStartPoints = createServerFn({ method: "GET" })
         .not("latitude", "is", null)
         .not("longitude", "is", null),
     ]);
-    for (const r of [org, staff, dumps]) if (r.error) throw new Error(r.error.message);
+    for (const r of [org, staff, dumps]) if (r.error) throw readRefused(r.error, "getStartPoints");
     return {
       orgHasLocation: org.data?.latitude != null && org.data?.longitude != null,
       staffWithStart: (staff.count as number) ?? 0,

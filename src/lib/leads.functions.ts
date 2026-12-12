@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { loadFailed } from "@/lib/portal-error";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -141,7 +141,7 @@ export const listLeads = createServerFn({ method: "GET" })
       .select("*, signup_requests(status, refunded_at, created_at), service:services(name)")
       .order("created_at", { ascending: false })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listLeads");
     // Whether each lead's ZIP is one this business serves (#439): by the
     // zones' ZIP lists, and for a zone drawn on the map, by the ZIP centers
     // its shape holds (src/lib/lead-service-area.ts). A failed zone read

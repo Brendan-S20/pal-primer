@@ -7,7 +7,7 @@ import { accessTurnedOff, requirePermission } from "@/lib/authz.server";
 import { assertValidOrgName } from "@/lib/dna-linkage";
 import { selectWithCountryFallback, updateWithCountryFallback } from "@/lib/org-country-column";
 import { requestedServiceLine } from "@/lib/signup-service";
-import { writeRefused, isDatabaseOwnText, writeNotSaved } from "@/lib/error-tag";
+import { writeRefused, isDatabaseOwnText, writeNotSaved, readRefused } from "@/lib/error-tag";
 import { NO_ANSWER } from "@/lib/readable-error";
 
 const bootstrapSchema = z.object({
@@ -367,7 +367,7 @@ export const loadMyOrg = createServerOnlyFn(
         .maybeSingle(),
       accessTurnedOff(supabase),
     ]);
-    if (roleErr) throw new Error(roleErr.message);
+    if (roleErr) throw readRefused(roleErr, "loadMyOrg");
     try {
       onRoleRead?.(typeof role?.organization_id === "string" ? role.organization_id : null);
     } catch {
@@ -403,7 +403,7 @@ export const loadMyOrg = createServerOnlyFn(
           .eq("id", role.organization_id)
           .single(),
     );
-    if (orgErr) throw new Error(orgErr.message);
+    if (orgErr) throw readRefused(orgErr, "loadMyOrg");
 
     // What this person can do, after what the owner changed for their role
     // (#863). usePermissions() reads this list; an owner's is every permission,
@@ -514,7 +514,7 @@ export const getOrgBranding = createServerFn({ method: "GET" })
           .eq("id", role.organization_id)
           .single(),
     );
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getOrgBranding");
     return data as {
       id: string;
       name: string;

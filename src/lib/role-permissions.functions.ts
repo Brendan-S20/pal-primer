@@ -15,7 +15,7 @@
 // trigger writes activity_log for every change, with the actor.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -80,8 +80,8 @@ export const getRolePermissions = createServerFn({ method: "GET" })
         .eq("organization_id", orgId),
       db.from("staff").select("user_id, display_name").eq("organization_id", orgId),
     ]);
-    if (error) throw new Error(error.message);
-    if (staffErr) throw new Error(staffErr.message);
+    if (error) throw readRefused(error, "getRolePermissions");
+    if (staffErr) throw readRefused(staffErr, "getRolePermissions");
     const names = new Map<string, string>(
       ((staff ?? []) as Array<{ user_id: string; display_name: string }>).map((s) => [
         s.user_id,

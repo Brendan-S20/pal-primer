@@ -240,7 +240,7 @@ function ClientsList() {
       const all = await fn({ data: { ...filters, all: true } });
       exportClientsCsv(all.rows);
     } catch (e) {
-      toast.error((e as Error).message); // #1331 needs-wording: a failed load, not a save
+      toast.error(readableError(e, i18n.t("common.notLoaded")));
     } finally {
       setExporting(false);
     }
@@ -273,7 +273,7 @@ function ClientsList() {
       const all = await fn({ data: { ...filters, all: true } });
       setAllMatching(all.rows);
     } catch (e) {
-      toast.error((e as Error).message); // #1331 needs-wording: a failed load, not a save
+      toast.error(readableError(e, i18n.t("common.notLoaded")));
     } finally {
       setSelectingAll(false);
     }

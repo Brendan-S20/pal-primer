@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { errorTag, writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { formatAddressLine } from "@/lib/address/from-place";
@@ -632,7 +632,7 @@ export const listPropertiesForClient = createServerFn({ method: "GET" })
       )
       .eq("client_id", data.clientId)
       .order("created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPropertiesForClient");
     const { accessFor, accessLoaded, readPropertyAccess } = await import("@/lib/property-access");
     const access = await readPropertyAccess(
       supabase,
@@ -706,7 +706,7 @@ export const getPropertyBoundary = createServerFn({ method: "GET" })
       )
       .eq("id", data.propertyId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getPropertyBoundary");
     return { property: row };
   });
 

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // Whether customers are offered a tip when they pay -- the tenant's switch.
 //
@@ -26,7 +26,7 @@ export const getTipSettings = createServerFn({ method: "GET" })
       .select("tips_enabled")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getTipSettings");
     return { tipsEnabled: !!data?.tips_enabled };
   });
 

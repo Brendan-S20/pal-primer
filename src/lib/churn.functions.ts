@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { z } from "zod";
+import { readRefused } from "@/lib/error-tag";
 
 // Churn scoring, the at-risk roster, and win-back campaigns (which mint promo
 // codes and email clients) are retention/financial operations — gate on
@@ -62,7 +63,7 @@ export const listAtRiskClients = createServerFn({ method: "GET" })
       .order("completed_at", { referencedTable: "visits", ascending: false })
       .limit(1, { referencedTable: "visits" })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAtRiskClients");
 
     const lastVisitByClient = new Map<string, string>();
     for (const c of (data ?? []) as any[]) {

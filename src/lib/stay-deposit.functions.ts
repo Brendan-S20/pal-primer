@@ -4,7 +4,7 @@
 // rule, so it needs manage_pricing as the services on the same page do.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -20,7 +20,7 @@ export const getStayDepositRule = createServerFn({ method: "GET" })
       .select("stay_deposit_refund_days, stay_summary_catch_up")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getStayDepositRule");
     return {
       refundDays: (data?.stay_deposit_refund_days as number | null) ?? DEFAULT_DEPOSIT_REFUND_DAYS,
       summaryCatchUp: data?.stay_summary_catch_up === true,

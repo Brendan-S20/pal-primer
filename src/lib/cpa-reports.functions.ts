@@ -45,6 +45,7 @@ import type { AppRole } from "@/hooks/useMyRole";
 import type { PermissionOverrides } from "@/lib/permissions";
 import { formatLineItemDescription, invoiceNumberLabel } from "@/lib/invoice-labels";
 import { qboRows, splitForImport, type QboInvoice } from "@/lib/quickbooks-import";
+import { readRefused } from "@/lib/error-tag";
 
 // BUILD-13 — building the accountant's pack. Definitions live in
 // src/lib/cpa-reports.ts; this file only assembles rows.
@@ -1231,7 +1232,7 @@ async function buildFranchiseSettlements(ctx: OrgContext, from: string, to: stri
     // and its royalty was income in two tax years at once.
     .gt("period_end", from)
     .order("period_start");
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "buildFranchiseSettlements");
 
   // The same rule again in JS, so the sheet cannot disagree with the query it
   // was built from if either is ever edited alone.
@@ -1310,7 +1311,7 @@ async function buildReferralRewards(supabase: any, ctx: OrgContext, from: string
     )
     .eq("referrer_org_id", ctx.orgId)
     .order("created_at");
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "buildReferralRewards");
 
   const ids = [...new Set((data ?? []).map((r: any) => r.referred_org_id).filter(Boolean))];
   const names = new Map<string, string>();

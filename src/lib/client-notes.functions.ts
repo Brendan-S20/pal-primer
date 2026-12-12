@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logActivity } from "@/lib/activity.server";
@@ -25,7 +25,7 @@ export const listClientNotes = createServerFn({ method: "GET" })
       .eq("client_id", data.clientId)
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listClientNotes");
     return { notes: rows ?? [] };
   });
 

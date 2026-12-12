@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -78,7 +78,7 @@ export const listCanvassSeedClients = createServerFn({ method: "GET" })
         .eq("active", true)
         .order("display_name")
         .limit(500);
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "listCanvassSeedClients");
       return { clients: (data ?? []) as Array<{ id: string; display_name: string }>, scope: "org" };
     }
 
@@ -96,7 +96,7 @@ export const listCanvassSeedClients = createServerFn({ method: "GET" })
       .eq("assigned_staff_id", staffRow.id)
       .not("client_id", "is", null)
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listCanvassSeedClients");
 
     const seen = new Map<string, string>();
     for (const r of (data ?? []) as any[]) {
@@ -137,7 +137,7 @@ export const listNeighborLeads = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listNeighborLeads");
     const rows: NeighborLead[] = (data ?? []).map((r: any) => ({
       id: r.id,
       seed_client_id: canSeeDirectory ? r.seed_client_id : null,
@@ -413,7 +413,7 @@ export const getCanvassSignupTarget = createServerFn({ method: "GET" })
       .select("slug, portal_slug, public_signup_enabled")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getCanvassSignupTarget");
     return {
       effectiveSlug: (org?.portal_slug as string | null) ?? (org?.slug as string | null) ?? null,
       enabled: !!org?.public_signup_enabled,

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
+import { readRefused } from "@/lib/error-tag";
 
 // Feature 2 (tenant side): the "Refer a business" program. A tenant shares
 // /sign-up?ref=<code>; when the referred business becomes a paying customer
@@ -37,7 +38,7 @@ export const getMyReferralProgram = createServerFn({ method: "GET" })
     const { data: code, error: codeErr } = await supabase.rpc("get_or_create_org_referral_code", {
       _org_id: orgId,
     });
-    if (codeErr) throw new Error(codeErr.message);
+    if (codeErr) throw readRefused(codeErr, "getMyReferralProgram");
 
     // Admin client (#1001): the settings table is platform-admin-only for a
     // signed-in user. The caller is already resolved to their own org above,
@@ -49,7 +50,7 @@ export const getMyReferralProgram = createServerFn({ method: "GET" })
       .maybeSingle();
 
     const { data: referrals, error: refErr } = await supabase.rpc("get_my_tenant_referrals");
-    if (refErr) throw new Error(refErr.message);
+    if (refErr) throw readRefused(refErr, "getMyReferralProgram");
 
     return {
       code: code as string,

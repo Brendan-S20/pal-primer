@@ -27,7 +27,7 @@ import {
   productionWorkerDeps,
 } from "@/lib/webhook-delivery.server";
 import { MAX_WEBHOOK_ENDPOINTS, WEBHOOK_EVENT_TYPES, WEBHOOK_TEST_EVENT } from "@/lib/webhooks";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 const ENDPOINT_COLUMNS =
   "id, url, description, events, enabled, include_contact, secret_last4, consecutive_failures, disabled_at, disabled_reason, last_success_at, last_failure_at, created_at, updated_at";
@@ -70,7 +70,7 @@ export const listWebhookEndpoints = createServerFn({ method: "GET" })
       .select(ENDPOINT_COLUMNS)
       .eq("organization_id", orgId)
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listWebhookEndpoints");
     return data ?? [];
   });
 
@@ -87,7 +87,7 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listWebhookDeliveries");
     return data ?? [];
   });
 

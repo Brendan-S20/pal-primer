@@ -13,6 +13,7 @@ import type {
   QuoteStandardPricing,
   QuoteSubject,
 } from "@/lib/quote-pricing";
+import { readRefused } from "@/lib/error-tag";
 
 const ZONE_COLUMNS =
   "id, name, priority, postal_prefix, zip_codes, account_type, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, base_price_cents, per_dog_addl_cents, pricing_mode, price_per_sqft_cents, price_per_acre_cents, area_min_charge_cents, area_max_charge_cents, commercial_base_cents, commercial_per_unit_cents, commercial_per_acre_cents, commercial_per_station_cents, enabled";
@@ -44,8 +45,8 @@ export const getQuotePricing = createServerFn({ method: "GET" })
         .eq("id", orgId)
         .single(),
     ]);
-    if (zonesRes.error) throw new Error(zonesRes.error.message);
-    if (orgRes.error) throw new Error(orgRes.error.message);
+    if (zonesRes.error) throw readRefused(zonesRes.error, "getQuotePricing");
+    if (orgRes.error) throw readRefused(orgRes.error, "getQuotePricing");
 
     // #860: the standard price is the default pet-waste service's (Settings →
     // Services), the one setting every plan and quote reads. A zone with no
@@ -70,7 +71,7 @@ export const getQuotePricing = createServerFn({ method: "GET" })
         .eq("id", data.clientId)
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "getQuotePricing");
       if (client) {
         // The first property still in use. A client with several is quoted
         // from the oldest; the picker lists every zone for the rest.
@@ -84,7 +85,7 @@ export const getQuotePricing = createServerFn({ method: "GET" })
           .is("archived_at", null)
           .order("created_at", { ascending: true })
           .limit(1);
-        if (pErr) throw new Error(pErr.message);
+        if (pErr) throw readRefused(pErr, "getQuotePricing");
         const p = (props ?? [])[0] ?? null;
         let dogRecords = 0;
         if (p) {

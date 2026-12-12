@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -13,7 +13,7 @@ export const listStaff = createServerFn({ method: "GET" })
       .select("id, display_name")
       .eq("active", true)
       .order("display_name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listStaff");
     return data ?? [];
   });
 
@@ -25,7 +25,7 @@ export const listItems = createServerFn({ method: "GET" })
       .from("inventory_items")
       .select("*")
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listItems");
     return data ?? [];
   });
 
@@ -37,7 +37,7 @@ export const listAssignments = createServerFn({ method: "GET" })
       .from("inventory_assignments")
       .select("id, item_id, staff_id, quantity, inventory_items(name, unit), staff(display_name)")
       .order("updated_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAssignments");
     return data ?? [];
   });
 
@@ -50,7 +50,7 @@ export const listRecentMovements = createServerFn({ method: "GET" })
       .select("id, kind, quantity, note, created_at, item_id, staff_id, inventory_items(name, unit), staff(display_name)")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listRecentMovements");
     return data ?? [];
   });
 

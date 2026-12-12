@@ -6,7 +6,7 @@
 // mirrored here server-side because RLS alone would surface as an opaque
 // policy error instead of a clear message.
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller, type CallerContext } from "@/lib/authz.server";
@@ -43,7 +43,7 @@ export const listUnitsForClient = createServerFn({ method: "GET" })
       .from("properties")
       .select("id")
       .eq("client_id", data.clientId);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw readRefused(pErr, "listUnitsForClient");
     const ids = (props ?? []).map((p: any) => p.id);
     if (!ids.length) return { units: [], incidents: [], reviewDogs: [] };
 
@@ -71,9 +71,9 @@ export const listUnitsForClient = createServerFn({ method: "GET" })
         .eq("unit_review_needed", true)
         .order("name"),
     ]);
-    if (units.error) throw new Error(units.error.message);
-    if (incidents.error) throw new Error(incidents.error.message);
-    if (reviewDogs.error) throw new Error(reviewDogs.error.message);
+    if (units.error) throw readRefused(units.error, "listUnitsForClient");
+    if (incidents.error) throw readRefused(incidents.error, "listUnitsForClient");
+    if (reviewDogs.error) throw readRefused(reviewDogs.error, "listUnitsForClient");
     return {
       units: units.data ?? [],
       incidents: incidents.data ?? [],

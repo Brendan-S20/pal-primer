@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -71,7 +71,7 @@ export const listConcerns = createServerFn({ method: "GET" })
       .limit(500);
     if (data.status !== "all") q = q.eq("status", concernStatusToDb(data.status));
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listConcerns");
 
     const concerns = (rows ?? []).map((r) => ({
       ...r,
@@ -100,7 +100,7 @@ export const listConcerns = createServerFn({ method: "GET" })
         .select("id, name")
         .eq("organization_id", orgId)
         .in("id", addonIds);
-      if (aErr) throw new Error(aErr.message);
+      if (aErr) throw readRefused(aErr, "listConcerns");
       for (const a of addons ?? []) addonNames[a.id] = a.name;
     }
     return { concerns, counts, addonNames };

@@ -14,7 +14,7 @@ import {
   type Agreement,
   type SignedCopy,
 } from "@/lib/agreements";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 /** Settings → Agreements. `available: false` until the migration has run. */
 export const listAgreements = createServerFn({ method: "GET" })
@@ -27,7 +27,7 @@ export const listAgreements = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: true });
     if (agreementsNotSetUp(error)) return { available: false, agreements: [] };
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAgreements");
     return { available: true, agreements: (data ?? []).map(toAgreement) };
   });
 
@@ -66,7 +66,7 @@ export const getClientAgreements = createServerFn({ method: "GET" })
       .select("organization_id")
       .eq("id", data.clientId)
       .maybeSingle();
-    if (client.error) throw new Error(client.error.message);
+    if (client.error) throw readRefused(client.error, "getClientAgreements");
     if (!client.data) return none; // not a client this caller may see
     const [agreements, signed] = await Promise.all([
       db
@@ -84,7 +84,7 @@ export const getClientAgreements = createServerFn({ method: "GET" })
     ]);
     for (const r of [agreements, signed]) {
       if (agreementsNotSetUp(r.error)) return none;
-      if (r.error) throw new Error(r.error.message);
+      if (r.error) throw readRefused(r.error, "getClientAgreements");
     }
     const copies: SignedCopy[] = (signed.data ?? []).map(toSignedCopy);
     return {

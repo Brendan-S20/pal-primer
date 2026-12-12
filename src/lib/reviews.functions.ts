@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 /** Send an SMS asking the client to leave a Google review. Idempotent (90-day window). */
 export const sendReviewRequest = createServerFn({ method: "POST" })
@@ -224,7 +224,7 @@ export const getReviewSettings = createServerFn({ method: "GET" })
       .select("id, name, google_review_url, review_ask_enabled, referral_reward_cents, review_ask_template, sms_from_number")
       .eq("id", staff.organization_id)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getReviewSettings");
     return data;
   });
 
@@ -245,7 +245,7 @@ export const getReferralStats = createServerFn({ method: "GET" })
       .select("id, display_name, referred_by_client_id")
       .eq("organization_id", orgId)
       .not("referred_by_client_id", "is", null);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getReferralStats");
 
     const counts = new Map<string, number>();
     for (const row of data ?? []) {

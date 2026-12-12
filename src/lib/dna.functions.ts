@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -52,7 +52,7 @@ async function clientPropertyIds(
     .select("id")
     .eq("organization_id", orgId)
     .eq("client_id", clientId);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "clientPropertyIds");
   return (data ?? []).map((p: any) => p.id as string);
 }
 
@@ -91,7 +91,7 @@ export const listDnaMatches = createServerFn({ method: "GET" })
     const { data, error } = await query
       .order("collected_at", { ascending: false })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDnaMatches");
     const rows: DnaMatch[] = (data ?? []).map((r: any) => ({
       id: r.id,
       sample_kind: r.sample_kind,
@@ -335,7 +335,7 @@ export const listRegisteredDogs = createServerFn({ method: "GET" })
       query = query.in("property_id", propIds);
     }
     const { data, error } = await query.order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listRegisteredDogs");
     return (data ?? []).map((d: any) => ({
       id: d.id,
       name: d.name,
@@ -375,7 +375,7 @@ export const listAllDogsForDna = createServerFn({ method: "GET" })
       query = query.in("property_id", propIds);
     }
     const { data, error } = await query.order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAllDogsForDna");
     return (data ?? []).map((d: any) => ({
       id: d.id,
       name: d.name,
@@ -426,9 +426,9 @@ export const listDnaFormOptions = createServerFn({ method: "GET" })
         .eq("active", true)
         .order("display_name"),
     ]);
-    if (props.error) throw new Error(props.error.message);
-    if (units.error) throw new Error(units.error.message);
-    if (staff.error) throw new Error(staff.error.message);
+    if (props.error) throw readRefused(props.error, "listDnaFormOptions");
+    if (units.error) throw readRefused(units.error, "listDnaFormOptions");
+    if (staff.error) throw readRefused(staff.error, "listDnaFormOptions");
     return {
       properties: (props.data ?? []).map((p: any) => ({
         id: p.id,
@@ -549,7 +549,7 @@ export const getViolationNotice = createServerFn({ method: "GET" })
         .eq("id", data.matchId)
         .single(),
     ]);
-    if (mErr) throw new Error(mErr.message);
+    if (mErr) throw readRefused(mErr, "getViolationNotice");
     const row: any = m;
     const dog = row.matched_dog;
     const dogClient = dog?.properties?.clients;
@@ -647,7 +647,7 @@ export const listDnaComplianceClients = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .eq("account_type", "commercial")
       .order("display_name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDnaComplianceClients");
     const commercial = (clients ?? []).filter((c: any) => c.active !== false);
     const enabled = commercial.filter((c: any) => !!c.dna_compliance_enabled);
     const notEnabled = commercial.filter((c: any) => !c.dna_compliance_enabled);
@@ -681,8 +681,8 @@ export const listDnaComplianceClients = createServerFn({ method: "GET" })
           .select("id, client_id, property_id, status")
           .eq("organization_id", orgId),
       ]);
-      if (propsRes.error) throw new Error(propsRes.error.message);
-      if (matchesRes.error) throw new Error(matchesRes.error.message);
+      if (propsRes.error) throw readRefused(propsRes.error, "listDnaComplianceClients");
+      if (matchesRes.error) throw readRefused(matchesRes.error, "listDnaComplianceClients");
 
       // property → client map (dogs and some samples key only to a property)
       const propClient = new Map<string, string>();
@@ -698,7 +698,7 @@ export const listDnaComplianceClients = createServerFn({ method: "GET" })
           .from("dogs")
           .select("id, property_id, dna_registered, dna_status, active")
           .in("property_id", propIds);
-        if (dogsRes.error) throw new Error(dogsRes.error.message);
+        if (dogsRes.error) throw readRefused(dogsRes.error, "listDnaComplianceClients");
         for (const d of (dogsRes.data ?? []) as any[]) {
           if (d.active === false) continue;
           const r = rollup.get(propClient.get(d.property_id) ?? "");

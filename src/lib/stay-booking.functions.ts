@@ -6,7 +6,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requirePermission } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import { readRequestedCare, type RequestedCareChange } from "@/lib/stays";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export const confirmStay = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -113,6 +113,6 @@ export const listRequestedStays = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .eq("status", "requested")
       .order("starts_on");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listRequestedStays");
     return { stays: data ?? [] };
   });

@@ -29,7 +29,7 @@ import {
   lineTotalCents,
   manualLinesProblem,
 } from "@/lib/invoice-lines";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 /** Each payment row with how much of it has been refunded, from the reversal
  *  ledger — so the invoice can say "$30.00 refunded" and hide the Refund button
@@ -81,7 +81,7 @@ export const listInvoices = createServerFn({ method: "GET" })
         "id, number, client_id, status, kind, subtotal_cents, total_cents, credit_applied_cents, amount_paid_cents, amount_refunded_cents, deposit_for_invoice_id, currency, period_start, period_end, issued_at, paid_at, due_on, send_after, sent_at, public_token, checkout_url, updated_at, clients(display_name, primary_email)",
       )
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listInvoices");
     return data ?? [];
   });
 
@@ -124,7 +124,7 @@ export const getInvoice = createServerFn({ method: "GET" })
       .select("*, clients(display_name, primary_email)")
       .eq("id", data.id)
       .single();
-    if (res.error) throw new Error(res.error.message);
+    if (res.error) throw readRefused(res.error, "getInvoice");
     let invoice = res.data;
     // Webhook-independent safety net: an open invoice with a checkout session
     // may have been paid without the webhook landing — verify against Stripe
@@ -150,7 +150,7 @@ export const getInvoice = createServerFn({ method: "GET" })
       )
       .eq("invoice_id", data.id)
       .order("created_at");
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw readRefused(iErr, "getInvoice");
     const { data: payments } = await supabase
       .from("payments")
       // surcharge_cents: `amount_cents` is the invoice amount, NOT what the
@@ -1326,14 +1326,14 @@ export const getClientCredit = createServerFn({ method: "GET" })
       .select("credit_balance_cents")
       .eq("id", data.clientId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getClientCredit");
     const { data: ledger, error: lErr } = await supabase
       .from("credit_ledger")
       .select("id, delta_cents, kind, note, invoice_id, visit_id, created_at")
       .eq("client_id", data.clientId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw readRefused(lErr, "getClientCredit");
     return { balanceCents: client.credit_balance_cents ?? 0, ledger: ledger ?? [] };
   });
 
@@ -1361,7 +1361,7 @@ export const getClientBillingSummary = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(25),
     ]);
-    if (clientRes.error) throw new Error(clientRes.error.message);
+    if (clientRes.error) throw readRefused(clientRes.error, "getClientBillingSummary");
 
     const invoices = invoicesRes.data ?? [];
     const invoiceIds = invoices.map((i) => i.id);
@@ -1451,9 +1451,9 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
         .eq("id", orgId)
         .maybeSingle(),
     ]);
-    if (iErr) throw new Error(iErr.message);
-    if (lErr) throw new Error(lErr.message);
-    if (pErr) throw new Error(pErr.message);
+    if (iErr) throw readRefused(iErr, "getInvoiceDetail");
+    if (lErr) throw readRefused(lErr, "getInvoiceDetail");
+    if (pErr) throw readRefused(pErr, "getInvoiceDetail");
     // `.single()` errors on a missing row, so iErr above already covers it;
     // this guard is only here to satisfy the nullable `data` type.
     if (!invoice) throw new Error("Invoice not found");

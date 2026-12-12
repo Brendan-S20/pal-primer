@@ -5,7 +5,7 @@ import { requirePermission } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import type { AdjustmentLedgerRow } from "@/lib/franchise-adjustments";
 import type { SettlementRow } from "@/lib/franchise-settlement";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // BUILD-6 — franchise MEMBERSHIP: how a location's place in a franchise starts
 // and how it ends.
@@ -82,7 +82,7 @@ export const getMyFranchiseMembership = createServerFn({ method: "GET" })
       .select("id, name, parent_organization_id, franchise_royalty_percent, is_franchise_parent")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyFranchiseMembership");
 
     let parentName: string | null = null;
     if (me?.parent_organization_id) {
@@ -258,7 +258,7 @@ export const getMyFranchiseAdjustments = createServerFn({ method: "GET" })
     const { data, error } = await (context.supabase as any).rpc("franchise_adjustment_ledger", {
       _org_id: orgId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyFranchiseAdjustments");
     return { rows: (data ?? []) as AdjustmentLedgerRow[] };
   });
 
@@ -338,7 +338,7 @@ export const getMyFranchiseSettlements = createServerFn({ method: "GET" })
       .neq("status", "draft")
       .order("period_start", { ascending: false })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyFranchiseSettlements");
 
     return { statements: (data ?? []) as SettlementRow[] };
   });

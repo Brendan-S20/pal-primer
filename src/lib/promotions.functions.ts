@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -78,7 +78,7 @@ export const listPromoCodes = createServerFn({ method: "GET" })
       .select("*")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPromoCodes");
     return { promos: data ?? [] };
   });
 
@@ -171,7 +171,7 @@ export const listGiftCards = createServerFn({ method: "GET" })
       .select("*")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listGiftCards");
     return { cards: data ?? [] };
   });
 
@@ -294,6 +294,6 @@ export const listGiftCardRedemptions = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .eq("gift_card_id", data.giftCardId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listGiftCardRedemptions");
     return { redemptions: rows ?? [] };
   });

@@ -18,7 +18,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { invoiceDueCents } from "@/lib/ar";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 export const FIELD_COLLECTION_METHODS = ["cash", "check"] as const;
 
@@ -126,7 +126,7 @@ export const listFieldCollections = createServerFn({ method: "GET" })
       .or(`status.eq.awaiting_confirmation,decided_at.gte.${since}`)
       .order("collected_at", { ascending: false })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listFieldCollections");
 
     const waitingClients = [
       ...new Set(
@@ -149,7 +149,7 @@ export const listFieldCollections = createServerFn({ method: "GET" })
         .order("issued_at", { ascending: true })
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
-      if (iErr) throw new Error(iErr.message);
+      if (iErr) throw readRefused(iErr, "listFieldCollections");
       for (const i of invs ?? []) {
         const list = invoicesByClient.get(i.client_id) ?? [];
         list.push({

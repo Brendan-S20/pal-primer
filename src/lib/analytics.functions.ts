@@ -3,6 +3,7 @@ import { DEFAULT_ORG_TIMEZONE, orgToday } from "@/lib/org-day";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
+import { readRefused } from "@/lib/error-tag";
 
 // Analytics is aggregate financial/business data — every function in this
 // file is gated on view_financials, matching the /analytics route boundary.
@@ -31,7 +32,7 @@ export const getCohortRetention = createServerFn({ method: "POST" })
       _org_id: orgId,
       _months_back: data.monthsBack,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getCohortRetention");
     return {
       rows: (rows ?? []) as Array<{
         cohort_month: string;
@@ -51,7 +52,7 @@ export const getClientLtv = createServerFn({ method: "POST" })
       _org_id: orgId,
       _limit: data.limit,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getClientLtv");
 
     type LtvRow = {
       client_id: string;
@@ -131,7 +132,7 @@ export const getZoneProfitability = createServerFn({ method: "POST" })
       _from: data.from,
       _to: data.to,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getZoneProfitability");
     return {
       rows: (rows ?? []) as Array<{
         zone_id: string;
@@ -155,7 +156,7 @@ export const getChurnDrivers = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const orgId = await resolveOrgId(context.supabase, context.userId);
     const { data: rows, error } = await context.supabase.rpc("churn_drivers", { _org_id: orgId });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getChurnDrivers");
     return {
       rows: (rows ?? []) as Array<{
         reason: string;

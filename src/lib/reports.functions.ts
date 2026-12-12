@@ -45,6 +45,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { arPositionAsOf, billedInPeriod } from "@/lib/ar";
 import type { Database } from "@/integrations/supabase/types";
+import { readRefused } from "@/lib/error-tag";
 
 /** The invoice columns this report reads, taken straight from the generated
  * types so a renamed or dropped column is a compile error here. */
@@ -102,7 +103,7 @@ export const getReports = createServerFn({ method: "POST" })
       .eq("organization_id", orgId)
       .gte("scheduled_on", from)
       .lte("scheduled_on", to);
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw readRefused(vErr, "getReports");
 
     const visitCounts = {
       completed: 0,

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // BUILD-6 — payment routing setup, the parent's side.
 //
@@ -58,7 +58,7 @@ export const getPaymentRouting = createServerFn({ method: "GET" })
     const orgId = await requireFranchiseParent(context.supabase, context.userId);
 
     const { data: rows, error } = await (context.supabase as any).rpc("franchise_payment_routing");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getPaymentRouting");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: parent } = await (supabaseAdmin as any)

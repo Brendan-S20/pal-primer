@@ -10,6 +10,7 @@ import {
   type SkillTrend,
 } from "@/lib/training-progress";
 import type { TrainingDb } from "@/lib/training-packages.server";
+import { readRefused } from "@/lib/error-tag";
 
 const id = z.string().uuid();
 
@@ -47,7 +48,7 @@ async function trainingVisit(db: TrainingDb, userId: string, visitId: string): P
     .eq("id", visitId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "trainingVisit");
   if (!data) throw new Error("That lesson was not found.");
   const service = Array.isArray(data.services) ? data.services[0] : data.services;
   if (service?.service_line !== "training")
@@ -73,7 +74,7 @@ async function lessonDogs(db: TrainingDb, lesson: Lesson): Promise<Dog[]> {
     .eq("property_id", lesson.propertyId)
     .eq("organization_id", lesson.orgId)
     .eq("active", true);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "lessonDogs");
   return ((data ?? []) as Dog[]).slice().sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -159,7 +160,7 @@ async function dogProgress(
     priorRecords(db.from("homework").select(`visit_id, body, ${visit}`), lesson, dogId),
   ]);
   for (const result of [scores, notes, homework])
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw readRefused(result.error, "dogProgress");
   type ScoreRow = {
     visit_id: string;
     score: number;
@@ -233,7 +234,7 @@ export const listTrainingSkills = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("sort_order")
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTrainingSkills");
     return { skills: data ?? [] };
   });
 
@@ -323,7 +324,7 @@ export const getSessionProgress = createServerFn({ method: "GET" })
       db.from("organizations").select("training_share_progress").eq("id", visit.orgId).single(),
     ]);
     for (const result of [skills, scores, note, homework, org]) {
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw readRefused(result.error, "getSessionProgress");
     }
     const progress = await dogProgress(db, visit, dogId);
     return {

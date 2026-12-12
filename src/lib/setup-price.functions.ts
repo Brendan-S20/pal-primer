@@ -18,7 +18,7 @@
 // Nothing an owner has already typed in Settings is ever overwritten from here.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PET_WASTE_SERVICE_NAME, SERVICE_NAME_MAX } from "@/lib/services";
@@ -43,7 +43,7 @@ async function petWasteRows(db: any, orgId: string): Promise<StarterRow[]> {
     .select("*")
     .eq("organization_id", orgId)
     .eq("service_line", "pet_waste");
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "petWasteRows");
   return (data ?? []) as StarterRow[];
 }
 

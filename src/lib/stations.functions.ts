@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { errorTag, writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidLabel } from "@/lib/dna-linkage";
@@ -135,13 +135,13 @@ export const getVisitStations = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: visit, error: ve } = await context.supabase
       .from("visits").select("id, property_id, client_id").eq("id", data.visitId).single();
-    if (ve) throw new Error(ve.message);
+    if (ve) throw readRefused(ve, "getVisitStations");
     const [stations, logs] = await Promise.all([
       context.supabase.from("waste_stations").select("*").eq("property_id", visit.property_id).eq("active", true).order("sort_order").order("label"),
       context.supabase.from("station_service_logs").select("*").eq("visit_id", data.visitId),
     ]);
-    if (stations.error) throw new Error(stations.error.message);
-    if (logs.error) throw new Error(logs.error.message);
+    if (stations.error) throw readRefused(stations.error, "getVisitStations");
+    if (logs.error) throw readRefused(logs.error, "getVisitStations");
     return { stations: stations.data ?? [], logs: logs.data ?? [] };
   });
 
@@ -187,7 +187,7 @@ export const listFacilities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.from("waste_disposal_facilities").select("*").order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listFacilities");
     return { facilities: data ?? [] };
   });
 
@@ -252,7 +252,7 @@ export const listManifests = createServerFn({ method: "GET" })
     if (data.from) q = q.gte("disposed_on", data.from);
     if (data.to) q = q.lte("disposed_on", data.to);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listManifests");
     return { manifests: rows ?? [] };
   });
 

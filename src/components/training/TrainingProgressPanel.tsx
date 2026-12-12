@@ -18,8 +18,9 @@ import {
 } from "@/lib/training-progress.functions";
 import type { SkillTrend } from "@/lib/training-progress";
 import { isDefinitelyOffline } from "@/lib/offline/connectivity";
-import { isDatabaseOwnText } from "@/lib/error-tag";
+import { isDatabaseOwnText, READ_NOT_LOADED } from "@/lib/error-tag";
 import { isOwnDatabaseSentence } from "@/lib/portal-error";
+import { readableError } from "@/lib/readable-error";
 
 /** The browser's own words for a request that got no answer. A trainer reads
  *  "Failed to fetch" as a fault in the app; it means the phone has no signal. */
@@ -205,6 +206,8 @@ function SkillTrendList({
 /** A refusal written for the screen ("Choose a dog at this lesson."), as
  *  opposed to the database's own text (#1357). */
 function ownSentence(message: string): boolean {
+  // The read's marker has the shape of a refusal code but is not words.
+  if (message.includes(READ_NOT_LOADED)) return false;
   return isOwnDatabaseSentence(message) && !isDatabaseOwnText(message);
 }
 
@@ -275,7 +278,10 @@ function ProgressForm({ visitId }: { visitId: string }) {
       toast.success(t("training.saved"));
       qc.invalidateQueries({ queryKey: ["session-progress", visitId] });
     },
-    onError: (e: Error) => toast.error(isNoAnswerError(e) ? t("training.offline") : e.message),
+    onError: (e: Error) =>
+      toast.error(
+        isNoAnswerError(e) ? t("training.offline") : readableError(e, t("common.notSaved")),
+      ),
   });
 
   useEffect(() => {

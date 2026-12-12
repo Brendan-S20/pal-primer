@@ -10,6 +10,7 @@ import { MARKETING_AI_LAUNCHED } from "@/lib/ai-launch";
 import { suggestZonePrices, zoneSkipRate } from "@/lib/zone-price-suggestion";
 import { buildWeeklyDigestSummary } from "@/lib/digest-insights";
 import { draftReviewReplyFromTemplate } from "@/lib/review-reply-template";
+import { readRefused } from "@/lib/error-tag";
 
 // The office tools that sit inside their workflows (punch list #11).
 //
@@ -30,7 +31,7 @@ async function callerOrg(context: { supabase: any; userId: string }) {
     .select("id, organization_id")
     .eq("user_id", context.userId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "callerOrg");
   if (!staff) throw new Error("No staff record for current user");
   return staff as { id: string; organization_id: string };
 }
@@ -159,7 +160,7 @@ export const listChurnRisk = createServerFn({ method: "GET" })
       .not("churn_score", "is", null)
       .order("churn_score", { ascending: false })
       .limit(50);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listChurnRisk");
     return data ?? [];
   });
 
@@ -329,7 +330,7 @@ export const suggestZonePricing = createServerFn({ method: "POST" })
       .select("id, name, postal_prefix, account_type, price_note")
       .eq("organization_id", orgId)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "suggestZonePricing");
     if (!zones?.length) return { suggestions: [], notes: "No zones defined." };
 
     const zoneIds = zones.map((z: any) => z.id);

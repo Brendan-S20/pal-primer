@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -61,7 +61,7 @@ export const loadFranchiseContext = createServerOnlyFn(
       .select("id, name, is_franchise_parent, parent_organization_id")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadFranchiseContext");
     // BUILD-6: was .eq("parent_organization_id", orgId) on the caller's own
     // client, which returns nothing for every caller — a parent is not a member
     // of its children, so RLS filters them all out. That is why the page always
@@ -105,7 +105,7 @@ export const getFranchiseRollup = createServerFn({ method: "GET" })
     const { data, error } = await (context.supabase as any).rpc("franchise_rollup", {
       _parent_org: orgId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getFranchiseRollup");
 
     const rows: FranchiseRow[] = (data ?? []).map((r: any) => ({
       organization_id: r.organization_id,
@@ -405,7 +405,7 @@ export const getFranchiseRoyaltySettings = createServerFn({ method: "GET" })
       .select("id, name, franchise_royalty_percent")
       .eq("parent_organization_id", orgId)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getFranchiseRoyaltySettings");
     return { children: data ?? [] };
   });
 
@@ -490,7 +490,7 @@ export const listRoyaltyInvoices = createServerFn({ method: "GET" })
       .order("period_start", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listRoyaltyInvoices");
     return { invoices: data ?? [] };
   });
 
@@ -550,7 +550,7 @@ export const getFranchiseAdjustments = createServerFn({ method: "GET" })
     const { data, error } = await (context.supabase as any).rpc("franchise_adjustment_ledger", {
       _org_id: orgId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getFranchiseAdjustments");
     return { rows: (data ?? []) as AdjustmentLedgerRow[] };
   });
 
@@ -592,7 +592,7 @@ export const listFranchiseLinkCodes = createServerFn({ method: "GET" })
       .eq("parent_organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listFranchiseLinkCodes");
 
     // Resolve who redeemed each code. The parent is entitled to know which
     // organization took the invitation they issued.

@@ -13,7 +13,7 @@
 // be refused by the database too.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -28,7 +28,7 @@ export const listStaffServices = createServerFn({ method: "GET" })
       .from("staff_services")
       .select("staff_id, service_id")
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listStaffServices");
     return { rows: (data ?? []) as StaffServiceRow[] };
   });
 

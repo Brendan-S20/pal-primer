@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -26,7 +26,7 @@ export const listBlackouts = createServerFn({ method: "GET" })
       .select("id, blackout_on, reason")
       .eq("organization_id", orgId)
       .order("blackout_on");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listBlackouts");
     return { blackouts: data ?? [] };
   });
 

@@ -18,7 +18,7 @@
 // See supabase/migrations/20260928170000_a-bid-had-nothing-to-accept.sql.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -85,7 +85,7 @@ export const listQuotes = createServerFn({ method: "GET" })
       )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listQuotes");
     const quotes = (data ?? []).map((q: any) => {
       const client = one(q.clients) as { display_name: string } | null;
       const totals = quoteTotals(q.quote_line_items ?? []);
