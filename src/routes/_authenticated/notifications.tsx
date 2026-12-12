@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -53,6 +53,10 @@ function NotificationsPage() {
     queryFn: () => listFn(),
     refetchOnWindowFocus: true,
   });
+  // The reason is for the log; the screen says the list did not load (#1357).
+  useEffect(() => {
+    if (q.error) console.error("notifications load failed", q.error);
+  }, [q.error]);
   const data = q.data as any;
   const items: any[] = data?.notifications ?? [];
   const unread: number = data?.unread ?? 0;
@@ -141,6 +145,13 @@ function NotificationsPage() {
       <div className="rounded-md border bg-card">
         {q.isLoading ? (
           <p className="p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+        ) : q.isError && !q.data ? (
+          <div role="alert" className="space-y-3 p-8 text-center">
+            <p className="text-sm text-destructive">{t("common.notLoaded")}</p>
+            <Button size="sm" variant="outline" onClick={() => q.refetch()}>
+              {t("common.retryShort")}
+            </Button>
+          </div>
         ) : shown.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
             {filter === "unread" ? t("alerts.noUnread") : t("alerts.caughtUp")}

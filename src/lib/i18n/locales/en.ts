@@ -189,7 +189,8 @@ const en = {
     dashboard: "Back to dashboard",
   },
   common: {
-    notSaved: "That did not save. Try again.",
+    notSaved: "That didn't save. Try again in a minute.",
+    notLoaded: "This page didn't load. Check your connection and try again.",
     loading: "Loading…",
     save: "Save",
     cancel: "Cancel",

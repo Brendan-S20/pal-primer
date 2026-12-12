@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import i18n from "@/lib/i18n";
+import { screenSentence } from "@/lib/screen-error";
 import { Button } from "@/components/ui/button";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { reportBoundaryError } from "@/lib/monitoring/client";
@@ -26,7 +27,7 @@ export function RouteError({ error, reset }: { error: unknown; reset: () => void
     >
       <h1 className="text-lg font-semibold">Something went wrong</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        {(error instanceof Error && error.message) || "This page hit an unexpected error."}
+        {screenSentence(error) ?? i18n.t("common.notLoaded")}
       </p>
       <div className="mt-5 flex gap-2">
         <Button

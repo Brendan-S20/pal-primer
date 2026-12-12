@@ -257,7 +257,7 @@ describe("selling a training package", () => {
     fake({ insertError: { message: "bad dog" }, cleanupError: { message: "delete failed" } });
     await expect(sellPackage({ data: sale })).rejects.toThrow(
       // The database's text is logged by code only, never shown (#1484).
-      "That did not save. Try again.",
+      "That didn't save. Try again in a minute.",
     );
     const db = fake();
     mocks.invoice.mockRejectedValueOnce(new Error("invoice failed"));

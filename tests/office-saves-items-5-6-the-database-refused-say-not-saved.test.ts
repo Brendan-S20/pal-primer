@@ -1,6 +1,6 @@
 // Items 5 and 6 of #1484: office saves that rethrew the database's own text.
 // Each now throws writeRefused (database text -> logged by tag, WRITE_NOT_SAVED),
-// so the page says "That did not save. Try again.". Push and stations use
+// so the page says "That didn't save. Try again in a minute.". Push and stations use
 // their existing sentences.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -94,7 +94,7 @@ describe("office saves (#1484 items 5 and 6) say they did not save", () => {
       };
       const e = await updateOwnOrg(db, ID, { name: "x" }).catch((x: unknown) => x);
       expect((e as Error).message).not.toContain("row-level security");
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
       expect(inspect(log.mock.calls)).not.toContain("office_secret_table");
     } finally {
       log.mockRestore();
@@ -263,14 +263,14 @@ describe("updateOwnOrg keeps the missing-country-column fallback working (#496)"
         const e = await updateWithCountryFallback(patch, (p) => updateOwnOrg(db, ID, p)).catch(
           (x: unknown) => x,
         );
-        expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+        expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
       }
       // a missing column that is not country is database text too
       const { db } = dbFor([
         { data: null, error: { message: 'column "colour" does not exist', code: "42703" } },
       ]);
       const e = await updateOwnOrg(db, ID, { country: "CA", colour: "x" }).catch((x: unknown) => x);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
     } finally {
       log.mockRestore();
     }
@@ -293,7 +293,7 @@ describe("a role the database refuses at settings.users still gets the role sent
       );
       const fallback = "Couldn't send the invite. Try again.";
       expect(serverErrorMessage(e, { fallback })).toBe(NOT_ALLOWED_MESSAGE);
-      expect(readableError(e, NOT_SAVED)).toBe("That did not save. Try again.");
+      expect(readableError(e, NOT_SAVED)).toBe("That didn't save. Try again in a minute.");
       expect(JSON.stringify(log.mock.calls)).not.toContain("org_invites");
       // and every refused write in createOrgInvite goes through that helper
       const src = readFileSync("src/lib/users.functions.ts", "utf8");

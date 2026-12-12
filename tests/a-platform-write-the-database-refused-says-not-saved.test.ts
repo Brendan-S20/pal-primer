@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // A platform admin save that the database refused showed the database's own
 // text in the toast ('new row violates row-level security policy for table
 // "platform_coupons"', a constraint name, a bad uuid). The pages already pass
-// the error through readableError with "That did not save. Try again." as the
+// the error through readableError with "That didn't save. Try again in a minute." as the
 // fallback, but readableError shows any non-empty message as it is.
 //
 // Each platform write now throws WRITE_NOT_SAVED for a refused table read or

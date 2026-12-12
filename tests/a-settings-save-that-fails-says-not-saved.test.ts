@@ -105,8 +105,8 @@ describe("a Settings save that fails says it was not saved", () => {
     const issues = JSON.stringify([
       { code: "invalid_type", path: ["rateCents"], message: "Required" },
     ]);
-    expect(readableError(new Error(issues), "That did not save. Try again.")).toBe(
-      "That did not save. Try again.",
+    expect(readableError(new Error(issues), "That didn't save. Try again in a minute.")).toBe(
+      "That didn't save. Try again in a minute.",
     );
   });
 
@@ -122,8 +122,8 @@ describe("a Settings save that fails says it was not saved", () => {
         path: ["id"],
       },
     ]);
-    const shown = readableError(new Error(issues), "That did not save. Try again.");
-    expect(shown).toBe("That did not save. Try again.");
+    const shown = readableError(new Error(issues), "That didn't save. Try again in a minute.");
+    expect(shown).toBe("That didn't save. Try again in a minute.");
     expect(shown).not.toMatch(/[[\]{}]|too_small|path/);
   });
 

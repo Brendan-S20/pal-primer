@@ -55,7 +55,7 @@ describe("/unsubscribe when the server fails", () => {
     await act(async () => {});
     expect(host.textContent).not.toContain("Failed to process unsubscribe");
     expect(host.textContent).not.toMatch(/\bFailed\b/);
-    expect(host.textContent).toContain("couldn't reach HoundStack");
+    expect(host.textContent).toContain("That didn't save. Try again in a minute.");
     expect(button(host)).toBeTruthy();
 
     await act(async () => button(host)!.click());
@@ -67,6 +67,8 @@ describe("/unsubscribe when the server fails", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(500, { error: "Server configuration error" })));
     const host = await renderPage();
     expect(host.textContent).not.toContain("invalid or has expired");
-    expect(host.textContent).toContain("couldn't reach HoundStack");
+    expect(host.textContent).toContain(
+      "This page didn't load. Check your connection and try again.",
+    );
   });
 });

@@ -31,10 +31,12 @@ afterEach(() => {
 });
 
 describe("/unsubscribe when the request itself fails", () => {
-  it("says it could not reach HoundStack, not 'Failed to fetch'", async () => {
+  it("says the page did not load, not 'Failed to fetch'", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     const host = await renderPage();
-    expect(host.textContent).toContain("couldn't reach HoundStack");
+    expect(host.textContent).toContain(
+      "This page didn't load. Check your connection and try again.",
+    );
     expect(host.textContent).not.toContain("Failed to fetch");
   });
 
@@ -47,7 +49,9 @@ describe("/unsubscribe when the request itself fails", () => {
       }),
     );
     const host = await renderPage();
-    expect(host.textContent).toContain("couldn't reach HoundStack");
+    expect(host.textContent).toContain(
+      "This page didn't load. Check your connection and try again.",
+    );
     expect(host.textContent).not.toContain("Unexpected token");
   });
 

@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A read inside a save that fails stops the save: nothing was written. These
 // reads used to throw the database's text. Now they read like a refused save:
-//   - the office reads "That did not save. Try again." (en.ts);
+//   - the office reads "That didn't save. Try again in a minute." (en.ts);
 //   - the portal reads its own fallback, "We couldn't finish that. …";
 //   - the log gets the error code only;
 //   - a read that finds nothing keeps its own sentence ("That client was not
 //     found.", "That service is not offered").
 // The sentences are spelled out here, not imported.
 
-const OFFICE = "That did not save. Try again.";
+const OFFICE = "That didn't save. Try again in a minute.";
 const PORTAL = "We couldn't finish that. Try again in a minute, or reply to any of our texts or emails.";
 const RAW = "canceling statement due to statement timeout";
 const FAILED = { message: RAW, code: "57014" };

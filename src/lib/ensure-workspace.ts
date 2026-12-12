@@ -188,6 +188,12 @@ export async function acceptPendingInvite(token = pendingInviteToken()): Promise
   return invitedOrg as string;
 }
 
+/** The business could not be set up. The sign-in paths that show nothing of
+ *  their own send this one to /no-workspace (#1304). */
+export class SetupFailedError extends Error {
+  name = "SetupFailedError";
+}
+
 /** The signed-in user's shape, as much of it as the bootstrap needs. */
 export type BootstrapUser = {
   id: string;
@@ -407,6 +413,8 @@ export async function ensureBootstrapped(
       // box was ticked, and then only to staff.phone, so Settings never had it.
       phone: typeof md.phone === "string" && md.phone.trim() ? md.phone.trim() : undefined,
     },
+  }).catch((err: unknown) => {
+    throw new SetupFailedError(err instanceof Error ? err.message : "");
   });
   clearSignupAttribution();
   // A coupon code typed on Get started that could not be kept on the new

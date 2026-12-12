@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptPendingInvite, ensureBootstrapped } from "@/lib/ensure-workspace";
-import { signupFailureText } from "@/lib/finish-signup";
+import { forgetSetupFailure, keptSetupFailure, signupFailureText } from "@/lib/finish-signup";
 import { recoveryRedirectTarget } from "@/lib/password-recovery";
 import { isValidOrgName } from "@/lib/dna-linkage";
 import { Building2 } from "lucide-react";
@@ -86,7 +86,9 @@ function NoWorkspacePage() {
   const [orgName, setOrgName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A sign-in that could not finish the setup lands here saying so (#1304).
+  const [error, setError] = useState<string | null>(keptSetupFailure);
+  useEffect(() => forgetSetupFailure(), []);
   const canSubmit = isValidOrgName(orgName) && displayName.trim().length > 0;
 
   // A reset link that reached this page is still a reset: the password comes

@@ -35,8 +35,8 @@ describe("a Schedule save that fails says it was not saved", () => {
 
   it("a validator's issue list becomes the existing 'not saved' line", () => {
     const issues = JSON.stringify([{ code: "invalid_type", path: ["visitId"], message: "Required" }]);
-    expect(readableError(new Error(issues), "That did not save. Try again.")).toBe(
-      "That did not save. Try again.",
+    expect(readableError(new Error(issues), "That didn't save. Try again in a minute.")).toBe(
+      "That didn't save. Try again in a minute.",
     );
   });
 

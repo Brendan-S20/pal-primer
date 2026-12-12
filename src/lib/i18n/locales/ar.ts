@@ -203,6 +203,8 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
   },
   common: {
     notSaved: "لم يتم الحفظ. حاول مرة أخرى.",
+    // Not translated yet: no approved sentence (#1320).
+    notLoaded: "This page didn't load. Check your connection and try again.",
     loading: "جارٍ التحميل…",
     save: "حفظ",
     cancel: "إلغاء",

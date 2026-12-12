@@ -23,6 +23,8 @@
 // failed save. The verification email stays best-effort: it is not a setting.
 
 import { COULDNT_REACH, NO_ANSWER } from "@/lib/readable-error";
+import { WRITE_NOT_SAVED } from "@/lib/error-tag";
+import { NOT_SAVED_MESSAGE } from "@/lib/portal-error";
 
 export type SignupForm = {
   email: string;
@@ -197,10 +199,25 @@ export function signupFailureText(err: unknown): string {
   const message = err instanceof Error ? err.message.trim() : "";
   if (!message) return "Something went wrong. Try again.";
   if (NO_ANSWER.test(message)) return COULDNT_REACH;
+  // The database refused the setup; its own text is in the server log (#1304).
+  if (message.includes(WRITE_NOT_SAVED)) return NOT_SAVED_MESSAGE;
   // A rejected entry comes back as the validator's raw JSON (#1303); that
   // never reaches the screen.
   if (/^[[{]/.test(message)) return "Something went wrong. Try again.";
   return message;
+}
+
+/** A sign-in path that could not finish the setup leaves the sentence here for
+ *  /no-workspace, which it sends the person to (#1304). */
+let setupFailure: string | null = null;
+export function keepSetupFailure(text: string): void {
+  setupFailure = text;
+}
+export function keptSetupFailure(): string | null {
+  return setupFailure;
+}
+export function forgetSetupFailure(): void {
+  setupFailure = null;
 }
 
 /** What the screen says when a step failed, given how far it got. */

@@ -26,6 +26,7 @@ import { AccountLockedShell } from "@/components/AccountLockedShell";
 import { reportClientError, setMonitoringIdentity } from "@/lib/monitoring/client";
 import { needsSecondStep } from "@/lib/mfa";
 import { returnHereAfterSignIn } from "@/lib/signed-out";
+import { ScreenError } from "@/lib/screen-error";
 import { noteTappedLink, takeWebTap } from "@/lib/pending-deep-link";
 import { isRecoveryPending, RESET_PASSWORD_PATH } from "@/lib/password-recovery";
 import { getPlatformContext } from "@/lib/platform.functions";
@@ -182,7 +183,7 @@ export const Route = createFileRoute("/_authenticated")({
           // would strand a tech on a sign-in form they cannot use, and the raw
           // fetch error ("TypeError: Load failed" on iOS) says nothing. Say
           // what is actually wrong.
-          throw new Error(
+          throw new ScreenError(
             online
               ? "HoundStack is not answering right now and this device has no saved copy of your workspace yet. Try again in a minute."
               : "You're offline and this device has no saved copy of your workspace yet. Reconnect once to download your day.",

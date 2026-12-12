@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { writeRefused } from "@/lib/error-tag";
+import { loadFailed } from "@/lib/portal-error";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -175,7 +176,10 @@ export const getLeadForConversion = createServerFn({ method: "GET" })
     const { orgId } = await requirePermission(context.supabase, context.userId, "manage_leads");
     const { loadLeadForConversion } = await import("@/lib/lead-conversion.server");
     const { isSyntheticLeadEmail } = await import("@/lib/lead-conversion");
-    const lead = await loadLeadForConversion(context.supabase, orgId, data.id);
+    const lead = await loadLeadForConversion(context.supabase, orgId, data.id).catch((e) => {
+      if (e instanceof Error && e.message === "That lead was not found.") throw e;
+      throw loadFailed(e, "getLeadForConversion");
+    });
 
     // The old conversion reused a client with the same email instead of
     // making a second one. The wizard cannot do that silently (it is about to
@@ -190,7 +194,7 @@ export const getLeadForConversion = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw loadFailed(error, "getLeadForConversion");
       if (match) existingClient = { id: match.id, displayName: match.display_name };
     }
     return { lead, existingClient };

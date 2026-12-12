@@ -18,6 +18,8 @@ import {
 } from "@/lib/training-progress.functions";
 import type { SkillTrend } from "@/lib/training-progress";
 import { isDefinitelyOffline } from "@/lib/offline/connectivity";
+import { isDatabaseOwnText } from "@/lib/error-tag";
+import { isOwnDatabaseSentence } from "@/lib/portal-error";
 
 /** The browser's own words for a request that got no answer. A trainer reads
  *  "Failed to fetch" as a fault in the app; it means the phone has no signal. */
@@ -200,6 +202,12 @@ function SkillTrendList({
   );
 }
 
+/** A refusal written for the screen ("Choose a dog at this lesson."), as
+ *  opposed to the database's own text (#1357). */
+function ownSentence(message: string): boolean {
+  return isOwnDatabaseSentence(message) && !isDatabaseOwnText(message);
+}
+
 /** Scores, a note and homework for one training lesson. Other lines render nothing. */
 export function TrainingProgressPanel({
   visitId,
@@ -270,6 +278,10 @@ function ProgressForm({ visitId }: { visitId: string }) {
     onError: (e: Error) => toast.error(isNoAnswerError(e) ? t("training.offline") : e.message),
   });
 
+  useEffect(() => {
+    if (q.error) console.error("training progress load failed", q.error);
+  }, [q.error]);
+
   const skills = q.data?.skills ?? [];
 
   return (
@@ -285,7 +297,11 @@ function ProgressForm({ visitId }: { visitId: string }) {
       </Button>
       {q.error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
-          {isNoAnswerError(q.error) ? t("training.offline") : q.error.message}
+          {isNoAnswerError(q.error)
+            ? t("training.offline")
+            : ownSentence(q.error.message)
+              ? q.error.message
+              : t("common.notLoaded")}
         </p>
       )}
       {open && (

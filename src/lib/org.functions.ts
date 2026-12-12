@@ -7,7 +7,8 @@ import { accessTurnedOff, requirePermission } from "@/lib/authz.server";
 import { assertValidOrgName } from "@/lib/dna-linkage";
 import { selectWithCountryFallback, updateWithCountryFallback } from "@/lib/org-country-column";
 import { requestedServiceLine } from "@/lib/signup-service";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, isDatabaseOwnText, writeNotSaved } from "@/lib/error-tag";
+import { NO_ANSWER } from "@/lib/readable-error";
 
 const bootstrapSchema = z.object({
   orgName: z.string().min(1).max(120),
@@ -52,6 +53,17 @@ export const validateSignupCode = createServerFn({ method: "POST" })
 
 // PostgREST / Postgres say this when the function is not in the database yet.
 const BOOTSTRAP_NOT_APPLIED = new Set(["PGRST202", "42883"]);
+
+/** The bootstrap functions refuse in their own words (a plain RAISE, or one
+ *  marked check_violation), and those are kept, as is a call that got no
+ *  answer. Anything else is the database's text: logged by code and thrown as
+ *  WRITE_NOT_SAVED, so signup shows the save sentence (#1304). */
+function bootstrapRefused(error: { code?: string; message: string }): Error {
+  const raised =
+    error.code === "P0001" || (error.code === "23514" && !isDatabaseOwnText(error.message));
+  if (raised || NO_ANSWER.test(error.message)) return new Error(error.message);
+  return writeNotSaved(error, "bootstrapOrganization");
+}
 
 export const bootstrapOrganization = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -143,7 +155,7 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
         promoStored: (r.promo_stored ?? null) as boolean | null,
       };
     }
-    if (!BOOTSTRAP_NOT_APPLIED.has(oneCallError.code ?? "")) throw new Error(oneCallError.message);
+    if (!BOOTSTRAP_NOT_APPLIED.has(oneCallError.code ?? "")) throw bootstrapRefused(oneCallError);
 
     // An invited address never gets a business of its own by accident (#568).
     // Every client path tries the invitation first; this is the backstop for
@@ -189,7 +201,7 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
       _utm: data.utm && Object.keys(data.utm).length ? data.utm : undefined,
       _timezone: data.timezone || undefined,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw bootstrapRefused(error);
 
     // The signup is finished: from here on an empty user_roles means the
     // person was taken off a business, not that theirs was never built

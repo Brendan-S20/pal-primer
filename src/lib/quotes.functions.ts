@@ -39,6 +39,7 @@ import {
   quoteTotals,
 } from "@/lib/quotes";
 import { errorTag } from "@/lib/error-tag";
+import { loadFailed } from "@/lib/portal-error";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -124,7 +125,7 @@ export const getQuote = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw loadFailed(error, "getQuote");
     if (!q) throw new Error("Quote not found");
     const { data: lines, error: lErr } = await supabase
       .from("quote_line_items")
@@ -132,7 +133,7 @@ export const getQuote = createServerFn({ method: "GET" })
       .eq("quote_id", data.id)
       .order("sort")
       .order("created_at");
-    if (lErr) throw new Error(lErr.message);
+    if (lErr) throw loadFailed(lErr, "getQuote");
     let leadName: string | null = null;
     if (q.lead_id) {
       const { data: lead } = await supabase

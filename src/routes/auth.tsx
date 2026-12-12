@@ -7,10 +7,11 @@ import {
   ensureBootstrapped,
   InviteRefusedError,
   NEEDS_ORG_NAME,
+  SetupFailedError,
   pendingInviteToken,
   rememberInviteToken,
 } from "@/lib/ensure-workspace";
-import { signupFailureText } from "@/lib/finish-signup";
+import { keepSetupFailure, signupFailureText } from "@/lib/finish-signup";
 import { lookupInviteByToken } from "@/lib/platform-onboarding.functions";
 import { handOffSignupEmail } from "@/lib/signup-email";
 import {
@@ -384,6 +385,10 @@ function AuthPage() {
             return;
           }
           console.error("bootstrap on landing failed", err);
+          if (err instanceof SetupFailedError) {
+            keepSetupFailure(signupFailureText(err));
+            isNewOrg = NEEDS_ORG_NAME;
+          }
         }
       }
       if (cancelled) return;
@@ -504,6 +509,10 @@ function AuthPage() {
     } catch (err) {
       if (err instanceof InviteRefusedError) return refuseInvite(err);
       console.error("bootstrap after native sign-in failed", err);
+      if (err instanceof SetupFailedError) {
+        keepSetupFailure(signupFailureText(err));
+        isNewOrg = NEEDS_ORG_NAME;
+      }
     }
     if (isNewOrg === NEEDS_ORG_NAME) return navigate({ to: "/no-workspace" });
     if (isNewOrg) return navigate({ to: "/onboarding" });

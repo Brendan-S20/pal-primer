@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // database's own text when their write was refused: a training package sale
 // (createPackageSale) and a one-off booking (bookOneOffVisit). A portal
 // customer buying a package read a constraint message in a toast. Now:
-//   - the office reads "That did not save. Try again.", already in en.ts;
+//   - the office reads "That didn't save. Try again in a minute.", already in en.ts;
 //   - the portal reads its own fallback, "We couldn't finish that. …";
 //   - the log gets the error code only;
 //   - a sentence the product says on purpose (a duplicate sale, or a
@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // The sentences are spelled out here, not imported, so this file fails on a
 // tree that does not have them.
 
-const OFFICE = "That did not save. Try again.";
+const OFFICE = "That didn't save. Try again in a minute.";
 const PORTAL = "We couldn't finish that. Try again in a minute, or reply to any of our texts or emails.";
 const RAW = 'new row for relation "client_packages" violates check constraint "client_packages_ck"';
 const RAW_SUB = 'new row for relation "subscriptions" violates check constraint "subscriptions_ck"';

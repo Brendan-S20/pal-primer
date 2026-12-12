@@ -16,7 +16,7 @@
 //          tab." It now leaves the ": ..." part out.
 //
 // Each save fails twice. First with a validator's issue list, which must read
-// as common.notSaved ("That did not save. Try again."); then with a refusal in
+// as common.notSaved ("That didn't save. Try again in a minute."); then with a refusal in
 // words, which must read as written.
 //
 // The backend is the stub (fixtures/stub-backend.ts). A failure is the server
@@ -50,7 +50,7 @@ const VALIDATOR_JSON = JSON.stringify([
 ]);
 /** What a person must never read: any part of that list. */
 const RAW = /too_small|"path"|String must contain/;
-/** common.notSaved: "That did not save. Try again." */
+/** common.notSaved: "That didn't save. Try again in a minute." */
 const NOT_SAVED = en.common.notSaved;
 /** A refusal the server wrote for a person. */
 const WORDS = "Someone else changed this a moment ago. Refresh to see it.";

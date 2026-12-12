@@ -4,7 +4,7 @@
 // (#1331). A validator's rejection is a JSON issue list, so an owner got
 // brackets and field paths in a toast, and a dropped connection said
 // "Failed to fetch". Saves now go through readableError with the existing
-// "That did not save. Try again." (or the call's own fallback), which keeps
+// "That didn't save. Try again in a minute." (or the call's own fallback), which keeps
 // the product's own refusals as they are.
 //
 // The first block clicks a real save (Franchise → New code). The second keeps
@@ -92,7 +92,7 @@ describe("a shared save that failed", () => {
   it("says it did not save, not the validator's issue list", async () => {
     createCode.mockRejectedValue(new Error(ISSUES));
     await clickNewCode();
-    expect(toastError).toHaveBeenCalledWith("That did not save. Try again.");
+    expect(toastError).toHaveBeenCalledWith("That didn't save. Try again in a minute.");
     expect(JSON.stringify(toastError.mock.calls)).not.toContain("invalid_type");
   });
 
