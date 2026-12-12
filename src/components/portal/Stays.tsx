@@ -82,6 +82,7 @@ export function PortalStayRequest() {
     (kind === "overnight" ? arrivalWindowProblem(arrival) : stayWindowsProblem(windows)) ??
     selected.map((p) => medsProblem(cleanMeds((care[p.id] ?? p.care).meds))).find(Boolean) ??
     (selected.length === 0 ? "Choose at least one pet." : null);
+  const visits = stayVisitCount(kind, startsOn, endsOn, windows.length);
   const mut = useMutation({
     mutationFn: () =>
       request({
@@ -322,7 +323,7 @@ export function PortalStayRequest() {
           </div>
           {!stayDatesProblem(kind, startsOn, endsOn) && (
             <p className="text-sm">
-              {stayVisitCount(kind, startsOn, endsOn, windows.length)} visits requested.
+              {visits} visit{visits === 1 ? "" : "s"} requested.
             </p>
           )}
           {problem && startsOn && <p className="text-sm text-muted-foreground">{problem}</p>}
