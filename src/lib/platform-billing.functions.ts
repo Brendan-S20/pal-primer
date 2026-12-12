@@ -3,10 +3,11 @@ import { writeNotSaved } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { makeStripe } from "@/lib/stripe-client.server";
+import { accessNotChecked, TIERS_NOT_UPDATED } from "@/lib/admin-load-error";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-billing");
   if (!data) throw new Error("Forbidden");
 }
 
@@ -221,7 +222,11 @@ export const reassignAllBillingTiers = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.rpc("reassign_all_billing_tiers");
-    if (error) throw new Error(error.message);
+    if (error) {
+      // The RPC's own text is for the log; the screen gets one sentence (#1481).
+      console.error("reassignAllBillingTiers: rpc failed", error.message);
+      throw new Error(TIERS_NOT_UPDATED);
+    }
     try {
       await supabaseAdmin.from("platform_admin_audit").insert({
         actor_user_id: context.userId,

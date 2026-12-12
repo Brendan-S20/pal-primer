@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 // Platform admin console → Add-ons page: manage the platform_addons catalog
 // (the upsell shelf tenants see on Settings → Billing). Lifecycle status:
@@ -12,7 +13,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-addons-admin");
   if (!data) throw new Error("Forbidden");
 }
 

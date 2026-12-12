@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OrgsWithoutOwner } from "@/lib/platform-owners";
-import { plainOnFailure, OWNERLESS_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, OWNERLESS_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 export const getOrgsWithoutOwner = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -10,7 +10,7 @@ export const getOrgsWithoutOwner = createServerFn({ method: "GET" })
     const { data: isAdmin, error } = await context.supabase.rpc("is_platform_admin", {
       _user_id: context.userId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw accessNotChecked(error, "platform-owners");
     if (!isAdmin) throw new Error("Forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { readOrgsWithoutOwner } = await import("@/lib/platform-owners-read.server");

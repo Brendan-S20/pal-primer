@@ -6,10 +6,11 @@ import type { Database } from "@/integrations/supabase/types";
 import { resolveSupabaseUrl } from "@/lib/supabase-url";
 import { humanizeRole } from "@/lib/humanize";
 import { errorTag, writeNotSaved } from "@/lib/error-tag";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-onboarding");
   if (!data) throw new Error("Forbidden");
 }
 

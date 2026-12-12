@@ -305,6 +305,8 @@ export async function runAccountDeletion(
       }
     } catch (e) {
       entry.error = (e as Error).message;
+      // The screen says only that this account could not be counted (#1481).
+      console.error("account deletion: one account failed", entry.organizationId, entry.error);
     }
     report.recordsToDelete += sum(entry.deleted);
     report.recordsKept += sum(entry.kept);

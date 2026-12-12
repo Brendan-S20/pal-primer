@@ -26,6 +26,7 @@
 // have gone to the six accounts that predate trials entirely.
 
 import { systemFooterHtml, systemFooterText, systemHeaderHtml } from "@/lib/email-templates/_brand";
+import { ANNOUNCEMENT_NOT_SENT } from "@/lib/admin-load-error";
 
 export type AnnouncementSendResult = {
   id: string;
@@ -194,7 +195,11 @@ export async function sendPendingAnnouncementEmails(
   }
 
   const { data: pending, error } = await q;
-  if (error) throw new Error(error.message);
+  if (error) {
+    // The database's text is for the log; the screen gets one sentence (#1481).
+    console.error("announcement emails: pending read failed", error.message);
+    throw new Error(ANNOUNCEMENT_NOT_SENT);
+  }
 
   const summary: AnnouncementSendResult[] = [];
   for (const a of pending ?? []) summary.push(await sendOne(supabaseAdmin, a));

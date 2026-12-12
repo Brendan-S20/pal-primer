@@ -8,11 +8,11 @@ import {
   summarizeSubscription, summarizeConnectAccount,
   type StripeMode, type SubscriptionSummary, type ConnectSummary,
 } from "@/lib/platform-tenant-stripe";
-import { plainOnFailure, STRIPE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, STRIPE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-tenant-stripe");
   if (!data) throw new Error("Forbidden");
 }
 

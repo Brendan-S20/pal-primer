@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { writeNotSaved } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { accessNotChecked } from "@/lib/admin-load-error";
 
 // Feature 2 (platform side): the operational backbone for the Phase-1 manual
 // payout process — who referred whom, conversion status, reward owed, payout
@@ -9,7 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-referrals");
   if (!data) throw new Error("Forbidden");
 }
 

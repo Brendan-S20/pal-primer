@@ -4,11 +4,11 @@ import { fetchPlatformSaasMetrics } from "@/lib/platform-metrics.server";
 import { z } from "zod";
 import { loadAccounts, loadMemberships } from "@/lib/platform-directory.functions";
 import { latestSignIn, pickOwner } from "@/lib/platform-tenant-list";
-import { plainOnFailure, PAGE_LOAD_FAILED, ROUTING_HEALTH_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, PAGE_LOAD_FAILED, ROUTING_HEALTH_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-overview");
   if (!data) throw new Error("Forbidden");
 }
 

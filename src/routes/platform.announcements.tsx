@@ -27,6 +27,7 @@ import { formatDateTime } from "@/lib/format";
 import { titleHead } from "@/lib/page-title";
 import i18n from "@/lib/i18n";
 import { readableError } from "@/lib/readable-error";
+import { ACCESS_NOT_CHECKED, ANNOUNCEMENT_NOT_SENT } from "@/lib/admin-load-error";
 
 export const Route = createFileRoute("/platform/announcements")({
   head: () => titleHead("Announcements", "Platform admin"),
@@ -92,7 +93,11 @@ function AnnouncementsPage() {
       }
       qc.invalidateQueries({ queryKey: ["platform", "announcements"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => {
+      // Whatever went wrong is for the log; the screen says one sentence (#1481).
+      console.error("announcement send failed", e);
+      toast.error(e instanceof Error && e.message === ACCESS_NOT_CHECKED ? ACCESS_NOT_CHECKED : ANNOUNCEMENT_NOT_SENT);
+    },
   });
 
   function submit() {

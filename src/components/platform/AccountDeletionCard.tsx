@@ -7,6 +7,11 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { previewAccountDeletion } from "@/lib/account-deletion.functions";
+import {
+  ACCESS_NOT_CHECKED,
+  DELETION_ACCOUNT_FAILED,
+  DELETION_PREVIEW_FAILED,
+} from "@/lib/admin-load-error";
 
 type Preview = Awaited<ReturnType<typeof previewAccountDeletion>>;
 
@@ -22,7 +27,9 @@ export function AccountDeletionCard() {
     try {
       setData(await preview());
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // The reason is for the log; the screen says one sentence (#1481).
+      console.error("deletion preview failed", e);
+      setError(e instanceof Error && e.message === ACCESS_NOT_CHECKED ? ACCESS_NOT_CHECKED : DELETION_PREVIEW_FAILED);
     } finally {
       setBusy(false);
     }
@@ -57,7 +64,7 @@ export function AccountDeletionCard() {
               {r.perAccount.map((a) => (
                 <li key={a.organizationId} className="min-w-0 break-words text-xs text-muted-foreground">
                   {a.organizationId}: {a.reason}, delete after {a.deleteAfter.slice(0, 10)}
-                  {a.error ? `, error: ${a.error}` : ""}
+                  {a.error ? `. ${DELETION_ACCOUNT_FAILED}` : ""}
                 </li>
               ))}
             </ul>

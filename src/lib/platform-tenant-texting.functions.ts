@@ -10,11 +10,11 @@ import {
   type ManagedTextingState,
 } from "@/lib/managed-texting";
 import type { RegistrationStatus } from "@/lib/texting-registration";
-import { plainOnFailure, TEXTING_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, TEXTING_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform-tenant-texting");
   if (!data) throw new Error("Forbidden");
 }
 

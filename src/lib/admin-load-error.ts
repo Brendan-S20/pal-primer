@@ -24,6 +24,11 @@ export const STRIPE_LOAD_FAILED = "Stripe details could not load. Try again.";
 export const OWNERLESS_LOAD_FAILED = "Orgs with no active owner could not load. Try again.";
 /** Platform health's "send a test error" button, server half. */
 export const SERVER_TEST_FAILED = "The server test could not be sent. Try again.";
+/** #1481: the platform actions that were showing an RPC's own text. */
+export const TIERS_NOT_UPDATED = "Billing tiers could not be updated. Try again.";
+export const DELETION_PREVIEW_FAILED = "The deletion preview could not load. Try again.";
+export const DELETION_ACCOUNT_FAILED = "This account could not be counted.";
+export const ANNOUNCEMENT_NOT_SENT = "The announcement could not be sent. Try again.";
 
 /**
  * Runs a server function body. On a failure, logs the real error under
@@ -39,7 +44,21 @@ export async function plainOnFailure<T>(
     return await run();
   } catch (error) {
     if (!(error instanceof Error)) throw error;
+    // Already one plain sentence (the admin check could not run): keep it.
+    if (error.message === ACCESS_NOT_CHECKED) throw error;
     console.error(`${where}: load failed`, error.message);
     throw new Error(sentence);
   }
+}
+
+/** What every platform admin helper says when the is_platform_admin check
+ *  itself failed (#1481). Not a refusal: the answer never came back. */
+export const ACCESS_NOT_CHECKED = "Your access could not be checked. Try again.";
+
+/** Logs the admin check's own error under `where` and returns the error to
+ *  throw, which carries only ACCESS_NOT_CHECKED. */
+export function accessNotChecked(error: unknown, where: string): Error {
+  const message = error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
+  console.error(`${where}: admin check failed`, message);
+  return new Error(ACCESS_NOT_CHECKED);
 }

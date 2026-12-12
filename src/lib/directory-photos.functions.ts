@@ -377,6 +377,18 @@ export const listDirectoryPhotoQueue = createServerFn({ method: "GET" })
     };
     }));
 
+export const PHOTO_MODERATOR_ONLY = "Only a HoundStack moderator can approve or reject a photo.";
+export const PHOTO_NOT_UPDATED = "That photo could not be updated. Try again.";
+
+/** moderate_directory_photo's error, as one plain sentence by case (#1481).
+ *  Its deliberate RAISE (42501, not a moderator) maps to its own sentence;
+ *  the internal ones ("approve or reject", "no such photo") and anything else
+ *  map to PHOTO_NOT_UPDATED. The RPC's own text goes to the log. */
+export function photoModerationSentence(error: { message?: string; code?: string }): string {
+  console.error("moderateDirectoryPhoto: rpc failed", error.code ?? "", error.message ?? "");
+  return error.code === "42501" ? PHOTO_MODERATOR_ONLY : PHOTO_NOT_UPDATED;
+}
+
 export const moderateDirectoryPhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid(), approve: z.boolean() }).parse(d))
@@ -386,7 +398,7 @@ export const moderateDirectoryPhoto = createServerFn({ method: "POST" })
       _id: data.id,
       _approve: data.approve,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(photoModerationSentence(error));
     // Approved: the photo joins the listing. Rejected: it leaves it, if it
     // was there. Either way the directory site is told (#939).
     await revalidatePhotosOf(() => listingSlugForPhoto(data.id));

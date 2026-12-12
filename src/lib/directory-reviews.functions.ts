@@ -24,21 +24,38 @@ import {
   toPublicReviews,
   type QueuedDirectoryReview,
 } from "@/lib/directory-reviews";
-import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { accessNotChecked, plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
 
 export const ONLY_A_MODERATOR = "Only a HoundStack moderator can do that.";
+
+export const REVIEW_MODERATOR_ONLY = "Only a HoundStack moderator can approve or reject a review.";
+export const REVIEW_PICK_A_RULE = "Pick the rule this review breaks.";
+export const REVIEW_NOT_UPDATED = "That review could not be updated. Try again.";
 
 type Rpc = {
   rpc: (
     fn: string,
     args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 };
 
-/** Platform admins only. Exported for the test that pins it. */
+/** Platform admins only. Exported for the test that pins it. A failed check
+ *  is not a refusal: it says so, and its own text goes to the log (#1481). */
 export async function assertModerator(supabase: unknown, userId: string): Promise<void> {
   const { data, error } = await (supabase as Rpc).rpc("is_platform_admin", { _user_id: userId });
-  if (error || data !== true) throw new Error(ONLY_A_MODERATOR);
+  if (error) throw accessNotChecked(error, "assertModerator");
+  if (data !== true) throw new Error(ONLY_A_MODERATOR);
+}
+
+/** moderate_directory_review's error, as one plain sentence by case (#1481).
+ *  42501 is the deliberate "not a moderator" RAISE, 22023 the deliberate
+ *  "a rejection names one of the written rules"; "no such review" and
+ *  anything else map to REVIEW_NOT_UPDATED. The RPC's text goes to the log. */
+export function reviewModerationSentence(error: { message?: string; code?: string }): string {
+  console.error("moderateDirectoryReview: rpc failed", error.code ?? "", error.message ?? "");
+  if (error.code === "42501") return REVIEW_MODERATOR_ONLY;
+  if (error.code === "22023") return REVIEW_PICK_A_RULE;
+  return REVIEW_NOT_UPDATED;
 }
 
 export const getDirectoryReviews = createServerFn({ method: "GET" })
@@ -80,7 +97,7 @@ export const moderateDirectoryReview = createServerFn({ method: "POST" })
         reason: z.enum(REVIEW_REJECTION_REASONS).nullable().optional(),
       })
       .refine((v) => v.approve || !!v.reason, {
-        message: "Pick the rule this review breaks.",
+        message: REVIEW_PICK_A_RULE,
       })
       .parse(d),
   )
@@ -91,6 +108,6 @@ export const moderateDirectoryReview = createServerFn({ method: "POST" })
       _approve: data.approve,
       _reason: data.approve ? null : data.reason,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(reviewModerationSentence(error));
     return { ok: true };
   });

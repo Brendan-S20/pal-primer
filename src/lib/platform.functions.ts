@@ -12,7 +12,7 @@ import { planTierDeclarationProblem } from "@/lib/entitlements";
 
 async function assertPlatformAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("is_platform_admin", { _user_id: userId });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform");
   if (!data) throw new Error("Forbidden");
 }
 
@@ -25,7 +25,7 @@ export const loadPlatformContext = createServerOnlyFn(async (context: AuthedCont
   const { data, error } = await context.supabase.rpc("is_platform_admin", {
     _user_id: context.userId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw accessNotChecked(error, "platform");
   // userId so the console can name its own error reports (by id only);
   // a platform admin with no org never passes through the _authenticated
   // layout, which is where every other page sets that.
@@ -113,7 +113,7 @@ export const updatePlatformPlan = createServerFn({ method: "POST" })
 // never read or written. Every start/exchange is written to platform_admin_audit.
 
 import { createHash, randomBytes } from "node:crypto";
-import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { plainOnFailure, PAGE_LOAD_FAILED, accessNotChecked } from "@/lib/admin-load-error";
 
 const GRANT_TTL_MS = 2 * 60_000;
 

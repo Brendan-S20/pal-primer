@@ -122,8 +122,8 @@ const STILL_RAW: Record<string, number> = {
   // Content, review reply, churn scoring, digest and price suggestions: AI runs.
   "src/components/ai/AiPanels.tsx": 5,
   "src/routes/platform.addons.tsx": 0,
-  // The announcement email send.
-  "src/routes/platform.announcements.tsx": 1,
+  // The announcement email send says one sentence now (#1481).
+  "src/routes/platform.announcements.tsx": 0,
   "src/routes/platform.coupons.tsx": 0,
   "src/routes/platform.invites.tsx": 0,
   // Creating Stripe prices: Stripe's own error still reaches the screen, now
