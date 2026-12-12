@@ -101,7 +101,9 @@ function ResetPasswordPage() {
       exchange.current = establishRecoverySession(supabase as never, href).then((r) => {
         // Spent tokens off the address bar, so a reload or a shared
         // screenshot does not carry them.
-        if (window.location.search || window.location.hash) {
+        // Not when the check got no answer: the link is still good, and a
+        // reload needs it (#1292).
+        if (!(!r.ok && r.unreachable) && (window.location.search || window.location.hash)) {
           window.history.replaceState(window.history.state, "", RESET_PASSWORD_PATH);
         }
         return r;

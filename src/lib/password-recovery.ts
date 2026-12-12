@@ -31,6 +31,7 @@
 
 import { abandonSessionRequests } from "@/lib/abandoned-reset-requests";
 import { appUrl, linkOrigin } from "@/lib/app-origin";
+import { COULDNT_REACH, NO_ANSWER } from "@/lib/readable-error";
 import { NATIVE_OAUTH_REDIRECT } from "@/lib/native-oauth-redirect";
 import {
   PASSWORD_MIN_LENGTH,
@@ -528,7 +529,20 @@ type RecoveryClient = {
   };
 };
 
-export type EstablishResult = { ok: true } | { ok: false; message: string };
+/**
+ * `unreachable` marks a check that never got an answer (a dropped connection,
+ * a timeout, a 5xx), as opposed to an answer that said the link is no good.
+ * The link is still good then, so the page keeps it in the address bar.
+ */
+export type EstablishResult = { ok: true } | { ok: false; message: string; unreachable?: boolean };
+
+/** True when the auth server gave no answer, rather than a refusal. */
+function noAnswer(err: ResetErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  if (err.name === "AuthRetryableFetchError") return true;
+  if (err.status === 0 || (typeof err.status === "number" && err.status >= 500)) return true;
+  return NO_ANSWER.test(err.message ?? "");
+}
 
 /**
  * Whatever shape the link arrived in, end with a session that may set a new
@@ -548,7 +562,10 @@ export async function establishRecoverySession(
   href: string,
 ): Promise<EstablishResult> {
   const link = readRecoveryLink(href);
-  const fail = (): EstablishResult => ({ ok: false, message: RESET_LINK_INVALID });
+  const fail = (err?: ResetErrorLike | null): EstablishResult =>
+    noAnswer(err)
+      ? { ok: false, message: COULDNT_REACH, unreachable: true }
+      : { ok: false, message: RESET_LINK_INVALID };
   try {
     if (link?.kind === "error") return fail();
     if (link?.kind === "code") {
@@ -556,7 +573,8 @@ export async function establishRecoverySession(
       // A code with no verifier in THIS browser (the email was opened on
       // another device) cannot be exchanged. An existing recovery session
       // from the same click, read a moment earlier, still counts.
-      if (error) return (await hasSession(client)) && isRecoveryPending() ? { ok: true } : fail();
+      if (error)
+        return (await hasSession(client)) && isRecoveryPending() ? { ok: true } : fail(error);
       return { ok: true };
     }
     if (link?.kind === "token_hash") {
@@ -564,7 +582,7 @@ export async function establishRecoverySession(
         token_hash: link.tokenHash,
         type: "recovery",
       });
-      return error ? fail() : { ok: true };
+      return error ? fail(error) : { ok: true };
     }
     if (link?.kind === "implicit") {
       if (await hasSession(client)) return { ok: true };
@@ -572,11 +590,11 @@ export async function establishRecoverySession(
         access_token: link.accessToken,
         refresh_token: link.refreshToken,
       });
-      return error ? fail() : { ok: true };
+      return error ? fail(error) : { ok: true };
     }
     return (await hasSession(client)) ? { ok: true } : fail();
-  } catch {
-    return fail();
+  } catch (e) {
+    return fail(e as ResetErrorLike);
   }
 }
 

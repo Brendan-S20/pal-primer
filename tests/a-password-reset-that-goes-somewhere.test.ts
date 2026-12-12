@@ -47,6 +47,7 @@ import {
   safeResetRedirect,
   validateNewPassword,
 } from "@/lib/password-recovery";
+import { COULDNT_REACH } from "@/lib/readable-error";
 import { authEmailLink } from "@/lib/auth-email-links";
 import { NATIVE_OAUTH_REDIRECT } from "@/lib/native-oauth-redirect";
 import { needsSession } from "@/lib/pending-deep-link";
@@ -442,6 +443,45 @@ describe("turning the link into a session", () => {
       ok: false,
       message: RESET_LINK_INVALID,
     });
+  });
+
+  // #1292: a check that got no answer is not an expired link.
+  it.each([
+    [
+      "a dropped connection on a code",
+      "/reset-password?code=C1",
+      {
+        exchangeCodeForSession: vi.fn(async () => ({
+          error: { message: "Failed to fetch", status: 0, name: "AuthRetryableFetchError" },
+        })),
+      },
+    ],
+    [
+      "a 503 on a token_hash",
+      "/reset-password?token_hash=TH&type=recovery",
+      { verifyOtp: vi.fn(async () => ({ error: { message: "upstream", status: 503 } })) },
+    ],
+    [
+      "a thrown fetch failure on an app link",
+      `/reset-password${IMPLICIT}`,
+      {
+        setSession: vi.fn(async () => {
+          throw new TypeError("Failed to fetch");
+        }),
+      },
+    ],
+  ])("%s says we couldn't reach HoundStack, not that the link is bad", async (_n, href, over) => {
+    const { client } = fakeAuth(over as never);
+    expect(await establishRecoverySession(client, href)).toEqual({
+      ok: false,
+      message: COULDNT_REACH,
+      unreachable: true,
+    });
+  });
+
+  it("the page keeps the link in the address bar when the check got no answer", () => {
+    const page = read("src/routes/reset-password.tsx");
+    expect(page).toContain("!(!r.ok && r.unreachable)");
   });
 
   // Found in a browser, not by the tests above: StrictMode runs the effect
