@@ -197,6 +197,9 @@ export function signupFailureText(err: unknown): string {
   const message = err instanceof Error ? err.message.trim() : "";
   if (!message) return "Something went wrong. Try again.";
   if (NO_ANSWER.test(message)) return COULDNT_REACH;
+  // A rejected entry comes back as the validator's raw JSON (#1303); that
+  // never reaches the screen.
+  if (/^[[{]/.test(message)) return "Something went wrong. Try again.";
   return message;
 }
 
