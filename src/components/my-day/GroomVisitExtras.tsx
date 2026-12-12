@@ -10,8 +10,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readableError } from "@/lib/readable-error";
+import { errorTag } from "@/lib/error-tag";
 import { Droplet, Plug, Sparkles } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadError } from "@/components/LoadError";
 import { getGroomVisitExtras, setGroomAddonDone } from "@/lib/groom-visit-extras.functions";
 import type { GroomVisitAddon, GroomVisitExtras as Extras } from "@/lib/groom-visit-extras";
 import { runOrQueue } from "@/lib/offline/run-or-queue";
@@ -32,6 +34,23 @@ export function GroomVisitExtras({ visitId, canWrite }: { visitId: string; canWr
     staleTime: 30_000,
   });
   const extras = q.data;
+  const loadFailed = !extras && q.isError;
+  // Logged once per failure, not on every render while the query stays failed.
+  useEffect(() => {
+    if (loadFailed) console.error("groom visit extras failed to load", errorTag(q.error));
+  }, [loadFailed, q.error]);
+  // A failed load with nothing held is said, with Retry. Drawing nothing reads
+  // the same as "no add-ons booked" and the van having nothing (#1314). A
+  // null answer from the server (nothing to show) still draws nothing.
+  if (loadFailed) {
+    return (
+      <LoadError
+        what="this visit's add-ons"
+        onRetry={() => void q.refetch()}
+        retrying={q.isFetching}
+      />
+    );
+  }
   if (!extras) return null;
 
   const { power, water } = extras.van;
