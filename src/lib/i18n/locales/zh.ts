@@ -802,6 +802,7 @@ const zh: TranslationsWithPlurals<"other"> = {
     stop: "停止",
   },
   clock: {
+    loadFailed: "Couldn't load the time clock.",
     label: "打卡",
     today: "今天 {{duration}}",
     visitsCompleted_other: "已完成 {{count}} 次服务",

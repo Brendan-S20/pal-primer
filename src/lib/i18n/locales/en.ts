@@ -842,6 +842,7 @@ const en = {
     stop: "Stop",
   },
   clock: {
+    loadFailed: "Couldn't load the time clock.",
     label: "Time clock",
     today: "{{duration}} today",
     visitsCompleted_one: "{{count}} visit completed",

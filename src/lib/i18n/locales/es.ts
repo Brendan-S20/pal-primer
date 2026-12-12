@@ -832,6 +832,7 @@ const es: Translations = {
     stop: "Detener",
   },
   clock: {
+    loadFailed: "Couldn't load the time clock.",
     label: "Reloj de trabajo",
     today: "{{duration}} hoy",
     visitsCompleted_one: "{{count}} visita completada",

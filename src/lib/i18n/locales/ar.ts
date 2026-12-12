@@ -873,6 +873,7 @@ const ar: TranslationsWithPlurals<PluralCategory> = {
     stop: "إيقاف",
   },
   clock: {
+    loadFailed: "Couldn't load the time clock.",
     label: "ساعة الدوام",
     today: "{{duration}} اليوم",
     visitsCompleted_zero: "لم تكتمل أي زيارة",

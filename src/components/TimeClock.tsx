@@ -49,6 +49,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readableError } from "@/lib/readable-error";
 import { CloudOff, Timer } from "lucide-react";
+import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useTranslation } from "react-i18next";
 import { useIntlLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,8 @@ import { resolveOfflineUserId } from "@/lib/offline/action-owner";
 import { useQueuedClock } from "@/lib/offline/useQueuedClock";
 import { withQueuedClock } from "@/lib/offline/queued-clock-state";
 import { haptic } from "@/lib/haptics";
+import { LoadError } from "@/components/LoadError";
+import { errorTag } from "@/lib/error-tag";
 import {
   isStillWorkingSnoozed,
   snoozeStillWorking,
@@ -99,7 +102,7 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   const clockOutFn = useServerFn(clockOut);
   const qc = useQueryClient();
   const { t } = useTranslation();
-  const { data, dataUpdatedAt } = useQuery({
+  const { data, dataUpdatedAt, isError, error, isFetching, refetch } = useQuery({
     queryKey: MY_CLOCK_QUERY_KEY,
     queryFn: () => fetchClock(),
     staleTime: 30_000,
@@ -117,6 +120,12 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   }, [enabled]);
 
   const staff = !!data?.staff;
+  // A failed read with no copy held (#1317): `staff` is false then, which
+  // would draw no clock and say nothing. Rows say so with Retry instead.
+  const loadFailed = isError && !data;
+  useEffect(() => {
+    if (loadFailed) console.error("time clock failed to load", errorTag(error));
+  }, [loadFailed, error]);
   const tz = data?.timezone;
   const now = Date.now();
   // Today at RENDER, not the day the copy was fetched: a copy restored from
@@ -207,6 +216,9 @@ export function useMyClock({ enabled = true }: { enabled?: boolean } = {}) {
   return {
     data,
     staff,
+    loadFailed,
+    retry: () => void refetch(),
+    retrying: isFetching,
     tz,
     open,
     busy,
@@ -316,6 +328,9 @@ export function TimeClockSheetHost() {
 export function TimeClockMoreRow({ onSelect }: { onSelect: () => void }) {
   const clock = useMyClock();
   const { t } = useTranslation();
+  if (clock.loadFailed) {
+    return <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />;
+  }
   if (!clock.staff) return null;
   return (
     <button
@@ -354,6 +369,9 @@ export function TimeClockMoreRow({ onSelect }: { onSelect: () => void }) {
 export function OffTheClockBanner({ visitsToday }: { visitsToday: number }) {
   const clock = useMyClock();
   const { t } = useTranslation();
+  if (clock.loadFailed && visitsToday > 0) {
+    return <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />;
+  }
   if (!clock.staff || clock.open || visitsToday === 0) return null;
   return (
     <div
@@ -513,4 +531,59 @@ export function durationLabel(t: TFunction, minutes: number): string {
   const r = m % 60;
   if (h === 0) return t("duration.minutes", { m: r });
   return r === 0 ? t("duration.hours", { h }) : t("duration.hoursMinutes", { h, m: r });
+}
+
+/** The desktop sidebar row for the clock. */
+export function TimeClockSidebarItem({ collapsed }: { collapsed: boolean }) {
+  const clock = useMyClock();
+  const { t } = useTranslation();
+  // A failed read with no copy held says so, with Retry (#1317), the same
+  // LoadError the More row uses. The icon rail has no room for the box, so it
+  // keeps the clock icon in the warning colour and Retry on a tap.
+  if (clock.loadFailed) {
+    if (collapsed) {
+      return (
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            tooltip={t("clock.loadFailed")}
+            aria-label={`${t("clock.loadFailed")} ${t("common.retryShort")}`}
+            onClick={clock.retry}
+            disabled={clock.retrying}
+            data-time-clock-load-error=""
+          >
+            <Timer className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    }
+    return (
+      <SidebarMenuItem>
+        <LoadError what="the time clock" onRetry={clock.retry} retrying={clock.retrying} />
+      </SidebarMenuItem>
+    );
+  }
+  if (!clock.staff) return null;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={`${t("clock.label")} · ${clock.status}`}
+        onClick={openTimeClock}
+        data-time-clock-row=""
+        aria-label={collapsed ? `${t("clock.label")} · ${clock.status}` : undefined}
+      >
+        <Timer
+          className={`h-4 w-4 shrink-0 ${clock.open ? "text-emerald-600 dark:text-emerald-400" : ""}`}
+          aria-hidden="true"
+        />
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1 truncate">{t("clock.label")}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {clock.status}
+            </span>
+          </>
+        )}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 }
