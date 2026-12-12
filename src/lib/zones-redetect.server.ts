@@ -23,6 +23,7 @@
 // on also pulls in addresses that were added while it was off.
 
 import { matchZone } from "@/lib/zone-match";
+import { errorTag } from "@/lib/error-tag";
 
 export async function redetectZonesForOrg(
   supabase: any,
@@ -98,7 +99,7 @@ export async function redetectZonesForOrg(
           meta: { from_zone_id: p.zone_id ?? null, to_zone_id: autoZoneId },
         });
       } catch (e) {
-        console.warn("[zones] reassignment activity log failed", (e as Error).message);
+        console.warn("[zones] reassignment activity log failed", errorTag(e));
       }
     }
   }

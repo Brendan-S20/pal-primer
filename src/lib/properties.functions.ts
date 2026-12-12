@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { formatAddressLine } from "@/lib/address/from-place";
@@ -604,7 +604,7 @@ export const backfillPropertyGeocodes = createServerFn({ method: "POST" })
             meta: { from_zone_id: r.zone_id ?? null, to_zone_id: zonePatch.zone_id ?? null },
           });
         } catch (e) {
-          console.warn("[geocode] zone activity log failed", (e as Error).message);
+          console.warn("[geocode] zone activity log failed", errorTag(e));
         }
       }
     }
