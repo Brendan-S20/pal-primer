@@ -91,7 +91,7 @@ function MarketingGenerator() {
   const [includeCta, setIncludeCta] = useState(true);
   const m = useMutation({
     mutationFn: () => fn({ data: { kind, tone, topic, includeCta } }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -168,7 +168,7 @@ export function ReviewPanel() {
   const [reviewerName, setReviewerName] = useState("");
   const m = useMutation({
     mutationFn: () => fn({ data: { reviewText, rating, reviewerName: reviewerName || undefined } }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -228,7 +228,7 @@ export function ChurnPanel() {
       toast.success(`Scored ${r.scored} clients`);
       refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
   return (
     <div className="space-y-3">
@@ -286,7 +286,7 @@ export function DigestPanel() {
   const fn = useServerFn(generateWeeklyDigest);
   const m = useMutation({
     mutationFn: () => fn({ data: undefined as any }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
   return (
     <div className="space-y-3">
@@ -354,7 +354,7 @@ export function PricingPanel() {
       for (const s of r.suggestions) next[s.zone_id] = s.delta_pct !== 0 && s.confidence !== "low";
       setSelected(next);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
 
   const apply = useMutation({

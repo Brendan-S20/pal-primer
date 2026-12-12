@@ -3,7 +3,7 @@
 // and mark them as read. Admin-only mutations live in platform-directory.functions.ts.
 
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AuthedContext } from "@/lib/server-fn-context";
@@ -32,7 +32,7 @@ export const loadActiveAnnouncements = createServerOnlyFn(
       .select("id, title, body, severity, audience, starts_at, ends_at, created_at")
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadActiveAnnouncements");
 
     const { data: reads } = await context.supabase
       .from("platform_announcement_reads")

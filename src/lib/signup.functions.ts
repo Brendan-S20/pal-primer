@@ -72,7 +72,7 @@ import {
   callerAddress,
   screenSubmission,
 } from "@/lib/public-form-guard";
-import { errorTag } from "@/lib/error-tag";
+import { errorTag, readRefused } from "@/lib/error-tag";
 
 /** SignupFlow's SEND_FAILED, word for word: what a stranger reads when their
  *  signup could not be saved. */
@@ -1336,7 +1336,7 @@ export const getSignupSettings = createServerFn({ method: "GET" })
       .select("name, slug, portal_slug, public_signup_enabled, contact_phone, contact_email")
       .eq("id", orgId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getSignupSettings");
     // What the booking page shows about the business (#526), read the way
     // getPublicSignupForm reads it, so Settings cannot promise a line the
     // page does not draw. Null when the zones lookup failed: "unknown".

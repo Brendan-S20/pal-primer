@@ -22,7 +22,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
 import { LEVELS, type RoutingRunRow } from "@/lib/routing-run";
 import { resolveCaller } from "@/lib/authz.server";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 async function resolveOrgId(supabase: any, userId: string): Promise<string> {
   // Through the shared gate, so a person whose access is turned off is
@@ -227,7 +227,7 @@ export const loadMyRoutingRuns = createServerOnlyFn(
       _watching: data.watching,
       _also: data.also,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadMyRoutingRuns");
     return { runs: (rows ?? []) as RoutingRunRow[], serverNow: Date.now() };
   },
 );
@@ -256,7 +256,7 @@ export const getRoutingRunUndo = createServerFn({ method: "POST" })
     const { data: state, error } = await (context.supabase as any).rpc("routing_run_undo_state", {
       _run_id: data.runId,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getRoutingRunUndo");
     return state as RoutingRunUndoState;
   });
 

@@ -4,6 +4,7 @@ import { resolveCaller } from "@/lib/authz.server";
 import { hasPermission } from "@/lib/permissions";
 import { invoiceOutstandingCents, isInvoiceOverdue, summarizeAr } from "@/lib/ar";
 import { orgToday } from "@/lib/org-day";
+import { readRefused } from "@/lib/error-tag";
 
 // `new Date().toISOString()` is the SERVER's day. For an org in
 // America/Chicago that is tomorrow from 19:00 local, so "visits today" and
@@ -70,7 +71,7 @@ export const getDashboardSummary = createServerFn({ method: "GET" })
       .select("timezone, disputes_in_analytics")
       .eq("id", orgId)
       .maybeSingle();
-    if (orgError) throw new Error(orgError.message);
+    if (orgError) throw readRefused(orgError, "getDashboardSummary");
     const timezone = orgRow?.timezone || "UTC";
     const today = orgToday((orgRow as { timezone?: string | null } | null)?.timezone || undefined);
 
@@ -114,7 +115,7 @@ export const getDashboardSummary = createServerFn({ method: "GET" })
       staffRes,
       openTicketsRes,
     ]) {
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw readRefused(result.error, "getDashboardSummary");
     }
 
     const visits = todayVisitsRes.data ?? [];

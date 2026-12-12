@@ -92,6 +92,22 @@ export function writeRefused(error: unknown, where: string): Error {
   return writeNotSaved(error, where);
 }
 
+/** readableError turns this code into the screen's own "didn't load"
+ *  sentence. */
+export const READ_NOT_LOADED = "read_not_loaded";
+
+/** What an office read throws when the database refused or dropped it. Like
+ *  writeRefused: a sentence the product raised itself is kept, the database's
+ *  own text is logged by code and becomes READ_NOT_LOADED. */
+export function readRefused(error: unknown, where: string): Error {
+  const message = (error as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message.trim() && !isDatabaseOwnText(message)) {
+    return new Error(message);
+  }
+  console.error(`${where}: read refused`, errorTag(error));
+  return new Error(READ_NOT_LOADED);
+}
+
 /** An account lookup that could not tell (lib/signup-account.server.ts). The
  *  message is fixed text and at most a status number, so it is safe to log. */
 export class AccountLookupError extends Error {

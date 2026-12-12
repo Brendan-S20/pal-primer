@@ -14,6 +14,7 @@ import {
   resolvePriceIdSet,
 } from "@/lib/stripe-price-catalog.server";
 import { FOUNDING_CODE, FOUNDING_SPOTS, isFoundingCode, placesLeft } from "@/lib/founding-offer";
+import { readRefused } from "@/lib/error-tag";
 
 // Nothing imports this. $59 is not a price in the current per-employee
 // catalog either — plans come from `platform_plans`, which is the only place
@@ -118,7 +119,7 @@ export const listPlatformPlans = createServerFn({ method: "GET" })
         .eq("organization_id", orgId)
         .eq("active", true),
     ]);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformPlans");
     return { plans: data ?? [], enabledUsers: (count as number | null) ?? 0 };
   });
 
@@ -870,7 +871,7 @@ export const listPlatformInvoices = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("issued_at", { ascending: false })
       .limit(24);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPlatformInvoices");
     return { invoices: data ?? [] };
   });
 
@@ -905,7 +906,7 @@ export const listSubscriptionItems = createServerFn({ method: "GET" })
         .select("id, name, slug, stripe_price_id, stripe_seat_price_id, stripe_annual_price_id, stripe_annual_seat_price_id"),
       loadPriceCatalog(stripe),
     ]);
-    if (plansError) throw new Error(plansError.message);
+    if (plansError) throw readRefused(plansError, "listSubscriptionItems");
     const planByPriceId = new Map<string, { name: string }>();
     const seatPriceIds = new Set<string>();
     for (const p of (planRows ?? []) as any[]) {

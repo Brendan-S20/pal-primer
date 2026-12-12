@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
 import { computePricingDrift, sortBySeverity, type DriftSubscription } from "@/lib/pricing-drift";
+import { readRefused } from "@/lib/error-tag";
 
 export const getPricingDrift = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -29,7 +30,7 @@ export const getPricingDrift = createServerFn({ method: "GET" })
       .select("currency, frequency_multipliers")
       .eq("id", orgId)
       .single();
-    if (oErr) throw new Error(oErr.message);
+    if (oErr) throw readRefused(oErr, "getPricingDrift");
 
     // Only active services. A cancelled subscription's price is history and
     // nobody is going to reprice it, so including them would pad every count
@@ -54,7 +55,7 @@ export const getPricingDrift = createServerFn({ method: "GET" })
       )
       .eq("organization_id", orgId)
       .eq("status", "active");
-    if (sErr) throw new Error(sErr.message);
+    if (sErr) throw readRefused(sErr, "getPricingDrift");
 
     // #860: a zone with no price of its own charges the standard price, so a
     // pet-waste plan in it is measured against that, not against nothing.

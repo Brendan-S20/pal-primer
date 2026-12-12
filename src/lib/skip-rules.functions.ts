@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import i18n from "@/lib/i18n";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -265,7 +265,7 @@ export const listSkipRules = createServerFn({ method: "GET" })
       .from("skip_billing_rules")
       .select("reason_code, billable_pct")
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listSkipRules");
     const overrides = new Map<string, number>();
     for (const r of data ?? []) overrides.set(r.reason_code, r.billable_pct);
     const rules = SKIP_REASON_CODES.map((code) => ({

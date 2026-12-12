@@ -424,7 +424,7 @@ export function PaymentMethodsPanel({ clientId }: { clientId: string }) {
         // `!data` covers a paused query: no answer yet is not "no cards".
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-destructive">
-            Couldn't load payment methods.{error ? ` ${(error as Error).message}` : ""}
+            Couldn't load payment methods.{error ? ` ${readableError(error, i18n.t("common.notLoaded"))}` : ""}
           </p>
           <Button size="sm" variant="outline" onClick={() => void refetch()}>
             Retry

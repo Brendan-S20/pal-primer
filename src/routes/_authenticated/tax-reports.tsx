@@ -20,6 +20,8 @@ import {
 } from "@/lib/cpa-reports.functions";
 import { pageTitle } from "@/lib/page-title";
 import { ReportsNav } from "@/components/ReportsNav";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 // BUILD-13 — one screen an owner can send to their accountant.
 //
@@ -151,7 +153,7 @@ function TaxReportsPage() {
     onMutate: () => setBulk(true),
     onSettled: () => setBulk(false),
     onSuccess: (n) => toast.success(`Downloaded ${n} reports`),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(readableError(e, i18n.t("common.notLoaded"))),
   });
 
   const defs = index.data?.reports ?? [];
@@ -248,7 +250,9 @@ function TaxReportsPage() {
           {report.isPending ? (
             <p className="text-sm text-muted-foreground">Building the report…</p>
           ) : report.error && !report.data ? (
-            <p className="text-sm text-destructive">{(report.error as Error).message}</p>
+            <p className="text-sm text-destructive">
+              {readableError(report.error, i18n.t("common.notLoaded"))}
+            </p>
           ) : report.data ? (
             <ReportView data={report.data} onDownload={() => download(report.data)} />
           ) : null}

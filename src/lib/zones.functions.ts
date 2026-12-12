@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission, resolveCaller } from "@/lib/authz.server";
@@ -160,7 +160,7 @@ export const listZones = createServerFn({ method: "GET" })
       )
       .eq("organization_id", orgId)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listZones");
     const { hasPermission } = await import("@/lib/permissions");
     const rows = hasPermission(role, "manage_pricing", overrides)
       ? await retryPendingZipFills(supabase, orgId, data ?? [])
@@ -976,7 +976,7 @@ export const getNewZoneCenter = createServerFn({ method: "GET" })
       .select("contact_address, latitude, longitude")
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getNewZoneCenter");
     const { newZoneCenter } = await import("@/lib/new-zone-center");
     const { geocodeAddress } = await import("@/lib/geocode.server");
     const { businessZipFromAddress } = await import("@/lib/new-zone-defaults");

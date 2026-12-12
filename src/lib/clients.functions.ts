@@ -1,5 +1,5 @@
 import { COAT_TYPES } from "@/lib/groom";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { agreementsNotSetUp } from "@/lib/agreements";
 import { createServerFn } from "@tanstack/react-start";
 import { refuseIfChanged, StaleWriteError } from "@/lib/stale-write";
@@ -512,7 +512,7 @@ async function loadClientsPage(data: z.infer<typeof clientsPageSchema>, context:
       .order("created_at", { ascending: false })
       .order("id")
       .range(offset, offset + limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadClientsPage");
     return {
       rows: lean(await decorateEmbedded(rows ?? [], seesInvoices)),
       matched: count ?? 0,
@@ -536,7 +536,7 @@ async function loadClientsPage(data: z.infer<typeof clientsPageSchema>, context:
   );
   const got: any[] = [];
   for (const r of reads) {
-    if (r.error) throw new Error(r.error.message);
+    if (r.error) throw readRefused(r.error, "loadClientsPage");
     got.push(...(r.data ?? []));
   }
   const rows = await decorateEmbedded(got, seesInvoices);
@@ -613,7 +613,7 @@ async function readClientsSummaryFunction(
       return null;
     }
     if (error.code === "42501") throw new Error("Not authorized");
-    throw new Error(error.message);
+    throw readRefused(error, "readClientsSummaryFunction");
   }
   const r = data as Record<string, unknown> | null;
   const num = (k: string) => Number(r?.[k]);
@@ -668,7 +668,7 @@ async function loadClientsSummaryFromTables(
       { status },
       today,
     ).range(0, 0);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "loadClientsSummaryFromTables");
     return count ?? 0;
   };
   const [total, active, atRisk, noPlan, invs, tagged] = await Promise.all([
@@ -789,7 +789,7 @@ export const searchClients = createServerFn({ method: "GET" })
       )
         .eq("id", data.id)
         .limit(1);
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "searchClients");
       return { clients: ((rows ?? []) as any[]).map(shape) };
     }
 
@@ -799,7 +799,7 @@ export const searchClients = createServerFn({ method: "GET" })
       )
         .order("display_name")
         .limit(limit);
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "searchClients");
       return { clients: ((rows ?? []) as any[]).map(shape) };
     }
 
@@ -849,7 +849,7 @@ export const searchClients = createServerFn({ method: "GET" })
       );
       results.forEach((r, k) => {
         if (!r) return;
-        if (r.error) throw new Error(r.error.message);
+        if (r.error) throw readRefused(r.error, "searchClients");
         const rows = (r.data ?? []) as any[];
         if (rows.length < size) done[k] = true;
         for (const c of rows) {
@@ -884,7 +884,7 @@ export const getClient = createServerFn({ method: "GET" })
       )
       .eq("id", data.clientId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getClient");
     // Why texting is off, for the Texting consent panel.
     const opted_out_by_stop = client.sms_opt_out
       ? await optedOutByStop(supabase, client)
@@ -911,7 +911,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
         .eq("user_id", userId)
         .eq("organization_id", caller.orgId)
         .maybeSingle();
-      if (staffErr) throw new Error(staffErr.message);
+      if (staffErr) throw readRefused(staffErr, "getFieldClientInfo");
       if (!staff?.id || staff.active === false) throw new Error("Not authorized");
 
       const { data: assigned, error: visitErr } = await supabase
@@ -922,7 +922,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
         .eq("assigned_staff_id", staff.id)
         .neq("status", "canceled")
         .limit(50);
-      if (visitErr) throw new Error(visitErr.message);
+      if (visitErr) throw readRefused(visitErr, "getFieldClientInfo");
       if (!assigned?.length) throw new Error("Not authorized");
       ownVisitLines = assigned.map((v: { services?: unknown }) => {
         const s = (Array.isArray(v.services) ? v.services[0] : v.services) as
@@ -938,7 +938,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
       .eq("id", data.clientId)
       .eq("organization_id", caller.orgId)
       .maybeSingle();
-    if (clientErr) throw new Error(clientErr.message);
+    if (clientErr) throw readRefused(clientErr, "getFieldClientInfo");
     if (!client) throw new Error("Client not found");
 
     const { data: properties, error: propErr } = await supabaseAdmin
@@ -950,7 +950,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
       .eq("organization_id", caller.orgId)
       .is("archived_at", null)
       .order("street");
-    if (propErr) throw new Error(propErr.message);
+    if (propErr) throw readRefused(propErr, "getFieldClientInfo");
     const { accessFor, readPropertyAccess } = await import("@/lib/property-access");
     const access = await readPropertyAccess(
       supabase,
@@ -967,7 +967,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
           .in("property_id", propertyIds)
           .order("name")
       : { data: [], error: null };
-    if (dogErr) throw new Error(dogErr.message);
+    if (dogErr) throw readRefused(dogErr, "getFieldClientInfo");
 
     const { loadVaccineSettings } = await import("@/lib/vaccines.server");
     const vaccineSettings = await loadVaccineSettings(supabase, caller.orgId);
@@ -982,7 +982,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
           dogs.map((d) => d.id),
         )
         .eq("organization_id", caller.orgId);
-      if (visibleError) throw new Error(visibleError.message);
+      if (visibleError) throw readRefused(visibleError, "getFieldClientInfo");
       const ids = (visibleDogs ?? []).map((d) => d.id);
       if (ids.length) {
         const { data: records, error } = await supabase
@@ -990,7 +990,7 @@ export const getFieldClientInfo = createServerFn({ method: "GET" })
           .select("dog_id, vaccine, expires_on, source, verified_at, rejected_at")
           .in("dog_id", ids)
           .eq("organization_id", caller.orgId);
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "getFieldClientInfo");
         const { vaccineStatus } = await import("@/lib/vaccines");
         for (const id of ids)
           vaccineStatuses[id] = vaccineStatus(
@@ -1231,8 +1231,8 @@ export const listClientVisitHistory = createServerFn({ method: "GET" })
         .order("scheduled_on", { ascending: false })
         .limit(limit),
     ]);
-    if (upcoming.error) throw new Error(upcoming.error.message);
-    if (past.error) throw new Error(past.error.message);
+    if (upcoming.error) throw readRefused(upcoming.error, "listClientVisitHistory");
+    if (past.error) throw readRefused(past.error, "listClientVisitHistory");
     const rows = [...(upcoming.data ?? []), ...(past.data ?? [])].sort((a: any, b: any) =>
       a.scheduled_on < b.scheduled_on ? 1 : a.scheduled_on > b.scheduled_on ? -1 : 0,
     );
@@ -1250,7 +1250,7 @@ export const listDogsForClient = createServerFn({ method: "GET" })
       .from("properties")
       .select("id, street")
       .eq("client_id", data.clientId);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw readRefused(pErr, "listDogsForClient");
     const ids = (props ?? []).map((p) => p.id);
     if (!ids.length) return { dogs: [] };
     const { data: dogs, error } = await supabase
@@ -1260,7 +1260,7 @@ export const listDogsForClient = createServerFn({ method: "GET" })
       )
       .in("property_id", ids)
       .order("name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDogsForClient");
     const streetById = new Map((props ?? []).map((p) => [p.id, p.street]));
     return {
       dogs: (dogs ?? []).map((d) => ({
@@ -2246,7 +2246,7 @@ export const listClientHolds = createServerFn({ method: "GET" })
       .select("id, client_id, starts_on, ends_on, reason, created_at")
       .eq("client_id", data.clientId)
       .order("starts_on", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listClientHolds");
     return { holds: rows ?? [] };
   });
 

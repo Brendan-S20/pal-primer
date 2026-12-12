@@ -406,6 +406,6 @@ describe("office group controls", () => {
     expect(server).toContain('rpc("can_write_org", { _user_id: userId, _org_id: orgId })');
     expect(server.match(/await requireWalkGroupOffice\(/g)).toHaveLength(5);
     expect(server).toContain('.eq("status", "scheduled")');
-    expect(server).toContain("throw new Error(error.message)");
+    expect(server).toContain('throw readRefused(error, "listWalksOverDogCap")');
   });
 });

@@ -36,7 +36,7 @@ import type { VaccineRecord, VaccineRule } from "@/lib/vaccines";
 import { stampVisitAccess } from "@/lib/property-access";
 import { visitEta } from "@/lib/visit-eta";
 import { withoutUnbookedEtas } from "@/lib/start-point-eta";
-import { errorTag, writeRefused } from "@/lib/error-tag";
+import { errorTag, writeRefused, readRefused } from "@/lib/error-tag";
 
 export const getMyDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -59,7 +59,7 @@ export const getMyDay = createServerFn({ method: "GET" })
       .select("id, organization_id, display_name, role")
       .eq("user_id", userId)
       .maybeSingle();
-    if (myStaffErr) throw new Error(myStaffErr.message);
+    if (myStaffErr) throw readRefused(myStaffErr, "getMyDay");
 
     // Determine which staff row to load visits for. If a staffId is supplied,
     // verify the caller has an office role in that staff's org before honoring
@@ -83,7 +83,7 @@ export const getMyDay = createServerFn({ method: "GET" })
         .eq("id", data.staffId)
         .eq("organization_id", roleRow!.organization_id!)
         .maybeSingle();
-      if (targetErr) throw new Error(targetErr.message);
+      if (targetErr) throw readRefused(targetErr, "getMyDay");
       if (!targetRow) throw new Error("Staff member not found in your organization");
       targetStaff = targetRow;
       previewing = true;
@@ -108,7 +108,7 @@ export const getMyDay = createServerFn({ method: "GET" })
       .eq("assigned_staff_id", targetStaff.id)
       .eq("scheduled_on", data.day)
       .order("sequence", { ascending: true, nullsFirst: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyDay");
 
     // Cards, the saved offline day and the in-app lock screen all read these
     // rows, so a guessed time is dropped here (#1011-2).
@@ -432,7 +432,7 @@ export const listMyDayFieldStaff = createServerFn({ method: "GET" })
       .eq("organization_id", roleRow.organization_id)
       .eq("active", true)
       .order("display_name", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listMyDayFieldStaff");
     const rows = (data ?? []).filter((s: any) => s.is_field_tech !== false);
     return {
       staff: rows.map((s: any) => ({ id: s.id, display_name: s.display_name, role: s.role })),
@@ -1028,7 +1028,7 @@ export const listVisitsAwaitingCloseOut = createServerFn({ method: "GET" })
       .eq("status", "in_progress")
       .gte("scheduled_on", since)
       .order("scheduled_on", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listVisitsAwaitingCloseOut");
 
     const { isVisitAwaitingCloseOut } = await import("@/lib/visit-lifecycle");
     const visits = (rows ?? []).filter((v: any) =>
@@ -1166,7 +1166,7 @@ export const getMyUpcomingDays = createServerFn({ method: "GET" })
       .select("id, organization_id, display_name")
       .eq("user_id", userId)
       .maybeSingle();
-    if (staffErr) throw new Error(staffErr.message);
+    if (staffErr) throw readRefused(staffErr, "getMyUpcomingDays");
     // An account with no staff row is not a technician. My Day already says so
     // in its own words; this returns empty rather than inventing a schedule.
     if (!staffRow) return { staff: null, days: [] as UpcomingDay[] };
@@ -1196,7 +1196,7 @@ export const getMyUpcomingDays = createServerFn({ method: "GET" })
       .gte("scheduled_on", today)
       .lte("scheduled_on", lastDay)
       .order("scheduled_on", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getMyUpcomingDays");
 
     const byDay = new Map<string, UpcomingDay>();
     const timed = await withoutGuessedTimes(staffRow.organization_id, (visits ?? []) as any[]);

@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 import { loadVaccineSettings } from "@/lib/vaccines.server";
-import { errorTag, WRITE_NOT_SAVED, writeRefused } from "@/lib/error-tag";
+import { errorTag, WRITE_NOT_SAVED, writeRefused, readRefused } from "@/lib/error-tag";
 
 type Db = SupabaseClient<Database>;
 const dogInput = z.object({ dogId: z.string().uuid() });
@@ -74,7 +74,7 @@ export const getDogVaccineStatus = createServerFn({ method: "GET" })
       .select("vaccine, expires_on, source, verified_at, rejected_at")
       .eq("dog_id", data.dogId)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getDogVaccineStatus");
     return vaccineStatus(rows ?? [], settings.required, settings.today);
   });
 
@@ -89,7 +89,7 @@ export const listDogVaccinations = createServerFn({ method: "GET" })
       .eq("dog_id", data.dogId)
       .eq("organization_id", orgId)
       .order("expires_on", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listDogVaccinations");
     return Promise.all(
       (rows ?? []).map(async (record) => {
         if (!record.storage_path) return { ...record, signedUrl: null };
@@ -97,7 +97,7 @@ export const listDogVaccinations = createServerFn({ method: "GET" })
         const { data: signed, error: signError } = await context.supabase.storage
           .from(VACCINE_BUCKET)
           .createSignedUrl(record.storage_path, 300);
-        if (signError) throw new Error(signError.message);
+        if (signError) throw readRefused(signError, "listDogVaccinations");
         return { ...record, signedUrl: signed.signedUrl };
       }),
     );
@@ -244,7 +244,7 @@ export const listPendingVaccineUploads = createServerFn({ method: "GET" })
       .is("rejected_at", null)
       .order("created_at", { ascending: true })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPendingVaccineUploads");
     return Promise.all(
       (rows ?? []).map(async (r) => {
         const dog = (Array.isArray(r.dog) ? r.dog[0] : r.dog) as {

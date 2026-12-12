@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { formatDay } from "@/lib/format";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 /** Said when a business has no texting number of its own yet, which until
  *  per-business numbers clear carrier registration is every business. */
@@ -27,7 +27,7 @@ export const listMessageThreads = createServerFn({ method: "GET" })
       .not("client_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listMessageThreads");
 
     const seen = new Map<string, any>();
     for (const m of data ?? []) {
@@ -49,7 +49,7 @@ export const listClientMessages = createServerFn({ method: "GET" })
       .select("id, display_name, primary_phone, sms_opt_out, organization_id")
       .eq("id", data.clientId)
       .single();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw readRefused(cErr, "listClientMessages");
 
     const { data: messages, error } = await supabase
       .from("messages")
@@ -57,7 +57,7 @@ export const listClientMessages = createServerFn({ method: "GET" })
       .eq("client_id", data.clientId)
       .order("created_at", { ascending: true })
       .limit(500);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listClientMessages");
     return { client, messages: messages ?? [] };
   });
 

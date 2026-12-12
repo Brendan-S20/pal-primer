@@ -7,6 +7,7 @@ import { appOrigin } from "@/lib/app-origin";
 import { invoiceEmailDetails } from "@/lib/invoice-email-details";
 import { invoiceSendKey } from "@/lib/email/invoice-send-key";
 import type { EmailLogRow } from "@/lib/email/send-status";
+import { readRefused } from "@/lib/error-tag";
 
 // Manually email an existing invoice to the client. With reminder: true the
 // same template renders as a payment reminder ("Reminder: …" subject), and
@@ -221,7 +222,7 @@ export const getEmailSendStatus = createServerFn({ method: "GET" })
           .select("status, recipient_email, error_message, created_at")
           .eq("message_id", messageId)
           .order("created_at", { ascending: false });
-        if (error) throw new Error(error.message);
+        if (error) throw readRefused(error, "getEmailSendStatus");
         return (rows ?? []) as EmailLogRow[];
       },
     });

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { isZonePriced } from "@/lib/services";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -843,7 +843,7 @@ export const listSubscriptionsForClient = createServerFn({ method: "GET" })
       )
       .eq("client_id", data.clientId)
       .order("created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listSubscriptionsForClient");
     return { subscriptions: rows ?? [] };
   });
 
@@ -1109,7 +1109,7 @@ export const getStandardPricing = createServerFn({ method: "GET" })
       .select("frequency_multipliers")
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getStandardPricing");
     const { loadPetWasteStandard } = await import("@/lib/standard-price");
     const service = await loadPetWasteStandard(supabase, orgId);
     return {
@@ -1169,7 +1169,7 @@ export const getDeepCleanSettings = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getDeepCleanSettings");
     return {
       enabled: !!data.seasonal_deepclean_enabled,
       months: (data.seasonal_deepclean_months ?? [3, 10]) as number[],

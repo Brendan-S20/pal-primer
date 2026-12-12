@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { netDaysSchema, graceDaysSchema } from "@/lib/billing-settings";
 import { buildAutomationPatch } from "@/lib/automation-settings";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // These are org-level automation + client-billing (net terms, grace, autopay
 // cadence) settings. Router gating on /settings/invoicing is cosmetic (I7);
@@ -23,7 +23,7 @@ export const getAutomationSettings = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getAutomationSettings");
     return data;
   });
 

@@ -120,7 +120,7 @@ const STILL_RAW: Record<string, number> = {
   "src/components/client-detail/PetVaccines.tsx": 0,
   "src/components/directory/DirectoryPhotosSettings.tsx": 0,
   // Content, review reply, churn scoring, digest and price suggestions: AI runs.
-  "src/components/ai/AiPanels.tsx": 5,
+  "src/components/ai/AiPanels.tsx": 0,
   "src/routes/platform.addons.tsx": 0,
   // The announcement email send says one sentence now (#1481).
   "src/routes/platform.announcements.tsx": 0,

@@ -14,7 +14,7 @@ import {
   petSafetyPhotoPath,
   type VaccineStartRule,
 } from "@/lib/pet-safety";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 // Per-pet safety notes and incidents, and the owner's vaccine Start rule
 // (#729). Every read and write here goes through the CALLER's client, so the
@@ -66,7 +66,7 @@ export const listPetSafetyEntries = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("occurred_at", { ascending: false })
       .limit(200);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listPetSafetyEntries");
     return Promise.all(
       (rows ?? []).map(async (row) => {
         if (!row.storage_path) return { ...row, photoUrl: null as string | null };
@@ -150,7 +150,7 @@ export const getVaccineStartRule = createServerFn({ method: "GET" })
       .select("vaccine_start_rule, vaccine_start_rule_set_at")
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getVaccineStartRule");
     // RLS lets only the office read the trail; a tech gets an empty list.
     const { data: history } = await db
       .from("org_vaccine_policy_changes")

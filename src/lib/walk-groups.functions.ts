@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -74,9 +74,9 @@ async function readWalkGroupDay(supabase: SupabaseClient<Database>, orgId: strin
       .eq("organization_id", orgId)
       .order("display_name"),
   ]);
-  if (groups.error) throw new Error(groups.error.message);
-  if (visits.error) throw new Error(visits.error.message);
-  if (people.error) throw new Error(people.error.message);
+  if (groups.error) throw readRefused(groups.error, "readWalkGroupDay");
+  if (visits.error) throw readRefused(visits.error, "readWalkGroupDay");
+  if (people.error) throw readRefused(people.error, "readWalkGroupDay");
   const walks = (visits.data ?? []).filter(
     (visit) => visit.services?.service_line === "dog_walking",
   );
@@ -90,7 +90,7 @@ async function readWalkGroupDay(supabase: SupabaseClient<Database>, orgId: strin
         .eq("species", "dog")
         .in("property_id", propertyIds)
     : { data: [], error: null };
-  if (dogs.error) throw new Error(dogs.error.message);
+  if (dogs.error) throw readRefused(dogs.error, "readWalkGroupDay");
   const mapped: WalkGroupVisit[] = walks.map((visit) => {
     const names = (dogs.data ?? [])
       .filter((dog) => dog.property_id === visit.property_id)
@@ -404,7 +404,7 @@ export const listWalkerDogCaps = createServerFn({ method: "GET" })
       .from("staff")
       .select("id, max_dogs_per_walk")
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listWalkerDogCaps");
     return { rows: (data ?? []).map((r) => ({ id: r.id, maxDogs: r.max_dogs_per_walk })) };
   });
 
@@ -420,7 +420,7 @@ export const listWalksOverDogCap = createServerFn({ method: "GET" })
       _org: orgId,
       _day: data.day,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listWalksOverDogCap");
     return {
       walks: (rows ?? []).map((r) => ({
         walkGroupId: r.walk_group_id,

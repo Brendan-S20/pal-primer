@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -23,7 +23,7 @@ export const getSalesTaxSettings = createServerFn({ method: "GET" })
       .select("sales_tax_rate_bps, sales_tax_label")
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getSalesTaxSettings");
     return {
       rateBps: Number(data?.sales_tax_rate_bps ?? 0),
       label: (data?.sales_tax_label as string | null) || DEFAULT_SALES_TAX_LABEL,

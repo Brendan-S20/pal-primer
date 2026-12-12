@@ -7,6 +7,7 @@ import { bookGroomAppointment } from "@/lib/groom-booking.server";
 import { COAT_TYPES, petSize, type CoatType, type PetSize } from "@/lib/groom";
 import { vaccineStatus } from "@/lib/vaccines";
 import { loadVaccineSettings } from "@/lib/vaccines.server";
+import { readRefused } from "@/lib/error-tag";
 
 const bookSchema = z.object({
   clientId: z.string().uuid(),
@@ -91,7 +92,7 @@ export const groomDayBookings = createServerFn({ method: "GET" })
       .order("start_time");
     q = data.staffId ? q.eq("assigned_staff_id", data.staffId) : q.is("assigned_staff_id", null);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "groomDayBookings");
     return (rows ?? []).map((r) => ({
       start: (r.start_time as string).slice(0, 5),
       minutes: r.duration_min ?? 0,
@@ -117,7 +118,7 @@ export const groomBookingOptions = createServerFn({ method: "GET" })
       .select("id, organization_id")
       .eq("id", data.clientId)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
+    if (cErr) throw readRefused(cErr, "groomBookingOptions");
     if (!client || client.organization_id !== orgId)
       throw new Error("That client is not in your organization.");
 
@@ -162,7 +163,7 @@ export const groomBookingOptions = createServerFn({ method: "GET" })
       loadVaccineSettings(supabase, orgId),
     ]);
     for (const res of [props, services, dogs, addons, staff, rules]) {
-      if (res.error) throw new Error(res.error.message);
+      if (res.error) throw readRefused(res.error, "groomBookingOptions");
     }
 
     const propertyIds = new Set((props.data ?? []).map((p) => p.id));
@@ -183,7 +184,7 @@ export const groomBookingOptions = createServerFn({ method: "GET" })
           "dog_id",
           petRows.map((d) => d.id),
         );
-      if (error) throw new Error(error.message);
+      if (error) throw readRefused(error, "groomBookingOptions");
       // A rejected upload is not a record; the dialog never sees it.
       vaccines = (rows ?? []).filter((r) => !r.rejected_at);
     }

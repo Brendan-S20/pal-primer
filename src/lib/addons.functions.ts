@@ -1,5 +1,5 @@
 import { SERVICE_LINES } from "@/lib/service-lines";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -27,7 +27,7 @@ export const listAddonServices = createServerFn({ method: "GET" })
       .order("name");
     if (!data.includeInactive) q = q.eq("active", true);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAddonServices");
     return { services: rows ?? [] };
   });
 
@@ -113,8 +113,8 @@ export const listClientAddons = createServerFn({ method: "GET" })
         .eq("client_id", data.clientId)
         .order("created_at", { ascending: false }),
     ]);
-    if (charges.error) throw new Error(charges.error.message);
-    if (subs.error) throw new Error(subs.error.message);
+    if (charges.error) throw readRefused(charges.error, "listClientAddons");
+    if (subs.error) throw readRefused(subs.error, "listClientAddons");
 
     // Flattened here rather than in the component: PostgREST returns an object
     // for a to-one embed and an array for a to-many, and a UI guessing at that
@@ -347,7 +347,7 @@ export const listAddonRequests = createServerFn({ method: "GET" })
       .eq("client_id", data.clientId)
       .eq("status", "pending")
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAddonRequests");
     return { requests: rows ?? [] };
   });
 
@@ -357,7 +357,7 @@ async function loadPendingRequest(supabase: any, requestId: string) {
     .select("*, addon_services(name)")
     .eq("id", requestId)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadPendingRequest");
   if (req.status !== "pending") throw new Error("This request was already decided");
   return req;
 }

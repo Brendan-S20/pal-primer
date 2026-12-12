@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -32,7 +32,7 @@ export const listOrgUsers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const orgId = await resolveOrgId(context.supabase, context.userId);
     const { data, error } = await context.supabase.rpc("list_org_users", { _org_id: orgId });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listOrgUsers");
     const users = (data ?? []) as Array<{ user_id: string | null }>;
     return { users: data ?? [], left: await listLeftTeammates(orgId, users) };
   });
@@ -62,7 +62,7 @@ async function listLeftTeammates(
     .select("id, user_id, display_name, email, role, active, created_at")
     .eq("organization_id", orgId)
     .not("user_id", "is", null);
-  if (staffErr) throw new Error(staffErr.message);
+  if (staffErr) throw readRefused(staffErr, "listLeftTeammates");
   const { leftTeammates } = await import("@/lib/team-left");
   const candidates = leftTeammates({
     memberUserIds: members.map((m) => m.user_id),
@@ -77,7 +77,7 @@ async function listLeftTeammates(
     .eq("kind", "staff.left")
     .order("created_at", { ascending: false })
     .limit(500);
-  if (evErr) throw new Error(evErr.message);
+  if (evErr) throw readRefused(evErr, "listLeftTeammates");
   return leftTeammates({
     memberUserIds: members.map((m) => m.user_id),
     staff: staff ?? [],
@@ -514,7 +514,7 @@ export const listOrgInvites = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listOrgInvites");
     // The token leaves the server only as a link, and only while it can still
     // be used.
     const invites = await Promise.all(
@@ -616,7 +616,7 @@ export const listStaffAddresses = createServerFn({ method: "GET" })
       )
       .eq("organization_id", orgId)
       .order("display_name");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listStaffAddresses");
     return { staff: data ?? [] };
   });
 
@@ -683,7 +683,7 @@ export const listTimeOff = createServerFn({ method: "GET" })
     if (data.to) q = q.lte("starts_on", data.to);
     if (data.from) q = q.gte("ends_on", data.from);
     const { data: rows, error } = await q.order("starts_on");
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listTimeOff");
     return { timeOff: rows ?? [] };
   });
 
@@ -700,7 +700,7 @@ export const previewTimeOff = createServerFn({ method: "GET" })
       _from: data.from,
       _to: data.to,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "previewTimeOff");
     const days = (rows ?? []) as Array<{ scheduled_on: string; visits: number }>;
     return { days, total: days.reduce((n, d) => n + Number(d.visits), 0) };
   });

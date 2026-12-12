@@ -17,7 +17,7 @@
 // reading needs the client directory, as the client's dogs do.
 
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -359,7 +359,7 @@ export const listStaysForClient = createServerFn({ method: "GET" })
       )
       .eq("client_id", data.clientId)
       .order("starts_on", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listStaysForClient");
     return {
       depositRefundDays: org?.stay_deposit_refund_days ?? DEFAULT_DEPOSIT_REFUND_DAYS,
       stays: ((rows ?? []) as any[]).map((r) => ({
@@ -577,7 +577,7 @@ export const getPetCare = createServerFn({ method: "GET" })
       .from("pet_care_instructions")
       .select("pet_id, feeding, meds, other_care")
       .in("pet_id", data.petIds);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getPetCare");
     const care: Record<string, PetCare> = {};
     for (const r of (rows ?? []) as any[])
       care[r.pet_id] = { feeding: r.feeding, meds: readMeds(r.meds), other_care: r.other_care };

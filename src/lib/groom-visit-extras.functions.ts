@@ -18,6 +18,7 @@ import {
   groomAddonsOnVisit,
   type GroomVisitExtras,
 } from "@/lib/groom-visit-extras";
+import { readRefused } from "@/lib/error-tag";
 
 const one = <T>(v: T | T[] | null | undefined): T | null =>
   Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
@@ -33,7 +34,7 @@ export const getGroomVisitExtras = createServerFn({ method: "GET" })
       )
       .eq("id", data.visitId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getGroomVisitExtras");
     if (!visit) return null;
     const service = one(visit.services as { service_line: string | null } | null);
     if (service?.service_line !== "mobile_grooming") return null;
@@ -47,7 +48,7 @@ export const getGroomVisitExtras = createServerFn({ method: "GET" })
         .eq("id", visit.subscription_id)
         .eq("organization_id", visit.organization_id)
         .maybeSingle();
-      if (subErr) throw new Error(subErr.message);
+      if (subErr) throw readRefused(subErr, "getGroomVisitExtras");
       planAddons = sub?.groom_addons ?? [];
     }
 

@@ -14,6 +14,7 @@ import {
   type CoverageProperty,
   type CoverageZone,
 } from "@/lib/zone-coverage";
+import { readRefused } from "@/lib/error-tag";
 
 export const getZoneCoverage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -27,7 +28,7 @@ export const getZoneCoverage = createServerFn({ method: "GET" })
         "id, name, priority, account_type, postal_prefix, zip_codes, geo_match_mode, boundary, center_latitude, center_longitude, radius_meters, drive_time_minutes, enabled",
       )
       .eq("organization_id", orgId);
-    if (zErr) throw new Error(zErr.message);
+    if (zErr) throw readRefused(zErr, "getZoneCoverage");
 
     // Every property, not only the ones with an active service. A property
     // parked outside every zone is a pricing problem the moment somebody
@@ -36,7 +37,7 @@ export const getZoneCoverage = createServerFn({ method: "GET" })
       .from("properties")
       .select("id, postal_code, latitude, longitude, account_type, zone_id")
       .eq("organization_id", orgId);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) throw readRefused(pErr, "getZoneCoverage");
 
     const shapedProps: CoverageProperty[] = (props ?? []).map((p: any) => ({
       id: p.id as string,

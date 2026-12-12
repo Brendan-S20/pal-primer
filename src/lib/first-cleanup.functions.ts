@@ -13,6 +13,7 @@ import {
   toStoredFirstCleanupPricing,
   type FirstCleanupPricing,
 } from "@/lib/first-cleanup";
+import { readRefused } from "@/lib/error-tag";
 
 // The owner's first-cleanup pricing, read and written. See src/lib/first-cleanup.ts
 // for the three modes and why the public signup never trusts a price from the
@@ -43,8 +44,8 @@ export const getFirstCleanupPricing = createServerFn({ method: "GET" })
         .eq("organization_id", orgId)
         .order("name"),
     ]);
-    if (oErr) throw new Error(oErr.message);
-    if (zErr) throw new Error(zErr.message);
+    if (oErr) throw readRefused(oErr, "getFirstCleanupPricing");
+    if (zErr) throw readRefused(zErr, "getFirstCleanupPricing");
     return {
       pricing: parseFirstCleanupPricing(
         (org as { first_cleanup_pricing?: unknown } | null)?.first_cleanup_pricing,

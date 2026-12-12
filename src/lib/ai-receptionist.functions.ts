@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { RECEPTIONIST_LAUNCHED } from "@/lib/receptionist-launch";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
@@ -31,7 +31,7 @@ export const getAiReceptionistSettings = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getAiReceptionistSettings");
     return data;
   });
 
@@ -125,6 +125,6 @@ export const listAiReceptionistLogs = createServerFn({ method: "GET" })
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listAiReceptionistLogs");
     return { logs: data ?? [] };
   });

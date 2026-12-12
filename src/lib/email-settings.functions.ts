@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveCaller } from "@/lib/authz.server";
@@ -21,7 +21,7 @@ export const getEmailSettings = createServerFn({ method: "GET" })
       )
       .eq("id", orgId)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "getEmailSettings");
     // The walk emails (#410), read on their own so a database without
     // 20261015220000 still loads this page; they are shown only to a
     // business that runs dog walking.

@@ -22,7 +22,7 @@ import {
   type ClockEntry,
   type ReceivedTip,
 } from "@/lib/time-clock";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 const ENTRY_COLUMNS =
   "id, staff_id, clock_in, clock_out, clock_in_source, clock_out_source, note, edited_at";
@@ -71,7 +71,7 @@ export async function loadMyClock(supabase: Db, userId: string) {
       .eq("user_id", userId)
       .eq("active", true)
       .maybeSingle();
-    if (staffErr) throw new Error(staffErr.message);
+    if (staffErr) throw readRefused(staffErr, "loadMyClock");
     staff = data;
   }
   if (!staff) {
@@ -104,8 +104,8 @@ export async function loadMyClock(supabase: Db, userId: string) {
       .gte("completed_at", from)
       .lt("completed_at", to),
   ]);
-  if (entries.error) throw new Error(entries.error.message);
-  if (visits.error) throw new Error(visits.error.message);
+  if (entries.error) throw readRefused(entries.error, "loadMyClock");
+  if (visits.error) throw readRefused(visits.error, "loadMyClock");
   return {
     staff: { id: staff.id as string, display_name: staff.display_name as string },
     timezone: tz,
@@ -212,10 +212,10 @@ export const listTimesheet = createServerFn({ method: "GET" })
         .gte("scheduled_on", weekStart)
         .lte("scheduled_on", addDays(weekStart, 6)),
     ]);
-    if (staff.error) throw new Error(staff.error.message);
-    if (entries.error) throw new Error(entries.error.message);
-    if (visits.error) throw new Error(visits.error.message);
-    if (scheduled.error) throw new Error(scheduled.error.message);
+    if (staff.error) throw readRefused(staff.error, "listTimesheet");
+    if (entries.error) throw readRefused(entries.error, "listTimesheet");
+    if (visits.error) throw readRefused(visits.error, "listTimesheet");
+    if (scheduled.error) throw readRefused(scheduled.error, "listTimesheet");
 
     // Tips credited this week, for the payroll columns. Service-role and
     // scoped to this org after the manage_users check above: payments are
@@ -286,7 +286,7 @@ async function loadWeekTips(orgId: string, from: string, to: string): Promise<Re
     .not("tip_staff_id", "is", null)
     .gte("paid_at", from)
     .lt("paid_at", to);
-  if (error) throw new Error(error.message);
+  if (error) throw readRefused(error, "loadWeekTips");
   return (data ?? []) as ReceivedTip[];
 }
 

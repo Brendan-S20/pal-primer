@@ -28,7 +28,7 @@ import {
   mileageAmountCents,
   monthBounds,
 } from "@/lib/expenses";
-import { writeRefused } from "@/lib/error-tag";
+import { writeRefused, readRefused } from "@/lib/error-tag";
 
 type Db = any;
 
@@ -75,8 +75,8 @@ async function loadCaller(supabase: Db, userId: string) {
       .eq("id", orgId)
       .maybeSingle(),
   ]);
-  if (staff.error) throw new Error(staff.error.message);
-  if (org.error) throw new Error(org.error.message);
+  if (staff.error) throw readRefused(staff.error, "loadCaller");
+  if (org.error) throw readRefused(org.error, "loadCaller");
   const timezone = (org.data?.timezone as string | null) || DEFAULT_ORG_TIMEZONE;
   return {
     orgId,
@@ -148,7 +148,7 @@ export const listExpenses = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .limit(2000);
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listExpenses");
 
     // Names for the picker and the rows. The office sees the team; anybody
     // else sees only themselves.
@@ -159,7 +159,7 @@ export const listExpenses = createServerFn({ method: "GET" })
         .select("id, display_name, active")
         .eq("organization_id", me.orgId)
         .order("display_name", { ascending: true });
-      if (res.error) throw new Error(res.error.message);
+      if (res.error) throw readRefused(res.error, "listExpenses");
       staff = res.data ?? [];
     } else if (me.myStaff) {
       staff = [{ id: me.myStaff.id, display_name: me.myStaff.display_name, active: true }];

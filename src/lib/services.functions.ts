@@ -33,6 +33,7 @@ import {
   type Service,
   type ServiceDraft,
 } from "@/lib/services";
+import { readRefused } from "@/lib/error-tag";
 
 const SERVICE_COLUMNS =
   "id, organization_id, name, service_line, price_unit, base_price_cents, extra_pet_cents, default_duration_min, max_dogs, holiday_surcharge_pct, public_booking_mode, public_package_id, active, created_at, updated_at";
@@ -101,7 +102,7 @@ export const listServices = createServerFn({ method: "GET" })
       .order("name");
     if (!data.includeInactive) q = q.eq("active", true);
     const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw readRefused(error, "listServices");
     // Asked on its own, and its error ignored: the column arrives with
     // 20261128120000, and the list must load before that has run.
     const { data: starters } = await (context.supabase as any)
