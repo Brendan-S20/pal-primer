@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SettingsLoadError, SettingsLoadingFields } from "@/components/settings/SettingsLoadGate";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export function ServiceSizeRulesEditor({
   serviceId,
@@ -151,7 +153,7 @@ function SizeRuleRow({
       toast.success("Size rule saved");
       onSaved();
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError(readableError(e, i18n.t("common.notSaved"))),
   });
   return (
     <form

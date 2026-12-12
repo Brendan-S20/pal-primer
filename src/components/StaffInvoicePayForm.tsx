@@ -396,7 +396,7 @@ export function StaffInvoicePayForm({
               {IS_NATIVE_BUNDLE && intentM.isError && (
                 <p className="mt-1.5 text-xs text-destructive">
                   {intentM.error instanceof Error
-                    ? intentM.error.message
+                    ? readableError(intentM.error, "Couldn't open the secure card form.")
                     : "Couldn't open the secure card form."}
                 </p>
               )}

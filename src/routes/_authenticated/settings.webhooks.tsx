@@ -21,6 +21,7 @@ import { formatDateTime } from "@/lib/format";
 import { pageTitle } from "@/lib/page-title";
 import { focusFirstInvalid } from "@/lib/form-errors";
 import { SettingsLoadError } from "@/components/settings/SettingsLoadGate";
+import { readableError } from "@/lib/readable-error";
 
 export const Route = createFileRoute("/_authenticated/settings/webhooks")({
   head: () => ({ meta: [{ title: pageTitle("Zapier & webhooks", "Settings") }] }),
@@ -62,7 +63,7 @@ const EVENT_LABEL: Record<string, string> = Object.fromEntries(
 );
 
 function errorText(e: unknown, fallback: string): string {
-  return (e as Error)?.message || fallback;
+  return readableError(e, fallback);
 }
 
 /** The events picker, used by both the add form and the edit panel. One

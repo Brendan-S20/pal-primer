@@ -293,7 +293,7 @@ export function PropertyDrawer({
           } catch (e) {
             // The property update already succeeded; closing anyway avoids
             // inviting a duplicate save from a half-failed state.
-            return { boundaryError: (e as Error).message };
+            return { boundaryError: readableError(e, i18n.t("common.notSaved")) };
           }
         }
       } else {

@@ -22,6 +22,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AuthedContext } from "@/lib/server-fn-context";
+import { writeRefused } from "@/lib/error-tag";
 
 const STAFF_FIELDS =
   "id, organization_id, user_id, display_name, email, phone, role, avatar_url, is_field_tech, active, created_at";
@@ -139,7 +140,7 @@ export const setMyAvatar = createServerFn({ method: "POST" })
       .from("staff")
       .update({ avatar_url: data.path })
       .eq("user_id", userId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setMyAvatar");
 
     // Best-effort. A failed cleanup leaves an orphan file, which costs a few
     // kilobytes; failing the whole request over it would leave the person

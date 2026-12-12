@@ -164,7 +164,7 @@ export const unsubscribeStaffNativePush = createServerFn({ method: "POST" })
       .delete()
       .eq("user_id", userId)
       .eq("native_token", data.token);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "unsubscribeStaffNativePush");
     return { ok: true };
   });
 

@@ -28,6 +28,7 @@ import {
   lineTotalCents,
   manualLinesProblem,
 } from "@/lib/invoice-lines";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Each payment row with how much of it has been refunded, from the reversal
  *  ledger — so the invoice can say "$30.00 refunded" and hide the Refund button
@@ -902,7 +903,7 @@ export const createInvoicePaymentIntent = createServerFn({ method: "POST" })
         .from("invoices")
         .update({ stripe_payment_intent_id: pi.id, status: "open" })
         .eq("id", invoice.id);
-      if (upErr) throw new Error(upErr.message);
+      if (upErr) throw writeRefused(upErr, "createInvoicePaymentIntent");
     }
 
     return {
@@ -1403,7 +1404,7 @@ export const resumeAutopay = createServerFn({ method: "POST" })
         autopay_last_error: null,
       })
       .eq("id", data.clientId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "resumeAutopay");
     return { ok: true };
   });
 

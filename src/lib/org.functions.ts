@@ -7,6 +7,7 @@ import { accessTurnedOff, requirePermission } from "@/lib/authz.server";
 import { assertValidOrgName } from "@/lib/dna-linkage";
 import { selectWithCountryFallback, updateWithCountryFallback } from "@/lib/org-country-column";
 import { requestedServiceLine } from "@/lib/signup-service";
+import { writeRefused } from "@/lib/error-tag";
 
 const bootstrapSchema = z.object({
   orgName: z.string().min(1).max(120),
@@ -431,7 +432,7 @@ export const setPortalSlug = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ portal_slug: clean })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setPortalSlug");
     return { slug: clean };
   });
 

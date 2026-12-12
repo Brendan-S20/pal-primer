@@ -10,6 +10,7 @@ import {
   type RegistrationStatus,
 } from "@/lib/texting-registration";
 import type { TextingPrefill } from "@/lib/texting-prefill";
+import { writeRefused } from "@/lib/error-tag";
 
 /** What a submit without the add-on is told. */
 export const MANAGED_TEXTING_REQUIRED =
@@ -171,7 +172,7 @@ export const saveTextingDraft = createServerFn({ method: "POST" })
         { organization_id: orgId, status: "draft" },
         { onConflict: "organization_id", ignoreDuplicates: true },
       );
-    if (seedErr) throw new Error(seedErr.message);
+    if (seedErr) throw writeRefused(seedErr, "saveTextingDraft");
     // Conditional, like the submit's claim, so a save racing a submit cannot
     // write over a registration that has just gone to Twilio.
     const staleBefore = new Date(Date.now() - STALE_SUBMIT_MS).toISOString();
@@ -194,7 +195,7 @@ export const saveTextingDraft = createServerFn({ method: "POST" })
         `status.in.(draft,rejected,failed),and(status.eq.submitting,updated_at.lt."${staleBefore}")`,
       )
       .select("organization_id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "saveTextingDraft");
     if (!saved?.length)
       throw new Error("This registration is with Twilio and cannot be edited now.");
     return { ok: true };

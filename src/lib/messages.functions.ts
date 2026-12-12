@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { formatDay } from "@/lib/format";
+import { writeRefused } from "@/lib/error-tag";
 
 /** Said when a business has no texting number of its own yet, which until
  *  per-business numbers clear carrier registration is every business. */
@@ -162,7 +163,7 @@ export const sendSmsToClient = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (insErr) throw new Error(insErr.message);
+    if (insErr) throw writeRefused(insErr, "sendSmsToClient");
     if (errorText) throw new Error(errorText);
     // A successful direct (user-initiated) message lifts the imported comms
     // hold — the org has now initiated contact.

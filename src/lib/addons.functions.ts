@@ -380,7 +380,7 @@ export const approveAddonRequest = createServerFn({ method: "POST" })
       .eq("id", data.requestId)
       .eq("status", "pending")
       .select("id");
-    if (claimErr) throw new Error(claimErr.message);
+    if (claimErr) throw writeRefused(claimErr, "approveAddonRequest");
     if (!claimed || claimed.length === 0) throw new Error("This request was already decided");
 
     const revertClaim = async () => {
@@ -428,7 +428,7 @@ export const approveAddonRequest = createServerFn({ method: "POST" })
       });
       if (error) {
         await revertClaim();
-        throw new Error(error.message);
+        throw writeRefused(error, "approveAddonRequest");
       }
     }
 
@@ -463,7 +463,7 @@ export const declineAddonRequest = createServerFn({ method: "POST" })
       })
       .eq("id", data.requestId)
       .eq("status", "pending");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "declineAddonRequest");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {

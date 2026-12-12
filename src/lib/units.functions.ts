@@ -123,7 +123,7 @@ export const createUnit = createServerFn({ method: "POST" })
     if (error) {
       if (String(error.message).includes("duplicate"))
         throw new Error(`Unit "${data.unitLabel.trim()}" already exists on this property`);
-      throw new Error(error.message);
+      throw writeRefused(error, "createUnit");
     }
 
     try {
@@ -202,7 +202,7 @@ async function unitIncidentAddonServiceId(supabase: any, orgId: string): Promise
     })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "unitIncidentAddonServiceId");
   return row.id as string;
 }
 
@@ -289,7 +289,7 @@ export const logUnitIncident = createServerFn({ method: "POST" })
         })
         .select("id")
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "logUnitIncident");
       row = inserted as { id: string };
     } catch (e) {
       if (chargeId) {

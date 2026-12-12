@@ -43,6 +43,7 @@ import {
 import { assertModerator } from "@/lib/directory-reviews.functions";
 import { stripImageMetadata } from "@/lib/image-metadata";
 import { plainOnFailure, PAGE_LOAD_FAILED } from "@/lib/admin-load-error";
+import { writeRefused } from "@/lib/error-tag";
 
 /** The request's own client, untyped (see the note above). */
 const db = (supabase: unknown) => supabase as SupabaseClient;
@@ -283,7 +284,7 @@ export const addMyDirectoryPhoto = createServerFn({ method: "POST" })
     if (error) {
       if (/at most 8 photos/i.test(error.message))
         throw new Error(`A listing has at most ${DIRECTORY_PHOTOS_MAX} photos. Remove one first.`);
-      throw new Error(error.message);
+      throw writeRefused(error, "addMyDirectoryPhoto");
     }
     return { id: row.id as string };
   });
@@ -312,7 +313,7 @@ export const updateMyDirectoryPhoto = createServerFn({ method: "POST" })
     if (error) {
       if (/at most 8 photos/i.test(error.message))
         throw new Error(`A listing has at most ${DIRECTORY_PHOTOS_MAX} photos. Remove one first.`);
-      throw new Error(error.message);
+      throw writeRefused(error, "updateMyDirectoryPhoto");
     }
     // A new order, or a new alt (which takes an approved photo off the
     // listing until it is reviewed again), changes what visitors see.
@@ -333,7 +334,7 @@ export const removeMyDirectoryPhoto = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("organization_id", orgId)
       .select("path");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "removeMyDirectoryPhoto");
     const paths = ((rows ?? []) as Array<{ path: string }>).map((r) => r.path);
     // The row first, then the file: while a row names a file the bucket
     // refuses to delete it (or upload over it), so an approved photo cannot

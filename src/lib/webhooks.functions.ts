@@ -27,6 +27,7 @@ import {
   productionWorkerDeps,
 } from "@/lib/webhook-delivery.server";
 import { MAX_WEBHOOK_ENDPOINTS, WEBHOOK_EVENT_TYPES, WEBHOOK_TEST_EVENT } from "@/lib/webhooks";
+import { writeRefused } from "@/lib/error-tag";
 
 const ENDPOINT_COLUMNS =
   "id, url, description, events, enabled, include_contact, secret_last4, consecutive_failures, disabled_at, disabled_reason, last_success_at, last_failure_at, created_at, updated_at";
@@ -134,7 +135,7 @@ export const createWebhookEndpoint = createServerFn({ method: "POST" })
       })
       .select(ENDPOINT_COLUMNS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "createWebhookEndpoint");
 
     const { error: secretError } = await db.from("webhook_endpoint_secrets").insert({
       endpoint_id: endpoint.id,
@@ -147,7 +148,7 @@ export const createWebhookEndpoint = createServerFn({ method: "POST" })
         .delete()
         .eq("id", endpoint.id)
         .eq("organization_id", orgId);
-      throw new Error(secretError.message);
+      throw writeRefused(secretError, "createWebhookEndpoint");
     }
 
     // The only time the secret leaves the server in plaintext.
@@ -191,7 +192,7 @@ export const updateWebhookEndpoint = createServerFn({ method: "POST" })
       .update(patch)
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateWebhookEndpoint");
     return { ok: true };
   });
 
@@ -213,13 +214,13 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
       },
       { onConflict: "endpoint_id" },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "rotateWebhookSecret");
     const { error: hintError } = await db
       .from("webhook_endpoints")
       .update({ secret_last4: secretLast4(secret) })
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (hintError) throw new Error(hintError.message);
+    if (hintError) throw writeRefused(hintError, "rotateWebhookSecret");
 
     return { secret };
   });
@@ -235,7 +236,7 @@ export const deleteWebhookEndpoint = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id)
       .eq("organization_id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteWebhookEndpoint");
     return { ok: true };
   });
 
@@ -279,7 +280,7 @@ export const sendWebhookTest = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "sendWebhookTest");
 
     const summary = await processWebhookDeliveries(db, await productionWorkerDeps(), {
       only: row.id,

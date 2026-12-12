@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
 import { logActivity } from "@/lib/activity.server";
+import { writeRefused } from "@/lib/error-tag";
 
 async function loadClientForBilling(supabase: any, userId: string, clientId: string) {
   await requirePermission(supabase, userId, "manage_client_billing");
@@ -112,7 +113,7 @@ export const setDefaultPaymentMethod = createServerFn({ method: "POST" })
         default_card_last4: pm.card?.last4 ?? null,
       })
       .eq("id", client.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setDefaultPaymentMethod");
 
     await logActivity(context.supabase, {
       orgId: client.organization_id,
@@ -215,7 +216,7 @@ export const createSetupIntentForClient = createServerFn({ method: "POST" })
         .from("clients")
         .update({ stripe_customer_id: customerId })
         .eq("id", client.id);
-      if (error) throw new Error(error.message);
+      if (error) throw writeRefused(error, "createSetupIntentForClient");
     }
 
     const si = await stripe.setupIntents.create(
@@ -275,7 +276,7 @@ export const finalizeCardSetupForClient = createServerFn({ method: "POST" })
         default_card_last4: pm.card?.last4 ?? null,
       })
       .eq("id", client.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "finalizeCardSetupForClient");
 
     await logActivity(context.supabase, {
       orgId: client.organization_id,

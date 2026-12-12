@@ -238,7 +238,7 @@ export async function createSubscriptionPlans(
       })),
     )
     .select("id");
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "createSubscriptionPlans");
 
   // Cadence feeds the property's auto-calculated service time.
   const { recomputePropertyEstimate } = await import("@/lib/estimate.server");
@@ -513,7 +513,7 @@ async function trimSeriesVisits(
     .in("id", drop)
     .eq("organization_id", orgId)
     .eq("status", "scheduled");
-  if (error) throw new Error(error.message);
+  if (error) throw writeRefused(error, "trimSeriesVisits");
 }
 
 /** dog_count / unit_count for an update, shaped by the plan's account type.
@@ -617,7 +617,7 @@ export const updateSubscription = createServerFn({ method: "POST" })
       })
       .eq("id", data.subscriptionId)
       .select("organization_id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "updateSubscription");
 
     // A series that now skips closed days, or stops sooner, loses the
     // upcoming visits that break the rule; the horizon run below can only add
@@ -945,7 +945,7 @@ export const pauseSubscription = createServerFn({ method: "POST" })
       .eq("subscription_id", sub.id)
       .eq("status", "scheduled")
       .gt("scheduled_on", localTodayISO());
-    if (vErr) throw new Error(vErr.message);
+    if (vErr) throw writeRefused(vErr, "pauseSubscription");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {
@@ -1072,9 +1072,9 @@ export const deleteDraftSubscription = createServerFn({ method: "POST" })
       .delete()
       .eq("subscription_id", sub.id)
       .eq("status", "scheduled");
-    if (dvErr) throw new Error(dvErr.message);
+    if (dvErr) throw writeRefused(dvErr, "deleteDraftSubscription");
     const { error } = await supabase.from("subscriptions").delete().eq("id", sub.id);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "deleteDraftSubscription");
 
     const { logActivity } = await import("@/lib/activity.server");
     await logActivity(supabase, {

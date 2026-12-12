@@ -36,6 +36,8 @@ import { linkRecleanVisit } from "@/lib/concerns.functions";
 import { formatDay } from "@/lib/format";
 import { defaultRecleanDay, recleanVisitNote } from "@/lib/reclean";
 import { useOrgTimezone, useOrgToday } from "@/hooks/useOrgToday";
+import { readableError } from "@/lib/readable-error";
+import i18n from "@/lib/i18n";
 
 export type RecleanTicket = {
   ticketId: string;
@@ -108,7 +110,7 @@ export function ScheduleRecleanDialog({
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(readableError(e, i18n.t("common.notSaved"))),
   });
 
   const pendingLink = ticket ? bookedUnlinked[ticket.ticketId] : undefined;

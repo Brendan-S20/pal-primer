@@ -7,6 +7,7 @@ import {
   SURCHARGE_BANNED_REGIONS,
   stripeCostCents,
 } from "@/lib/processing-fee";
+import { writeRefused } from "@/lib/error-tag";
 
 // Who pays Stripe's cost of acceptance — the tenant's own setting, and the
 // attestation that makes a card surcharge lawful for them specifically.
@@ -107,7 +108,7 @@ export const setProcessingFeePassThrough = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ payment_fee_pass_through: data.enabled })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "setProcessingFeePassThrough");
     return { passThroughEnabled: data.enabled };
   });
 
@@ -162,6 +163,6 @@ export const attestCardSurcharge = createServerFn({ method: "POST" })
       .from("organizations")
       .update({ card_surcharge_attested_at: data.attested ? new Date().toISOString() : null })
       .eq("id", orgId);
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "attestCardSurcharge");
     return { attested: data.attested };
   });

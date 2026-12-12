@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/authz.server";
+import { writeRefused } from "@/lib/error-tag";
 
 // QuickBooks Online sync. Every read and write is gated at manage_settings
 // (owner and office manager): it connects the business's real books, and a
@@ -110,7 +111,7 @@ export const saveQuickBooksMapping = createServerFn({ method: "POST" })
       .eq("org_id", orgId)
       .eq("provider", "quickbooks")
       .select("id");
-    if (error) throw new Error(error.message);
+    if (error) throw writeRefused(error, "saveQuickBooksMapping");
     if (!updated?.length) throw new Error("Connect QuickBooks first.");
     return { ok: true };
   });
