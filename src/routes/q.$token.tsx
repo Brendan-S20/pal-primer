@@ -28,6 +28,8 @@ import { DownloadPdfLink } from "@/components/DownloadPdfButton";
 import { getPublicQuote, respondToPublicQuote } from "@/lib/quotes.functions";
 import { QUOTE_LIMITS, formatQuoteDay, formatQuoteMoney, isUsableSignature } from "@/lib/quotes";
 import { orgLocalDay } from "@/lib/org-day";
+import { telHref } from "@/lib/booking-page";
+import { formatPhone } from "@/lib/format";
 import { customerTitle } from "@/lib/page-title";
 import { readableError } from "@/lib/readable-error";
 import i18n from "@/lib/i18n";
@@ -341,6 +343,7 @@ function Answer({ token, data }: { token: string; data: Loaded }) {
 
 function Contact({ data }: { data: Loaded }) {
   const { phone, email, name } = data.org;
+  const tel = telHref(phone);
   if (!phone && !email) return null;
   return (
     <div className="space-y-2 pb-6 text-sm">
@@ -348,8 +351,9 @@ function Contact({ data }: { data: Loaded }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {phone && (
           <Button asChild variant="outline">
-            <a href={`tel:${phone}`}>
-              <Phone className="mr-1 h-4 w-4 shrink-0" /> {phone}
+            <a href={tel ?? undefined}>
+              <Phone className="mr-1 h-4 w-4 shrink-0" />{" "}
+              <span dir="ltr">{formatPhone(phone)}</span>
             </a>
           </Button>
         )}
