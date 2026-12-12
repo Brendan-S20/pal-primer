@@ -127,8 +127,11 @@ export const bootstrapOrganization = createServerFn({ method: "POST" })
         contact_error?: string | null;
       };
       // The business and owner stay; the person is told and can try again.
-      if (r.contact_error)
-        throw new Error(`Your contact details were not saved: ${r.contact_error}`);
+      // The database's text stays out of the message: it can quote the number.
+      if (r.contact_error) {
+        console.error("signup contact details not saved");
+        throw new Error("Your contact details were not saved.");
+      }
       // The function could not clear the marker: do it the old way.
       if (r.organization_id && r.marker_cleared === false) {
         const { clearSignupMarker } = await import("@/lib/signup-marker");

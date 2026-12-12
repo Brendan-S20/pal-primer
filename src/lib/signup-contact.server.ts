@@ -42,7 +42,10 @@ export async function applySignupEmail(
     .update({ contact_email: email })
     .eq("id", args.orgId)
     .is("contact_email", null);
-  if (error) throw new Error(`Your contact email was not saved: ${error.message}`);
+  if (error) {
+    console.error("signup contact email not saved", errorTag(error));
+    throw new Error("Your contact email was not saved.");
+  }
 }
 
 /**
@@ -80,14 +83,20 @@ export async function applySignupPhone(
   const orgError = await fillBlankPhone(admin, "organizations", "contact_phone", phone, {
     id: args.orgId,
   });
-  if (orgError) throw new Error(`Your phone number was not saved: ${orgError.message}`);
+  if (orgError) {
+    console.error("signup phone not saved", errorTag(orgError));
+    throw new Error("Your phone number was not saved.");
+  }
 
   // The owner's own phone: Profile reads staff.phone through getMyProfile.
   const staffError = await fillBlankPhone(admin, "staff", "phone", phone, {
     organization_id: args.orgId,
     user_id: args.userId,
   });
-  if (staffError) throw new Error(`Your phone number was not saved: ${staffError.message}`);
+  if (staffError) {
+    console.error("signup phone not saved on profile", errorTag(staffError));
+    throw new Error("Your phone number was not saved.");
+  }
 }
 
 /**
