@@ -210,9 +210,7 @@ function PaymentsSettings() {
         // read used to fall through to the not-connected branch and its setup
         // button, telling an owner whose account is live that they had none.
         <div role="alert" className="rounded-lg border bg-card p-4">
-          <p className="text-sm text-destructive">
-            Couldn't check your Stripe account: {(q.error as Error)?.message || "unknown error"}
-          </p>
+          <p className="text-sm text-destructive">Couldn't check your Stripe account.</p>
           <Button
             variant="outline"
             size="sm"

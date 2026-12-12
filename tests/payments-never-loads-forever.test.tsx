@@ -182,7 +182,10 @@ describe("the dashboard and the status read have an end too", () => {
     const none = page.indexOf(") : !cfg?.connected ? (");
     expect(err).toBeGreaterThan(-1);
     expect(none).toBeGreaterThan(err);
-    expect(page).toMatch(/Couldn't check your Stripe account/);
+    expect(page).toMatch(/Couldn't check your Stripe account\./);
+    // #1332: never the server's own words after the sentence.
+    expect(page).not.toMatch(/Couldn't check your Stripe account:/);
+    expect(page).not.toMatch(/\(q\.error as Error\)\?\.message/);
   });
 
   it("the server gives each Stripe call a deadline and answers a missing key", () => {
