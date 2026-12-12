@@ -73,7 +73,7 @@ export async function bookOneOffVisit(db: any, input: BookOneOffInput): Promise<
     .select("id, organization_id, account_type, display_name")
     .eq("id", input.clientId)
     .single();
-  if (cErr) throw new Error(cErr.message);
+  if (cErr) throw saveNotFinished("one-off client not read", cErr);
   if (client.organization_id !== input.orgId)
     throw new Error("That client is not in your organization");
 
@@ -82,7 +82,7 @@ export async function bookOneOffVisit(db: any, input: BookOneOffInput): Promise<
     .select("id, client_id, zone_id, auto_zone_id, total_units")
     .eq("id", input.propertyId)
     .single();
-  if (pErr) throw new Error(pErr.message);
+  if (pErr) throw saveNotFinished("one-off property not read", pErr);
   if (prop.client_id !== input.clientId)
     throw new Error("That property belongs to a different client");
 
@@ -118,7 +118,7 @@ export async function bookOneOffVisit(db: any, input: BookOneOffInput): Promise<
       .select("id, organization_id, active, price_unit, base_price_cents, extra_pet_cents, default_duration_min")
       .eq("id", input.serviceId)
       .maybeSingle();
-    if (svcErr) throw new Error(svcErr.message);
+    if (svcErr) throw saveNotFinished("one-off service price not read", svcErr);
     if (!svc || svc.organization_id !== input.orgId || !svc.active)
       throw new Error("That service is not offered");
     const { servicePriceCents } = await import("@/lib/services");
